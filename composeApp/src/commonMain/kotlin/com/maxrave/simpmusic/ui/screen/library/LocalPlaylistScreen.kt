@@ -369,8 +369,38 @@ fun LocalPlaylistScreen(
         try { Color(hex.toLong(16).toULong()) } catch (_: Exception) { null }
     } ?: defaultColor
 
+    val paletteState = rememberPaletteState()
+    var bitmap by remember {
+        mutableStateOf<ImageBitmap?>(null)
+    }
+    var paletteGeneratedFor by remember {
+        mutableStateOf<String?>(null)
+    }
+    val currentThumbnail = uiState.thumbnail
+
+    LaunchedEffect(bitmap) {
+        val bm = bitmap
+        if (bm != null && currentThumbnail != null && paletteGeneratedFor != currentThumbnail) {
+            paletteState.generate(bm)
+            paletteGeneratedFor = currentThumbnail
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        snapshotFlow { paletteState.palette }
+            .distinctUntilChanged()
+            .collectLatest {
+                val color = it?.getColorFromPalette()
+                if (color != null) {
+                    viewModel.setBrush(listOf(color, Color.Black))
+                }
+            }
+    }
+
+    val listColors = uiState.colors ?: emptyList()
+    val bgAccent = listColors.firstOrNull() ?: currentCoverColor
     // Solid Material 3 pastel page background, softened from the playlist's cover accent.
-    val playlistBg = rememberPlaylistBackgroundColor(currentCoverColor)
+    val playlistBg = rememberPlaylistBackgroundColor(bgAccent)
 
     var currentItem by remember {
         mutableStateOf<SongEntity?>(null)
@@ -566,421 +596,556 @@ fun LocalPlaylistScreen(
         state = lazyState,
     ) {
         item(contentType = "header") {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .windowInsetsPadding(WindowInsets.statusBars),
-            ) {
-                // 1. Material 3 Expressive top bar: a tonal squircle back action
-                //    and a connected tonal action group for AI/search/overflow.
-                //    Separate floating circles read as unrelated controls; the
-                //    group gives the header one anchored M3 surface.
-                Row(
-                    modifier = Modifier
+            Box(
+                modifier =
+                    Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                        .wrapContentHeight()
+                        .background(Color.Transparent)
+                        .animateItem(),
+            ) {
+                Column(
+                    Modifier.background(Color.Transparent),
                 ) {
-                    ExpressiveTopBarIconButton(
-                        imageVector = SimpIcons.ArrowBack,
-                        contentDescription = "Back",
-                        onClick = { navController.navigateUp() },
-                    )
-
-                    // Segmented tonal group, matching the expressive button groups
-                    // used on Home, Search and the Library tabs: outer caps at
-                    // 20.dp, inner corners at 8.dp, morphing to a standalone
-                    // 20.dp pill while pressed.
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        // AI Suggestion button (when synced with YouTube)
-                        if (shouldShowSuggestButton) {
-                            ExpressiveTopBarGroupButton(
-                                contentDescription = "AI suggestions",
-                                onClick = { shouldShowSuggestions = !shouldShowSuggestions },
-                                isFirst = true,
-                                isLast = false,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                                        .drawWithContent {
-                                            val width = size.width
-                                            val height = size.height
-                                            val offsetDraw = width * progressAnimated
-                                            val brush = Brush.linearGradient(
-                                                colors = listOf(Color(0xFF4C82EF), Color(0xFFD96570)),
-                                                start = Offset(offsetDraw, 0f),
-                                                end = Offset(offsetDraw + width, height),
-                                            )
-                                            with(aiPainter) { draw(size = Size(width, height)) }
-                                            drawRect(brush = brush, blendMode = BlendMode.SrcIn)
-                                        },
-                                )
-                            }
-                        }
-
-                        // Download in playlist
-                        ExpressiveTopBarDownloadButton(
-                            downloadState = downloadState,
-                            onClick = onDownloadClick,
-                            isFirst = !shouldShowSuggestButton,
-                            isLast = false,
-                        )
-
-                        // Search in playlist
-                        ExpressiveTopBarGroupButton(
-                            contentDescription = "Search in playlist",
-                            onClick = { showSearchBar = true },
-                            isFirst = false,
-                            isLast = false,
-                        ) {
-                            Icon(
-                                imageVector = SimpIcons.Search,
-                                contentDescription = null,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-
-                        // More options
-                        ExpressiveTopBarGroupButton(
-                            contentDescription = "More",
-                            onClick = onPlaylistMoreClick,
-                            isFirst = false,
-                            isLast = true,
-                        ) {
-                            Icon(
-                                imageVector = SimpIcons.MoreVert,
-                                contentDescription = null,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // 2. Material 3 Hero Section: Shaped Cover + Title + Metadata + Actions
-                if (isPortrait) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                        horizontalAlignment = Alignment.Start,
                     ) {
-                        // Material 3 Shaped Cover (tappable to customize!)
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.clickable { showCoverCustomizer = true },
-                        ) {
-                            ExpressivePlaylistCover(
-                                thumbnailUrl = uiState.thumbnail,
-                                title = uiState.title,
-                                shapePreset = currentShape,
-                                containerColor = currentCoverColor,
-                                size = 196.dp,
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(18.dp))
-
-                        // Playlist Title
-                        Text(
-                            text = uiState.title,
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.5).sp,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        // Badges Row (Tracks, Type)
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = MaterialTheme.colorScheme.primaryContainer,
+                        if (isPortrait) {
+                            // Edge-to-edge artwork with a Material 3 tonal control row.
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height((screenInfo.hDP / 2).dp),
                             ) {
-                                Text(
-                                    text = "${uiState.trackCount} ${if (uiState.trackCount == 1) "track" else "tracks"}",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                                )
-                            }
-
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            ) {
+                                // Inner Box — artwork + overlays.
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                    if (!uiState.thumbnail.isNullOrEmpty()) {
+                                        AsyncImage(
+                                            model =
+                                                ImageRequest
+                                                    .Builder(LocalPlatformContext.current)
+                                                    .data(uiState.thumbnail)
+                                                    .diskCachePolicy(CachePolicy.ENABLED)
+                                                    .memoryCachePolicy(CachePolicy.ENABLED)
+                                                    .diskCacheKey(uiState.thumbnail)
+                                                    .memoryCacheKey(uiState.thumbnail)
+                                                    .crossfade(false)
+                                                    .build(),
+                                            placeholder = rememberHolderPainter(),
+                                            error = rememberHolderPainter(),
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            onSuccess = {
+                                                bitmap = it.result.image.toImageBitmap()
+                                            },
+                                            modifier = Modifier.fillMaxSize().clickable { showCoverCustomizer = true },
+                                        )
+                                    } else {
+                                        Box(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxSize()
+                                                    .background(
+                                                        Brush.linearGradient(
+                                                            listOf(
+                                                                currentCoverColor.copy(alpha = 0.85f),
+                                                                playlistBg,
+                                                            ),
+                                                        ),
+                                                    )
+                                                    .clickable { showCoverCustomizer = true },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            ExpressivePlaylistCover(
+                                                thumbnailUrl = uiState.thumbnail,
+                                                title = uiState.title,
+                                                shapePreset = currentShape,
+                                                containerColor = currentCoverColor,
+                                                size = 180.dp,
+                                            )
+                                        }
+                                    }
+                                    // Scrim spans 35% of the screen height (70% of the artwork):
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .height((screenInfo.hDP * 0.35f).dp)
+                                                .align(Alignment.BottomCenter)
+                                                .background(artworkScrimBrush(playlistBg)),
+                                    )
+                                    Column(
+                                        modifier =
+                                            Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 20.dp)
+                                                .padding(bottom = 16.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Text(
+                                            text = uiState.title,
+                                            style = typo().titleLarge,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 2,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = if (uiState.syncState == LocalPlaylistEntity.YouTubeSyncState.Synced) "YouTube Synced" else "Local Playlist",
+                                            style = typo().titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = "${stringResource(Res.string.playlist)} • ${uiState.trackCount} ${if (uiState.trackCount == 1) "track" else "tracks"}",
+                                            style = typo().bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
+                                }
+                                // Material 3 Expressive overlay controls:
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    modifier =
+                                        Modifier
+                                            .align(Alignment.TopCenter)
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 20.dp, vertical = 4.dp)
+                                            .windowInsetsPadding(WindowInsets.statusBars),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    Icon(
-                                        imageVector = if (uiState.syncState == LocalPlaylistEntity.YouTubeSyncState.Synced) SimpIcons.Sync else SimpIcons.Album,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(13.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    ExpressiveTopBarIconButton(
+                                        imageVector = SimpIcons.ArrowBack,
+                                        contentDescription = "Back",
+                                        onClick = { navController.navigateUp() },
                                     )
-                                    Text(
-                                        text = if (uiState.syncState == LocalPlaylistEntity.YouTubeSyncState.Synced) "YouTube Synced" else "Local",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                                    Spacer(Modifier.weight(1f))
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        // AI Suggestion button (when synced with YouTube)
+                                        if (shouldShowSuggestButton) {
+                                            ExpressiveTopBarGroupButton(
+                                                contentDescription = "AI suggestions",
+                                                onClick = { shouldShowSuggestions = !shouldShowSuggestions },
+                                                isFirst = true,
+                                                isLast = false,
+                                            ) {
+                                                Box(
+                                                    modifier =
+                                                        Modifier
+                                                            .size(22.dp)
+                                                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                                                            .drawWithContent {
+                                                                val width = size.width
+                                                                val height = size.height
+                                                                val offsetDraw = width * progressAnimated
+                                                                val brush =
+                                                                    Brush.linearGradient(
+                                                                        colors = listOf(Color(0xFF4C82EF), Color(0xFFD96570)),
+                                                                        start = Offset(offsetDraw, 0f),
+                                                                        end = Offset(offsetDraw + width, height),
+                                                                    )
+                                                                with(aiPainter) { draw(size = Size(width, height)) }
+                                                                drawRect(brush = brush, blendMode = BlendMode.SrcIn)
+                                                            },
+                                                )
+                                            }
+                                        }
+
+                                        // Download in playlist
+                                        ExpressiveTopBarDownloadButton(
+                                            downloadState = downloadState,
+                                            onClick = onDownloadClick,
+                                            isFirst = !shouldShowSuggestButton,
+                                            isLast = false,
+                                        )
+
+                                        // Search in playlist
+                                        ExpressiveTopBarGroupButton(
+                                            contentDescription = "Search in playlist",
+                                            onClick = { showSearchBar = true },
+                                            isFirst = false,
+                                            isLast = false,
+                                        ) {
+                                            Icon(
+                                                imageVector = SimpIcons.Search,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(22.dp),
+                                            )
+                                        }
+
+                                        // More options
+                                        ExpressiveTopBarGroupButton(
+                                            contentDescription = "More",
+                                            onClick = onPlaylistMoreClick,
+                                            isFirst = false,
+                                            isLast = true,
+                                        ) {
+                                            Icon(
+                                                imageVector = SimpIcons.MoreVert,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(22.dp),
+                                            )
+                                        }
+                                    }
                                 }
                             }
-                        }
-
-                        Spacer(modifier = Modifier.height(20.dp))
-
-                        // Expressive Action Row: [Play Button Pill | Shuffle]
-                        val isThisPlaying = isPlaying && playingPlaylistId == LOCAL_PLAYLIST_ID + uiState.id
-                        LocalPlaylistHeaderActions(
-                            isThisPlaying = isThisPlaying,
-                            onPlay = {
-                                if (isThisPlaying) {
-                                    sharedViewModel.onUIEvent(UIEvent.PlayPause)
-                                } else {
-                                    viewModel.onUIEvent(LocalPlaylistUIEvent.PlayClick)
-                                }
-                            },
-                            onShuffle = { viewModel.onUIEvent(LocalPlaylistUIEvent.ShuffleClick) },
-                        )
-                    }
-                } else {
-                    // Landscape / Desktop wide header
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(28.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.clickable { showCoverCustomizer = true },
-                        ) {
-                            ExpressivePlaylistCover(
-                                thumbnailUrl = uiState.thumbnail,
-                                title = uiState.title,
-                                shapePreset = currentShape,
-                                containerColor = currentCoverColor,
-                                size = 196.dp,
-                            )
-                        }
-
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Text(
-                                text = uiState.title,
-                                style = MaterialTheme.typography.headlineLarge.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = (-0.5).sp,
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = MaterialTheme.colorScheme.primaryContainer,
+                        } else {
+                            // Landscape header: Material 3 controls on their own top row,
+                            // then a square artwork with the text column and the action cluster beside it.
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                Column(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .windowInsetsPadding(WindowInsets.statusBars)
+                                            .padding(horizontal = 32.dp, vertical = 16.dp),
                                 ) {
-                                    Text(
-                                        text = "${uiState.trackCount} ${if (uiState.trackCount == 1) "track" else "tracks"}",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                                    )
-                                }
-
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                ) {
+                                    Spacer(modifier = Modifier.height(48.dp))
+                                    Spacer(modifier = Modifier.height(16.dp))
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                                        verticalAlignment = Alignment.Top,
+                                    ) {
+                                        if (!uiState.thumbnail.isNullOrEmpty()) {
+                                            AsyncImage(
+                                                model =
+                                                    ImageRequest
+                                                        .Builder(LocalPlatformContext.current)
+                                                        .data(uiState.thumbnail)
+                                                        .diskCachePolicy(CachePolicy.ENABLED)
+                                                        .memoryCachePolicy(CachePolicy.ENABLED)
+                                                        .diskCacheKey(uiState.thumbnail)
+                                                        .memoryCacheKey(uiState.thumbnail)
+                                                        .crossfade(false)
+                                                        .build(),
+                                                placeholder = rememberHolderPainter(),
+                                                error = rememberHolderPainter(),
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                onSuccess = {
+                                                    bitmap = it.result.image.toImageBitmap()
+                                                },
+                                                modifier =
+                                                    Modifier
+                                                        .size(280.dp)
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .clickable { showCoverCustomizer = true },
+                                            )
+                                        } else {
+                                            Box(
+                                                modifier =
+                                                    Modifier
+                                                        .size(280.dp)
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .background(
+                                                            Brush.linearGradient(
+                                                                listOf(
+                                                                    currentCoverColor.copy(alpha = 0.85f),
+                                                                    playlistBg,
+                                                                ),
+                                                            ),
+                                                        )
+                                                        .clickable { showCoverCustomizer = true },
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                ExpressivePlaylistCover(
+                                                    thumbnailUrl = uiState.thumbnail,
+                                                    title = uiState.title,
+                                                    shapePreset = currentShape,
+                                                    containerColor = currentCoverColor,
+                                                    size = 180.dp,
+                                                )
+                                            }
+                                        }
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            Text(
+                                                text = uiState.title,
+                                                style = typo().headlineSmall,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 2,
+                                            )
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text(
+                                                text = if (uiState.syncState == LocalPlaylistEntity.YouTubeSyncState.Synced) "YouTube Synced" else "Local Playlist",
+                                                style = typo().titleMedium,
+                                                color = seed,
+                                            )
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            Text(
+                                                text = "${stringResource(Res.string.playlist)} • ${uiState.trackCount} ${if (uiState.trackCount == 1) "track" else "tracks"}",
+                                                style = typo().labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            Spacer(modifier = Modifier.height(20.dp))
+                                            val isThisPlaying = isPlaying && playingPlaylistId == LOCAL_PLAYLIST_ID + uiState.id
+                                            LocalPlaylistHeaderActions(
+                                                isThisPlaying = isThisPlaying,
+                                                onShuffle = { viewModel.onUIEvent(LocalPlaylistUIEvent.ShuffleClick) },
+                                                onPlay = {
+                                                    if (isThisPlaying) {
+                                                        sharedViewModel.onUIEvent(UIEvent.PlayPause)
+                                                    } else {
+                                                        viewModel.onUIEvent(LocalPlaylistUIEvent.PlayClick)
+                                                    }
+                                                },
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(vertical = 8.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                                ExpressiveTopBarIconButton(
+                                    imageVector = SimpIcons.ArrowBack,
+                                    contentDescription = "Back",
+                                    onClick = { navController.navigateUp() },
+                                    modifier =
+                                        Modifier
+                                            .align(Alignment.TopStart)
+                                            .padding(12.dp)
+                                            .windowInsetsPadding(WindowInsets.statusBars),
+                                )
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .align(Alignment.TopEnd)
+                                            .windowInsetsPadding(WindowInsets.statusBars)
+                                            .padding(end = 32.dp, top = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (shouldShowSuggestButton) {
+                                        ExpressiveTopBarGroupButton(
+                                            contentDescription = "AI suggestions",
+                                            onClick = { shouldShowSuggestions = !shouldShowSuggestions },
+                                            isFirst = true,
+                                            isLast = false,
+                                        ) {
+                                            Box(
+                                                modifier =
+                                                    Modifier
+                                                        .size(22.dp)
+                                                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                                                        .drawWithContent {
+                                                            val width = size.width
+                                                            val height = size.height
+                                                            val offsetDraw = width * progressAnimated
+                                                            val brush =
+                                                                Brush.linearGradient(
+                                                                    colors = listOf(Color(0xFF4C82EF), Color(0xFFD96570)),
+                                                                    start = Offset(offsetDraw, 0f),
+                                                                    end = Offset(offsetDraw + width, height),
+                                                                )
+                                                            with(aiPainter) { draw(size = Size(width, height)) }
+                                                            drawRect(brush = brush, blendMode = BlendMode.SrcIn)
+                                                        },
+                                            )
+                                        }
+                                    }
+                                    ExpressiveTopBarDownloadButton(
+                                        downloadState = downloadState,
+                                        onClick = onDownloadClick,
+                                        isFirst = !shouldShowSuggestButton,
+                                        isLast = false,
+                                    )
+                                    ExpressiveTopBarGroupButton(
+                                        contentDescription = "Search in playlist",
+                                        onClick = { showSearchBar = true },
+                                        isFirst = false,
+                                        isLast = false,
                                     ) {
                                         Icon(
-                                            imageVector = if (uiState.syncState == LocalPlaylistEntity.YouTubeSyncState.Synced) SimpIcons.Sync else SimpIcons.Album,
+                                            imageVector = SimpIcons.Search,
                                             contentDescription = null,
-                                            modifier = Modifier.size(13.dp),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                        Text(
-                                            text = if (uiState.syncState == LocalPlaylistEntity.YouTubeSyncState.Synced) "YouTube Synced" else "Local",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(22.dp),
                                         )
                                     }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(4.dp))
-
-                            val isThisPlaying = isPlaying && playingPlaylistId == LOCAL_PLAYLIST_ID + uiState.id
-                            LocalPlaylistHeaderActions(
-                                isThisPlaying = isThisPlaying,
-                                onPlay = {
-                                    if (isThisPlaying) {
-                                        sharedViewModel.onUIEvent(UIEvent.PlayPause)
-                                    } else {
-                                        viewModel.onUIEvent(LocalPlaylistUIEvent.PlayClick)
-                                    }
-                                },
-                                onShuffle = { viewModel.onUIEvent(LocalPlaylistUIEvent.ShuffleClick) },
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // 3. Suggestions Section (when opened)
-                AnimatedVisibility(visible = shouldShowSuggestions) {
-                    Column(
-                        modifier = Modifier.animateContentSize(),
-                    ) {
-                        Spacer(modifier = Modifier.size(8.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.suggest),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                modifier = Modifier
-                                    .padding(vertical = 8.dp)
-                                    .weight(1f),
-                            )
-                            TextButton(
-                                onClick = { viewModel.reloadSuggestion() },
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(Res.string.reload),
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.size(8.dp))
-                        Crossfade(targetState = suggestionsLoading) {
-                            if (it) {
-                                CenterLoadingBox(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(160.dp)
-                                        .align(Alignment.CenterHorizontally),
-                                )
-                            } else {
-                                Column {
-                                    suggestedTracks.forEachIndexed { index, track ->
-                                        SuggestItems(
-                                            forceDark = false,
-                                            track = track,
-                                            isPlaying = playingTrack?.videoId == track.videoId,
-                                            onAddClickListener = {
-                                                viewModel.addSuggestTrackToListTrack(track)
-                                            },
-                                            onClickListener = {
-                                                viewModel.onUIEvent(LocalPlaylistUIEvent.SuggestionsItemClick(track.videoId))
-                                            },
+                                    ExpressiveTopBarGroupButton(
+                                        contentDescription = "More",
+                                        onClick = onPlaylistMoreClick,
+                                        isFirst = false,
+                                        isLast = true,
+                                    ) {
+                                        Icon(
+                                            imageVector = SimpIcons.MoreVert,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(22.dp),
                                         )
                                     }
                                 }
                             }
                         }
-                        Spacer(modifier = Modifier.size(12.dp))
-                    }
-                }
-
-                // 4. Material 3 Expressive Sort and Order Toolbar
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // Sort Pill with tonal elevation
-                    Surface(
-                        onClick = { sortBottomSheetShow = true },
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        tonalElevation = 2.dp,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .wrapContentHeight(),
                         ) {
-                            Icon(
-                                imageVector = SimpIcons.Sort,
-                                contentDescription = "Sort",
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                            Text(
-                                text = stringResource(Res.string.sort_by) + ": " + stringResource(uiState.filterState.displayNameRes()),
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
+                            Column(Modifier.padding(horizontal = 20.dp)) {
+                                if (isPortrait) {
+                                    val isThisPlaying = isPlaying && playingPlaylistId == LOCAL_PLAYLIST_ID + uiState.id
+                                    LocalPlaylistHeaderActions(
+                                        isThisPlaying = isThisPlaying,
+                                        onShuffle = { viewModel.onUIEvent(LocalPlaylistUIEvent.ShuffleClick) },
+                                        onPlay = {
+                                            if (isThisPlaying) {
+                                                sharedViewModel.onUIEvent(UIEvent.PlayPause)
+                                            } else {
+                                                viewModel.onUIEvent(LocalPlaylistUIEvent.PlayClick)
+                                            }
+                                        },
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                                    )
+                                }
 
-                    // Right-side actions: Reorder button (when CustomOrder active)
-                    AnimatedVisibility(
-                        visible = uiState.filterState == FilterState.CustomOrder,
-                        enter = fadeIn() + expandHorizontally(),
-                        exit = fadeOut() + shrinkHorizontally(),
-                    ) {
-                        Surface(
-                            onClick = { changingOrder = !changingOrder },
-                            shape = RoundedCornerShape(50),
-                            color = if (changingOrder) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            tonalElevation = if (changingOrder) 4.dp else 2.dp,
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Icon(
-                                    imageVector = if (changingOrder) SimpIcons.Check else SimpIcons.DragHandle,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                    tint = if (changingOrder) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
-                                )
-                                Text(
-                                    text = if (changingOrder) "Done" else "Reorder",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = if (changingOrder) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                )
+                                // 3. Suggestions Section (when opened)
+                                AnimatedVisibility(visible = shouldShowSuggestions) {
+                                    Column(
+                                        modifier = Modifier.animateContentSize(),
+                                    ) {
+                                        Spacer(modifier = Modifier.size(8.dp))
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = stringResource(Res.string.suggest),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                                modifier =
+                                                    Modifier
+                                                        .padding(vertical = 8.dp)
+                                                        .weight(1f),
+                                            )
+                                            TextButton(
+                                                onClick = { viewModel.reloadSuggestion() },
+                                                modifier = Modifier.padding(horizontal = 8.dp),
+                                            ) {
+                                                Text(
+                                                    text = stringResource(Res.string.reload),
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                )
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.size(8.dp))
+                                        Crossfade(targetState = suggestionsLoading) {
+                                            if (it) {
+                                                CenterLoadingBox(
+                                                    modifier =
+                                                        Modifier
+                                                            .fillMaxWidth()
+                                                            .height(160.dp)
+                                                            .align(Alignment.CenterHorizontally),
+                                                )
+                                            } else {
+                                                Column {
+                                                    suggestedTracks.forEachIndexed { index, track ->
+                                                        SuggestItems(
+                                                            forceDark = false,
+                                                            track = track,
+                                                            isPlaying = playingTrack?.videoId == track.videoId,
+                                                            onAddClickListener = {
+                                                                viewModel.addSuggestTrackToListTrack(track)
+                                                            },
+                                                            onClickListener = {
+                                                                viewModel.onUIEvent(LocalPlaylistUIEvent.SuggestionsItemClick(track.videoId))
+                                                            },
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.size(12.dp))
+                                    }
+                                }
+
+                                // 4. Material 3 Expressive Sort and Order Toolbar
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 4.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    // Sort Pill with tonal elevation
+                                    Surface(
+                                        onClick = { sortBottomSheetShow = true },
+                                        shape = RoundedCornerShape(50),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        tonalElevation = 2.dp,
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = SimpIcons.Sort,
+                                                contentDescription = "Sort",
+                                                modifier = Modifier.size(16.dp),
+                                                tint = MaterialTheme.colorScheme.primary,
+                                            )
+                                            Text(
+                                                text = stringResource(Res.string.sort_by) + ": " + stringResource(uiState.filterState.displayNameRes()),
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                    }
+
+                                    // Right-side actions: Reorder button (when CustomOrder active)
+                                    AnimatedVisibility(
+                                        visible = uiState.filterState == FilterState.CustomOrder,
+                                        enter = fadeIn() + expandHorizontally(),
+                                        exit = fadeOut() + shrinkHorizontally(),
+                                    ) {
+                                        Surface(
+                                            onClick = { changingOrder = !changingOrder },
+                                            shape = RoundedCornerShape(50),
+                                            color = if (changingOrder) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            tonalElevation = if (changingOrder) 4.dp else 2.dp,
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (changingOrder) SimpIcons.Check else SimpIcons.DragHandle,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp),
+                                                    tint = if (changingOrder) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
+                                                )
+                                                Text(
+                                                    text = if (changingOrder) "Done" else "Reorder",
+                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                    color = if (changingOrder) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(4.dp))
                             }
                         }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(4.dp))
             }
         }
         items(
@@ -1484,46 +1649,33 @@ fun LocalPlaylistScreen(
                 )
             },
             navigationIcon = {
-                FilledTonalIconButton(
+                ExpressiveTopBarIconButton(
+                    imageVector = SimpIcons.ArrowBack,
+                    contentDescription = "Back",
                     onClick = { navController.navigateUp() },
-                    modifier = Modifier
-                        .padding(start = 6.dp)
-                        .size(40.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                    ),
-                ) {
-                    Icon(
-                        imageVector = SimpIcons.ArrowBack,
-                        contentDescription = "Back",
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+                    modifier = Modifier.padding(horizontal = 5.dp),
+                )
             },
             actions = {
-                IconButton(onClick = { showSearchBar = true }) {
-                    Icon(
-                        imageVector = SimpIcons.Search,
-                        contentDescription = "Search in playlist",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                IconButton(onClick = onPlaylistMoreClick) {
-                    Icon(
-                        imageVector = SimpIcons.MoreVert,
-                        contentDescription = "More",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(modifier = Modifier.width(4.dp))
+                ExpressiveTopBarIconButton(
+                    imageVector = SimpIcons.Search,
+                    contentDescription = "Search in playlist",
+                    onClick = { showSearchBar = true },
+                    modifier = Modifier.padding(end = 6.dp),
+                )
+                ExpressiveTopBarIconButton(
+                    imageVector = SimpIcons.MoreVert,
+                    contentDescription = "More",
+                    onClick = onPlaylistMoreClick,
+                    modifier = Modifier.padding(end = 12.dp),
+                )
             },
             colors =
                 TopAppBarDefaults.topAppBarColors(
-                    containerColor = playlistBg.copy(alpha = 0.96f),
-                    scrolledContainerColor = playlistBg,
+                    containerColor = Color.Transparent,
                 ),
+            modifier =
+                Modifier.background(playlistBg),
         )
     }
 
@@ -2138,10 +2290,11 @@ private fun LocalPlaylistHeaderActions(
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
     modifier: Modifier = Modifier,
+    horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
 ) {
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = horizontalArrangement,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val playLabel = if (isThisPlaying) "Pause" else "Play"
