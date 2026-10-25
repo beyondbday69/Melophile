@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/notification_expanded_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/notification_card_bg"
+    android:orientation="vertical"
+    android:padding="14dp">
+
+    <!-- Top Header: App Branding + Like + Close -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:src="@drawable/mono"
+            android:tint="#A0A4B8" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:fontFamily="sans-serif-medium"
+            android:letterSpacing="0.05"
+            android:text="MELOPHILE • NOW PLAYING"
+            android:textColor="#A0A4B8"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/notification_btn_like"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/notification_btn_bg"
+            android:contentDescription="Like Song"
+            android:padding="6dp"
+            android:src="@drawable/baseline_favorite_border_24" />
+
+        <ImageButton
+            android:id="@+id/notification_btn_close"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="@drawable/notification_btn_bg"
+            android:contentDescription="Close Notification"
+            android:padding="6dp"
+            android:src="@drawable/baseline_close_24" />
+    </LinearLayout>
+
+    <!-- Center Hero: Artwork + Metadata -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/notification_artwork_expanded"
+            android:layout_width="74dp"
+            android:layout_height="74dp"
+            android:background="@drawable/notification_art_bg"
+            android:clipToOutline="true"
+            android:scaleType="centerCrop"
+            android:src="@drawable/mono" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="14dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/notification_title_expanded"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="marquee"
+                android:fontFamily="sans-serif-medium"
+                android:singleLine="true"
+                android:text="Song Title"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/notification_artist_expanded"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif"
+                android:singleLine="true"
+                android:text="Artist Name"
+                android:textColor="#C5C8D8"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/notification_album_expanded"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif"
+                android:singleLine="true"
+                android:text="Album Title"
+                android:textColor="#8A8E9E"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Progress Bar + Timestamps -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/notification_time_current"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:fontFamily="sans-serif"
+            android:text="00:00"
+            android:textColor="#9DA1B4"
+            android:textSize="11sp" />
+
+        <ProgressBar
+            android:id="@+id/notification_progress_bar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="0dp"
+            android:layout_height="4dp"
+            android:layout_weight="1"
+            android:progress="30"
+            android:progressDrawable="@drawable/notification_progress_drawable" />
+
+        <TextView
+            android:id="@+id/notification_time_total"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:fontFamily="sans-serif"
+            android:text="00:00"
+            android:textColor="#9DA1B4"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- Bottom Transport Controls -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/notification_btn_shuffle"
+            android:layout_width="0dp"
+            android:layout_height="42dp"
+            android:layout_weight="1"
+            android:background="@drawable/notification_btn_bg"
+            android:contentDescription="Shuffle"
+            android:padding="9dp"
+            android:src="@drawable/baseline_shuffle_24" />
+
+        <ImageButton
+            android:id="@+id/notification_btn_prev_expanded"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="@drawable/notification_btn_bg"
+            android:contentDescription="Previous"
+            android:padding="9dp"
+            android:src="@drawable/baseline_skip_previous_24" />
+
+        <!-- Large Hero Play Button -->
+        <ImageButton
+            android:id="@+id/notification_btn_play_pause_expanded"
+            android:layout_width="0dp"
+            android:layout_height="52dp"
+            android:layout_weight="1.2"
+            android:background="@drawable/notification_play_button_bg"
+            android:contentDescription="Play/Pause"
+            android:padding="12dp"
+            android:src="@drawable/baseline_pause_24" />
+
+        <ImageButton
+            android:id="@+id/notification_btn_next_expanded"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="@drawable/notification_btn_bg"
+            android:contentDescription="Next"
+            android:padding="9dp"
+            android:src="@drawable/baseline_skip_next_24" />
+
+        <ImageButton
+            android:id="@+id/notification_btn_repeat"
+            android:layout_width="0dp"
+            android:layout_height="42dp"
+            android:layout_weight="1"
+            android:background="@drawable/notification_btn_bg"
+            android:contentDescription="Repeat"
+            android:padding="9dp"
+            android:src="@drawable/baseline_repeat_24" />
+    </LinearLayout>
+
+</LinearLayout>

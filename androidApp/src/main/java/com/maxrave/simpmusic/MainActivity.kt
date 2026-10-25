@@ -37,6 +37,7 @@ import com.maxrave.domain.mediaservice.handler.ToastType
 import com.maxrave.logger.Logger
 import com.maxrave.media3.di.setServiceActivitySession
 import com.maxrave.simpmusic.di.viewModelModule
+import com.maxrave.simpmusic.service.notification.CustomNotificationPlayerManager
 import com.maxrave.simpmusic.service.rss.RssFeedNotifyWork
 import com.maxrave.simpmusic.service.test.notification.NotifyWork
 import com.maxrave.simpmusic.utils.ComposeResUtils
@@ -58,6 +59,7 @@ class MainActivity : AppCompatActivity() {
     val viewModel: SharedViewModel by inject()
     val mediaPlayerHandler by inject<MediaPlayerHandler>()
     val dataStoreManager: DataStoreManager by inject()
+    private val customNotificationPlayerManager by lazy { CustomNotificationPlayerManager(applicationContext) }
 
     private var mBound = false
     private var shouldUnbind = false
@@ -280,6 +282,7 @@ class MainActivity : AppCompatActivity() {
 
         // Always unbind service if it was bound to prevent MusicBinder leak
         if (shouldStopMusicService && shouldUnbind && isFinishing) {
+            customNotificationPlayerManager.stop()
             viewModel.isServiceRunning = false
         }
         unloadKoinModules(viewModelModule)
@@ -296,6 +299,7 @@ class MainActivity : AppCompatActivity() {
 //        mediaPlayerHandler.startMediaService(this, serviceConnection)
         com.maxrave.media3.di
             .startService(this@MainActivity, serviceConnection)
+        customNotificationPlayerManager.start()
         mediaPlayerHandler.pushPlayerError = { it ->
             pushPlayerError(it)
         }

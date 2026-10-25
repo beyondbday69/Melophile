@@ -267,6 +267,20 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name="com.maxrave.simpmusic.service.notification.CustomNotificationReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.maxrave.simpmusic.ACTION_PLAY_PAUSE" />
+                <action android:name="com.maxrave.simpmusic.ACTION_NEXT" />
+                <action android:name="com.maxrave.simpmusic.ACTION_PREV" />
+                <action android:name="com.maxrave.simpmusic.ACTION_LIKE" />
+                <action android:name="com.maxrave.simpmusic.ACTION_SHUFFLE" />
+                <action android:name="com.maxrave.simpmusic.ACTION_REPEAT" />
+                <action android:name="com.maxrave.simpmusic.ACTION_CLOSE" />
+            </intent-filter>
+        </receiver>
+
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />

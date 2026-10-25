@@ -195,6 +195,7 @@ dependencies {
 
     implementation(projects.composeApp)
     implementation(projects.data)
+    implementation(libs.media3.session)
 
     if (isFullBuild) {
         implementation(projects.crashlytics)
