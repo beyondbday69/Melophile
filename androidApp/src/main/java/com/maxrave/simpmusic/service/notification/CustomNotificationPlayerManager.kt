@@ -143,6 +143,9 @@ class CustomNotificationPlayerManager(
         val expandedViews = RemoteViews(context.packageName, R.layout.notification_player_expanded)
 
         // Set text content
+        val headerTitle = if (album.isNotBlank()) "NOW PLAYING • ${album.uppercase()}" else "NOW PLAYING • MELOPHILE"
+        expandedViews.setTextViewText(R.id.notification_header_title, headerTitle)
+
         collapsedViews.setTextViewText(R.id.notification_title, title)
         collapsedViews.setTextViewText(R.id.notification_artist, artist)
 
@@ -303,6 +306,17 @@ class CustomNotificationPlayerManager(
             R.id.notification_btn_close,
             createBroadcastPendingIntent(CustomNotificationReceiver.ACTION_CLOSE, REQ_CLOSE),
         )
+
+        // Queue / Open App intent
+        val openAppIntent = PendingIntent.getActivity(
+            context,
+            REQ_CONTENT,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        expandedViews.setOnClickPendingIntent(R.id.notification_btn_queue, openAppIntent)
     }
 
     private fun createBroadcastPendingIntent(action: String, requestCode: Int): PendingIntent {
@@ -328,9 +342,9 @@ class CustomNotificationPlayerManager(
             val domG = Color.green(dominant)
             val domB = Color.blue(dominant)
             val containerColor = Color.rgb(
-                (0x14 * 0.75f + domR * 0.25f).toInt().coerceIn(0, 255),
-                (0x15 * 0.75f + domG * 0.25f).toInt().coerceIn(0, 255),
-                (0x1B * 0.75f + domB * 0.25f).toInt().coerceIn(0, 255),
+                (0x12 * 0.75f + domR * 0.25f).toInt().coerceIn(0, 255),
+                (0x13 * 0.75f + domG * 0.25f).toInt().coerceIn(0, 255),
+                (0x1A * 0.75f + domB * 0.25f).toInt().coerceIn(0, 255),
             )
 
             val hsv = FloatArray(3)
@@ -342,8 +356,10 @@ class CustomNotificationPlayerManager(
             collapsedViews.setInt(R.id.notification_collapsed_root, "setBackgroundColor", containerColor)
             expandedViews.setInt(R.id.notification_expanded_root, "setBackgroundColor", containerColor)
 
-            collapsedViews.setInt(R.id.notification_btn_play_pause, "setColorFilter", accentColor)
-            expandedViews.setInt(R.id.notification_btn_play_pause_expanded, "setColorFilter", accentColor)
+            collapsedViews.setInt(R.id.notification_btn_prev, "setColorFilter", accentColor)
+            collapsedViews.setInt(R.id.notification_btn_next, "setColorFilter", accentColor)
+            expandedViews.setInt(R.id.notification_btn_prev_expanded, "setColorFilter", accentColor)
+            expandedViews.setInt(R.id.notification_btn_next_expanded, "setColorFilter", accentColor)
         } catch (e: Exception) {
             Logger.e("CustomNotification", "Palette tint error: ${e.message}")
         }

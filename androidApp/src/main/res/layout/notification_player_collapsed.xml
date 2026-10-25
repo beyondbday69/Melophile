@@ -4,9 +4,12 @@
     android:layout_width="match_parent"
     android:layout_height="72dp"
     android:background="@drawable/notification_card_bg"
-    android:padding="8dp">
+    android:paddingStart="8dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="10dp"
+    android:paddingBottom="8dp">
 
-    <!-- Album Artwork -->
+    <!-- Album Artwork Squircle -->
     <ImageView
         android:id="@+id/notification_artwork"
         android:layout_width="56dp"
@@ -33,29 +36,32 @@
             android:layout_width="36dp"
             android:layout_height="36dp"
             android:layout_marginEnd="6dp"
-            android:background="@drawable/notification_btn_bg"
+            android:background="@drawable/notification_pill_transport_bg"
             android:contentDescription="Previous"
-            android:padding="6dp"
-            android:src="@drawable/baseline_skip_previous_24" />
+            android:padding="8dp"
+            android:src="@drawable/baseline_skip_previous_24"
+            android:tint="#D0BCFF" />
 
         <ImageButton
             android:id="@+id/notification_btn_play_pause"
             android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_height="40dp"
             android:layout_marginEnd="6dp"
-            android:background="@drawable/notification_play_button_bg"
+            android:background="@drawable/notification_pill_play_bg"
             android:contentDescription="Play/Pause"
-            android:padding="8dp"
-            android:src="@drawable/baseline_pause_24" />
+            android:padding="9dp"
+            android:src="@drawable/baseline_pause_24"
+            android:tint="#14151F" />
 
         <ImageButton
             android:id="@+id/notification_btn_next"
             android:layout_width="36dp"
             android:layout_height="36dp"
-            android:background="@drawable/notification_btn_bg"
+            android:background="@drawable/notification_pill_transport_bg"
             android:contentDescription="Next"
-            android:padding="6dp"
-            android:src="@drawable/baseline_skip_next_24" />
+            android:padding="8dp"
+            android:src="@drawable/baseline_skip_next_24"
+            android:tint="#D0BCFF" />
     </LinearLayout>
 
     <!-- Track & Artist (Middle) -->
@@ -99,7 +105,7 @@
         android:id="@+id/notification_progress_thin"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="2dp"
+        android:layout_height="2.5dp"
         android:layout_alignParentBottom="true"
         android:progress="35"
         android:progressDrawable="@drawable/notification_progress_drawable" />
