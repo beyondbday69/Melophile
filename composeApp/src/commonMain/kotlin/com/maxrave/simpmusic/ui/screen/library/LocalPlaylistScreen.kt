@@ -1859,18 +1859,21 @@ private fun LocalPlaylistTrackItem(
 
     val containerColor by animateColorAsState(
         targetValue = when {
-            isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-            isPlaying -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+            isSelected -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f)
+            isPlaying -> MaterialTheme.colorScheme.surfaceContainerHigh
             else -> Color.Transparent
         },
         label = "localPlaylistTrackBg",
     )
 
-    val borderColor = if (isPlaying && !isSelected) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-    } else {
-        Color.Transparent
-    }
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            isSelected -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            isPlaying -> MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+            else -> Color.Transparent
+        },
+        label = "localPlaylistTrackBorder",
+    )
 
     Box(
         modifier = modifier
@@ -1952,21 +1955,30 @@ private fun LocalPlaylistTrackItem(
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Multi-selection Checkbox
+                // Multi-selection Checkbox (Material 3 Circular Indicator)
                 AnimatedVisibility(
                     visible = selectionMode,
                     enter = fadeIn() + expandHorizontally(),
                     exit = fadeOut() + shrinkHorizontally(),
                 ) {
+                    val checkboxBg by animateColorAsState(
+                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                        label = "checkboxBg",
+                    )
+                    val checkboxBorder by animateColorAsState(
+                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.8f),
+                        label = "checkboxBorder",
+                    )
+
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
                                 .size(22.dp)
                                 .clip(CircleShape)
-                                .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                                .background(checkboxBg)
                                 .border(
-                                    width = 1.5.dp,
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                    width = 2.dp,
+                                    color = checkboxBorder,
                                     shape = CircleShape,
                                 ),
                             contentAlignment = Alignment.Center,
@@ -1976,11 +1988,11 @@ private fun LocalPlaylistTrackItem(
                                     imageVector = SimpIcons.Check,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(14.dp),
+                                    modifier = Modifier.size(13.dp),
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
                     }
                 }
 
@@ -2028,10 +2040,14 @@ private fun LocalPlaylistTrackItem(
                     Text(
                         text = song.title,
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.SemiBold,
+                            fontWeight = if (isPlaying || isSelected) FontWeight.Bold else FontWeight.Medium,
                             fontSize = 15.sp,
                         ),
-                        color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        color = when {
+                            isPlaying -> MaterialTheme.colorScheme.primary
+                            isSelected -> MaterialTheme.colorScheme.onSecondaryContainer
+                            else -> MaterialTheme.colorScheme.onSurface
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
