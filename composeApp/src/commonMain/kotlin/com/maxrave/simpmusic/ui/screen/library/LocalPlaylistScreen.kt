@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.screen.library
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -8,16 +9,21 @@ import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
@@ -1773,6 +1779,8 @@ private fun LocalPlaylistActionSegment(
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
     content: @Composable RowScope.() -> Unit,
 ) {
+    val coroutineScope = rememberCoroutineScope()
+    val clickScale = remember { Animatable(1f) }
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val restingStart = startCorner
@@ -1793,7 +1801,19 @@ private fun LocalPlaylistActionSegment(
         label = "localPlaylistActionScale",
     )
     Surface(
-        onClick = onClick,
+        onClick = {
+            coroutineScope.launch {
+                clickScale.animateTo(0.90f, tween(70, easing = FastOutLinearInEasing))
+                clickScale.animateTo(
+                    1f,
+                    spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                )
+            }
+            onClick()
+        },
         interactionSource = interactionSource,
         shape =
             RoundedCornerShape(
@@ -1809,8 +1829,9 @@ private fun LocalPlaylistActionSegment(
                 .then(if (fixedWidth != null) Modifier.size(fixedWidth, 50.dp) else Modifier.height(50.dp))
                 .semantics { this.contentDescription = contentDescription }
                 .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
+                    val combinedScale = scale * clickScale.value
+                    scaleX = combinedScale
+                    scaleY = combinedScale
                 },
     ) {
         Row(
@@ -2134,17 +2155,35 @@ private fun LocalPlaylistHeaderActions(
             contentDescription = playLabel,
             contentPadding = PaddingValues(horizontal = 24.dp),
         ) {
-            Icon(
-                imageVector = if (isThisPlaying) SimpIcons.Pause else SimpIcons.PlayArrow,
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
-            )
+            AnimatedContent(
+                targetState = isThisPlaying,
+                transitionSpec = {
+                    (scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)) + fadeIn(tween(140)))
+                        .togetherWith(scaleOut(tween(90)) + fadeOut(tween(90)))
+                },
+                label = "localPlayPauseIconAnim",
+            ) { playing ->
+                Icon(
+                    imageVector = if (playing) SimpIcons.Pause else SimpIcons.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
             Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = playLabel,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                maxLines = 1,
-            )
+            AnimatedContent(
+                targetState = playLabel,
+                transitionSpec = {
+                    (slideInVertically(tween(200)) { it / 2 } + fadeIn(tween(180)))
+                        .togetherWith(slideOutVertically(tween(150)) { -it / 2 } + fadeOut(tween(140)))
+                },
+                label = "localPlayPauseTextAnim",
+            ) { label ->
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                )
+            }
         }
 
         LocalPlaylistActionSegment(
