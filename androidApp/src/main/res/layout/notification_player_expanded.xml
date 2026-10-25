@@ -216,7 +216,7 @@
             android:src="@drawable/baseline_shuffle_24"
             android:tint="#A0A4B8" />
 
-        <View
+        <ImageView
             android:layout_width="1dp"
             android:layout_height="18dp"
             android:background="#2B2E40" />
@@ -233,7 +233,7 @@
             android:src="@drawable/baseline_favorite_border_24"
             android:tint="#A0A4B8" />
 
-        <View
+        <ImageView
             android:layout_width="1dp"
             android:layout_height="18dp"
             android:background="#2B2E40" />
@@ -250,7 +250,7 @@
             android:src="@drawable/baseline_repeat_24"
             android:tint="#A0A4B8" />
 
-        <View
+        <ImageView
             android:layout_width="1dp"
             android:layout_height="18dp"
             android:background="#2B2E40" />
