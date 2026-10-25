@@ -127,13 +127,13 @@ class CustomNotificationPlayerManager(
         val controlState = mediaPlayerHandler.controlState.value
         val player = mediaPlayerHandler.player
 
-        val title = item.title.ifEmpty { "Melophile" }
-        val artist = item.artistName.joinToString(", ")
-        val album = item.albumName ?: ""
+        val title: String = item.metadata.title?.ifEmpty { null } ?: "Melophile"
+        val artist: String = item.metadata.artist ?: ""
+        val album: String = item.metadata.albumTitle ?: ""
         val isPlaying = controlState.isPlaying || player.isPlaying
 
         // Asynchronously prepare artwork if needed
-        val thumbUrl = item.thumbnails
+        val thumbUrl = item.metadata.artworkUri
         if (thumbUrl != null && thumbUrl != lastThumbnailUrl) {
             lastThumbnailUrl = thumbUrl
             loadArtwork(thumbUrl)
@@ -170,7 +170,7 @@ class CustomNotificationPlayerManager(
         expandedViews.setTextViewText(R.id.notification_time_total, formatTime(duration))
 
         // Like / Favorite State
-        val isLiked = nowPlayingState.liked
+        val isLiked = controlState.isLiked || nowPlayingState.songEntity?.liked == true
         val likeIconRes = if (isLiked) R.drawable.baseline_favorite_24 else R.drawable.baseline_favorite_border_24
         expandedViews.setImageViewResource(R.id.notification_btn_like, likeIconRes)
         if (isLiked) {
