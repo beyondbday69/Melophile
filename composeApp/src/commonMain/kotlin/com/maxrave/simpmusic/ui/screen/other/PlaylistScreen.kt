@@ -4,13 +4,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -73,8 +70,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -1363,8 +1358,6 @@ private fun PlaylistActionSegment(
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
     content: @Composable RowScope.() -> Unit,
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val clickScale = remember { Animatable(1f) }
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val restingStart = startCorner
@@ -1380,24 +1373,12 @@ private fun PlaylistActionSegment(
         label = "playlistActionEndCorner",
     )
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
+        targetValue = if (isPressed) 0.95f else 1f,
+        animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
         label = "playlistActionScale",
     )
     Surface(
-        onClick = {
-            coroutineScope.launch {
-                clickScale.animateTo(0.90f, tween(70, easing = FastOutLinearInEasing))
-                clickScale.animateTo(
-                    1f,
-                    spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                )
-            }
-            onClick()
-        },
+        onClick = onClick,
         interactionSource = interactionSource,
         shape =
             RoundedCornerShape(
@@ -1413,13 +1394,12 @@ private fun PlaylistActionSegment(
                 .then(if (fixedWidth != null) Modifier.size(fixedWidth, 50.dp) else Modifier.height(50.dp))
                 .semantics { this.contentDescription = contentDescription }
                 .graphicsLayer {
-                    val combinedScale = scale * clickScale.value
-                    scaleX = combinedScale
-                    scaleY = combinedScale
+                    scaleX = scale
+                    scaleY = scale
                 },
     ) {
         Row(
-            modifier = Modifier.padding(contentPadding),
+            modifier = Modifier.padding(contentPadding).animateContentSize(tween(200, easing = FastOutSlowInEasing)),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
             content = content,
@@ -1507,8 +1487,8 @@ private fun PlaylistHeaderActions(
             AnimatedContent(
                 targetState = isThisPlaying,
                 transitionSpec = {
-                    (scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)) + fadeIn(tween(140)))
-                        .togetherWith(scaleOut(tween(90)) + fadeOut(tween(90)))
+                    (scaleIn(tween(180, easing = FastOutSlowInEasing), initialScale = 0.6f) + fadeIn(tween(150)))
+                        .togetherWith(scaleOut(tween(120, easing = FastOutSlowInEasing), targetScale = 0.6f) + fadeOut(tween(100)))
                 },
                 label = "playlistPlayPauseIconAnim",
             ) { playing ->
@@ -1522,8 +1502,8 @@ private fun PlaylistHeaderActions(
             AnimatedContent(
                 targetState = playLabel,
                 transitionSpec = {
-                    (slideInVertically(tween(200)) { it / 2 } + fadeIn(tween(180)))
-                        .togetherWith(slideOutVertically(tween(150)) { -it / 2 } + fadeOut(tween(140)))
+                    (slideInVertically(tween(180, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(150)))
+                        .togetherWith(slideOutVertically(tween(120, easing = FastOutSlowInEasing)) { -it / 2 } + fadeOut(tween(100)))
                 },
                 label = "playlistPlayPauseTextAnim",
             ) { label ->
