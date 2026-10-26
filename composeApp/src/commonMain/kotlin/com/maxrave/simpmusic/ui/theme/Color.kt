@@ -2,18 +2,36 @@ package com.maxrave.simpmusic.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// ===== Brand =====
+// ===== Brand Palette =====
+
+/** Brand Background: #FFC3C2 */
+val appBackground = Color(0xFFFFC3C2)
+
+/** Brand Primary: #CE9FFB */
+val appPrimary = Color(0xFFCE9FFB)
+
+/** Brand Accent: #FFA19F */
+val appAccent = Color(0xFFFFA19F)
+
+/** Brand Light: #F7E8FF */
+val appLight = Color(0xFFF7E8FF)
+
+/** Brand Black: #020005 */
+val appBlack = Color(0xFF020005)
+
+/** Brand Secondary: #B1A3BA */
+val appSecondary = Color(0xFFB1A3BA)
 
 /**
  * Brand seed color. The whole Material 3 ColorScheme is generated from this
  * color at runtime — see [AppTheme].
  */
-val seed = Color(0xFF8ECAE6)
+val seed = appPrimary
 
 // ===== Semantic colors (not derivable from the color scheme) =====
 
-/** Liked/favorite state (heart buttons, favorite tiles). */
-val favoriteColor = Color(0xFFFF4081)
+/** Liked/favorite state (heart buttons, favorite tiles). Accent color. */
+val favoriteColor = appAccent
 
 /** Currently playing lyric line. */
 val lyricActiveColor = Color(0xFFFFFF00)
@@ -33,9 +51,9 @@ val blackMoreOverlay = Color(0x8f242424)
 // step one shade back towards the middle so they read as raised. The light panel is not here —
 // it comes from colorScheme.surfaceContainer, which already sits at the right distance.
 
-val desktopWindowDark = Color(0xFF000000)
-val desktopWindowLight = Color(0xFFFFFFFF)
-val desktopPanelDark = Color(0xFF121212)
+val desktopWindowDark = appBlack
+val desktopWindowLight = appBackground
+val desktopPanelDark = Color(0xFF0E0817)
 
 // ===== Desktop window controls =====
 // The macOS traffic lights. Fixed by convention rather than by theme — users read these by

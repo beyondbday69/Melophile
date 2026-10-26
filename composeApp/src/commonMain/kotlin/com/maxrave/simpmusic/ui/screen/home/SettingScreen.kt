@@ -2864,16 +2864,16 @@ fun SettingScreen(
     if (showColorPickerDialog) {
         val presetColors =
             listOf(
+                "FFCE9FFB",
+                "FFFFA19F",
+                "FFFFC3C2",
+                "FFB1A3BA",
+                "FFF7E8FF",
                 "FF8ECAE6",
                 "FF4C82EF",
                 "FF9B72CF",
                 "FFEF6C9B",
                 "FFEF5350",
-                "FFF4A340",
-                "FFFFCA28",
-                "FF66BB6A",
-                "FF26A69A",
-                "FFBDBDBD",
             )
         var pendingHex by rememberSaveable { mutableStateOf(customThemeColorHex.takeLast(6)) }
         val parsedColor = parseThemeColorHex(pendingHex)

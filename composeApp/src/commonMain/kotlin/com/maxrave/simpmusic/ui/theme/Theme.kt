@@ -96,26 +96,84 @@ fun parseThemeColorHex(hex: String): Color? {
  * still have a brighter-than-page tier to lift onto. Dark stays pure-black AMOLED: black does
  * not glare and saves OLED.
  */
-private fun ColorScheme.withNeutralLightSurfaces(): ColorScheme =
+private fun ColorScheme.withAppLightSurfaces(): ColorScheme =
     copy(
-        background = Color(0xFFFAFAFA),
-        onBackground = Color(0xFF1B1B1B),
-        surface = Color(0xFFFAFAFA),
-        onSurface = Color(0xFF1B1B1B),
-        surfaceVariant = Color(0xFFE2E2E2),
-        onSurfaceVariant = Color(0xFF474747),
-        surfaceTint = primary,
-        surfaceBright = Color(0xFFFFFFFF),
-        surfaceDim = Color(0xFFDADADA),
+        primary = appPrimary,
+        onPrimary = appBlack,
+        primaryContainer = appLight,
+        onPrimaryContainer = appBlack,
+        inversePrimary = Color(0xFFE4C5FF),
+        secondary = appSecondary,
+        onSecondary = appBlack,
+        secondaryContainer = Color(0xFFEADBEE),
+        onSecondaryContainer = appBlack,
+        tertiary = appAccent,
+        onTertiary = appBlack,
+        tertiaryContainer = Color(0xFFFFDDD9),
+        onTertiaryContainer = appBlack,
+        background = appBackground,
+        onBackground = appBlack,
+        surface = appBackground,
+        onSurface = appBlack,
+        surfaceVariant = appLight,
+        onSurfaceVariant = Color(0xFF4A3E52),
+        surfaceTint = appPrimary,
+        surfaceBright = appLight,
+        surfaceDim = Color(0xFFF0B5B4),
         surfaceContainerLowest = Color(0xFFFFFFFF),
-        surfaceContainerLow = Color(0xFFF7F7F7),
-        surfaceContainer = Color(0xFFF1F1F1),
-        surfaceContainerHigh = Color(0xFFECECEC),
-        surfaceContainerHighest = Color(0xFFE6E6E6),
-        outline = Color(0xFF777777),
-        outlineVariant = Color(0xFFC7C7C7),
-        inverseSurface = Color(0xFF303030),
-        inverseOnSurface = Color(0xFFF1F1F1),
+        surfaceContainerLow = Color(0xFFFEDBD9),
+        surfaceContainer = appLight,
+        surfaceContainerHigh = Color(0xFFEED7F7),
+        surfaceContainerHighest = Color(0xFFE5C8EF),
+        outline = appSecondary,
+        outlineVariant = appSecondary.copy(alpha = 0.5f),
+        inverseSurface = appBlack,
+        inverseOnSurface = appLight,
+        error = Color(0xFFBA1A1A),
+        onError = Color.White,
+        errorContainer = Color(0xFFFFDAD6),
+        onErrorContainer = Color(0xFF410002),
+        scrim = appBlack,
+    )
+
+private fun ColorScheme.withAppDarkSurfaces(): ColorScheme =
+    copy(
+        primary = appPrimary,
+        onPrimary = appBlack,
+        primaryContainer = Color(0xFF4A286E),
+        onPrimaryContainer = appLight,
+        inversePrimary = Color(0xFF7A35B3),
+        secondary = appSecondary,
+        onSecondary = appBlack,
+        secondaryContainer = Color(0xFF3B3342),
+        onSecondaryContainer = appLight,
+        tertiary = appAccent,
+        onTertiary = appBlack,
+        tertiaryContainer = Color(0xFF5D2423),
+        onTertiaryContainer = appBackground,
+        background = appBlack,
+        onBackground = appLight,
+        surface = appBlack,
+        onSurface = appLight,
+        surfaceVariant = Color(0xFF1E1528),
+        onSurfaceVariant = appSecondary,
+        surfaceTint = appPrimary,
+        surfaceBright = Color(0xFF281E34),
+        surfaceDim = Color(0xFF09050F),
+        surfaceContainerLowest = appBlack,
+        surfaceContainerLow = Color(0xFF0E0817),
+        surfaceContainer = Color(0xFF150D21),
+        surfaceContainerHigh = Color(0xFF1D142D),
+        surfaceContainerHighest = Color(0xFF261B3A),
+        outline = Color(0xFF6E5F78),
+        outlineVariant = Color(0xFF3A3043),
+        inverseSurface = appLight,
+        inverseOnSurface = appBlack,
+        error = Color(0xFFFFB4AB),
+        onError = Color(0xFF690005),
+        errorContainer = Color(0xFF93000A),
+        onErrorContainer = Color(0xFFFFDAD6),
+        scrim = appBlack,
     )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
@@ -150,16 +208,21 @@ fun AppTheme(
         label = "appThemeSeedColor",
     )
     val paletteStyle = if (dynamicSeedColor != null) PaletteStyle.Vibrant else PaletteStyle.TonalSpot
-    // Symmetric base: dark pins background/surface to pure black via isAmoled; light pins them to
-    // pure white with a neutral-grey ramp (the seed otherwise tints the light neutrals warm/cream).
     val colorScheme =
         wallpaperScheme
             ?: rememberDynamicColorScheme(
                 seedColor = animatedSeedColor,
                 isDark = isDark,
-                isAmoled = isDark,
+                isAmoled = false,
                 style = paletteStyle,
-                modifyColorScheme = { cs -> if (isDark) cs else cs.withNeutralLightSurfaces() },
+                modifyColorScheme = { cs ->
+                    if (dynamicSeedColor != null) {
+                        if (isDark) cs.copy(background = appBlack, surface = appBlack, onBackground = appLight, onSurface = appLight)
+                        else cs.copy(background = appBackground, surface = appBackground, onBackground = appBlack, onSurface = appBlack)
+                    } else {
+                        if (isDark) cs.withAppDarkSurfaces() else cs.withAppLightSurfaces()
+                    }
+                },
             )
     // Immersive screens stay dark even at light theme (see [ForceDarkContent]). Resolve their scheme
     // once here instead of letting every such subtree build a palette of its own.
@@ -170,8 +233,15 @@ fun AppTheme(
             rememberDynamicColorScheme(
                 seedColor = animatedSeedColor,
                 isDark = true,
-                isAmoled = true,
+                isAmoled = false,
                 style = paletteStyle,
+                modifyColorScheme = { cs ->
+                    if (dynamicSeedColor != null) {
+                        cs.copy(background = appBlack, surface = appBlack, onBackground = appLight, onSurface = appLight)
+                    } else {
+                        cs.withAppDarkSurfaces()
+                    }
+                },
             )
         }
     SystemBarAppearanceEffect(isDark)

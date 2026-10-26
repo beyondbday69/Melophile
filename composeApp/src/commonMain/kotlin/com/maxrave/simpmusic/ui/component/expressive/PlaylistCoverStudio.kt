@@ -208,16 +208,16 @@ private data class ShapeMorphState(
  * Vibrant Material 3 Expressive color presets for playlist covers.
  */
 val ExpressiveCoverColors = listOf(
+    Color(0xFFCE9FFB), // Primary Purple
+    Color(0xFFFFA19F), // Accent Coral
+    Color(0xFFFFC3C2), // Pastel Peach
+    Color(0xFFB1A3BA), // Secondary Mauve
     Color(0xFF6750A4), // M3 Primary Iris
     Color(0xFF1E88E5), // Cobalt Blue
     Color(0xFF00897B), // Rich Teal
     Color(0xFF43A047), // Jade Green
     Color(0xFFE53935), // Crimson Red
     Color(0xFFFB8C00), // Tangerine Amber
-    Color(0xFFD81B60), // Vivid Pink
-    Color(0xFF8E24AA), // Deep Violet
-    Color(0xFF3949AB), // Indigo
-    Color(0xFF00ACC1), // Cyan
 )
 
 /**
