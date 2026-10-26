@@ -2,7 +2,9 @@ package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -43,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.maxrave.simpmusic.ui.icon.AccessAlarm
 import com.maxrave.simpmusic.ui.theme.appAccent
 import com.maxrave.simpmusic.ui.theme.appBlack
+import kotlinx.coroutines.delay
 import com.maxrave.simpmusic.ui.icon.AutoGraph
 import com.maxrave.simpmusic.ui.icon.Check
 import com.maxrave.simpmusic.ui.icon.Favorite
@@ -200,18 +204,24 @@ fun ExpressiveHomeButtonGroup(
                 bottomEnd = endCorner,
             )
 
-            // Smooth color fade transitions (pure fade, no ripple)
-            val containerColor by animateColorAsState(
-                targetValue = if (isSelected) appAccent else colorScheme.surfaceContainerHigh,
-                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
-                label = "m3HomeBtnContainer_${category.id}",
-            )
+            // Color only on click and revert to normal smoothly (pure fade, no ripple)
+            val clickProgress = remember { Animatable(0f) }
+            LaunchedEffect(isPressed) {
+                if (isPressed) {
+                    clickProgress.animateTo(1f, tween(durationMillis = 60, easing = LinearEasing))
+                } else {
+                    if (clickProgress.value > 0f) {
+                        delay(40)
+                    }
+                    clickProgress.animateTo(0f, tween(durationMillis = 350, easing = FastOutSlowInEasing))
+                }
+            }
 
-            val contentColor by animateColorAsState(
-                targetValue = if (isSelected) appBlack else colorScheme.onSurfaceVariant,
-                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
-                label = "m3HomeBtnContent_${category.id}",
-            )
+            val restingContainer = if (isSelected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh
+            val restingContent = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
+
+            val containerColor = lerp(restingContainer, appAccent, clickProgress.value)
+            val contentColor = lerp(restingContent, appBlack, clickProgress.value)
 
             Box(
                 modifier = Modifier

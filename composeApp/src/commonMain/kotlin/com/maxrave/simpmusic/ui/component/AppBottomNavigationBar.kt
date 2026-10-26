@@ -1,6 +1,7 @@
 package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -24,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -123,7 +125,16 @@ fun AppBottomNavigationBar(
     // 85%: the page shows faintly through the floating capsule;
     // the indicator stays opaque so the selection survives busy artwork.
     val capsuleColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f)
-    val indicatorColor = appAccent
+    val indicatorClickProgress = remember { Animatable(0f) }
+    LaunchedEffect(selectedIndex) {
+        indicatorClickProgress.snapTo(1f)
+        indicatorClickProgress.animateTo(0f, tween(durationMillis = 350, easing = FastOutSlowInEasing))
+    }
+    val indicatorColor = lerp(
+        MaterialTheme.colorScheme.surfaceContainerHighest,
+        appAccent,
+        indicatorClickProgress.value,
+    )
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -165,11 +176,18 @@ fun AppBottomNavigationBar(
                 Row {
                     barTabs.forEach { screen ->
                         val selected = selectedIndex == screen.ordinal
-                        val contentColor by animateColorAsState(
-                            targetValue = if (selected) appBlack else MaterialTheme.colorScheme.onSurfaceVariant,
-                            animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
-                            label = "flatBarContentColor",
-                        )
+                        val baseContentColor =
+                            if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        val contentColor =
+                            if (selected) {
+                                lerp(baseContentColor, appBlack, indicatorClickProgress.value)
+                            } else {
+                                baseContentColor
+                            }
                         Column(
                             modifier =
                                 Modifier
