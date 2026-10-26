@@ -219,7 +219,10 @@ import com.maxrave.simpmusic.ui.icon.Shuffle
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.Sort
 import com.maxrave.simpmusic.ui.icon.TipsAndUpdates
+import androidx.compose.foundation.LocalIndication
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
+import com.maxrave.simpmusic.ui.theme.appAccent
+import com.maxrave.simpmusic.ui.theme.appBlack
 import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.LocalPlaylistUIEvent
@@ -2012,19 +2015,21 @@ private fun LocalPlaylistTrackItem(
 
     val containerColor by animateColorAsState(
         targetValue = when {
-            isSelected -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f)
+            isSelected -> appAccent.copy(alpha = 0.22f)
             isPlaying -> MaterialTheme.colorScheme.surfaceContainerHigh
             else -> Color.Transparent
         },
+        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
         label = "localPlaylistTrackBg",
     )
 
     val borderColor by animateColorAsState(
         targetValue = when {
-            isSelected -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            isSelected -> appAccent.copy(alpha = 0.65f)
             isPlaying -> MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
             else -> Color.Transparent
         },
+        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
         label = "localPlaylistTrackBorder",
     )
 
@@ -2094,6 +2099,8 @@ private fun LocalPlaylistTrackItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = if (selectionMode) null else LocalIndication.current,
                         onClick = {
                             if (selectionMode) {
                                 onSelectToggle(song.videoId)
@@ -2115,11 +2122,13 @@ private fun LocalPlaylistTrackItem(
                     exit = fadeOut() + shrinkHorizontally(),
                 ) {
                     val checkboxBg by animateColorAsState(
-                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                        targetValue = if (isSelected) appAccent else Color.Transparent,
+                        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
                         label = "checkboxBg",
                     )
                     val checkboxBorder by animateColorAsState(
-                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.8f),
+                        targetValue = if (isSelected) appAccent else MaterialTheme.colorScheme.outline.copy(alpha = 0.8f),
+                        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
                         label = "checkboxBorder",
                     )
 
@@ -2140,7 +2149,7 @@ private fun LocalPlaylistTrackItem(
                                 Icon(
                                     imageVector = SimpIcons.Check,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    tint = appBlack,
                                     modifier = Modifier.size(13.dp),
                                 )
                             }

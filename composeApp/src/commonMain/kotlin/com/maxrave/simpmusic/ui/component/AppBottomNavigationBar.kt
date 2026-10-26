@@ -1,9 +1,13 @@
 package com.maxrave.simpmusic.ui.component
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,6 +17,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,6 +38,8 @@ import com.maxrave.simpmusic.ui.navigation.destination.home.SettingsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.MixForYouDestination
 import com.maxrave.simpmusic.ui.navigation.destination.search.SearchDestination
+import com.maxrave.simpmusic.ui.theme.appAccent
+import com.maxrave.simpmusic.ui.theme.appBlack
 import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -116,7 +123,7 @@ fun AppBottomNavigationBar(
     // 85%: the page shows faintly through the floating capsule;
     // the indicator stays opaque so the selection survives busy artwork.
     val capsuleColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f)
-    val indicatorColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val indicatorColor = appAccent
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -131,7 +138,11 @@ fun AppBottomNavigationBar(
         BoxWithConstraints(Modifier.weight(1f, fill = false)) {
             val tabWidth = ((maxWidth - CapsuleInset * 2) / barTabs.size).coerceAtMost(FlatTabWidth)
             val selectedPosition = barTabs.indexOfFirst { it.ordinal == selectedIndex }
-            val indicatorOffset by animateDpAsState(tabWidth * selectedPosition.coerceAtLeast(0), label = "flatBarIndicator")
+            val indicatorOffset by animateDpAsState(
+                tabWidth * selectedPosition.coerceAtLeast(0),
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                label = "flatBarIndicator",
+            )
             Box(
                 modifier =
                     Modifier
@@ -154,19 +165,21 @@ fun AppBottomNavigationBar(
                 Row {
                     barTabs.forEach { screen ->
                         val selected = selectedIndex == screen.ordinal
-                        val contentColor =
-                            if (selected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
+                        val contentColor by animateColorAsState(
+                            targetValue = if (selected) appBlack else MaterialTheme.colorScheme.onSurfaceVariant,
+                            animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+                            label = "flatBarContentColor",
+                        )
                         Column(
                             modifier =
                                 Modifier
                                     .width(tabWidth)
                                     .fillMaxHeight()
                                     .clip(RoundedCornerShape(FlatIndicatorHeight / 2))
-                                    .clickable { selectTab(screen) },
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                    ) { selectTab(screen) },
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {

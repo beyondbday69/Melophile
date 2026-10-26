@@ -2,16 +2,20 @@ package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -37,12 +41,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.maxrave.simpmusic.ui.icon.AccessAlarm
+import com.maxrave.simpmusic.ui.theme.appAccent
+import com.maxrave.simpmusic.ui.theme.appBlack
 import com.maxrave.simpmusic.ui.icon.AutoGraph
 import com.maxrave.simpmusic.ui.icon.Check
 import com.maxrave.simpmusic.ui.icon.Favorite
@@ -193,56 +200,36 @@ fun ExpressiveHomeButtonGroup(
                 bottomEnd = endCorner,
             )
 
-            // Smooth tonal container and content color transitions
+            // Smooth color fade transitions (pure fade, no ripple)
             val containerColor by animateColorAsState(
-                targetValue = when {
-                    isSelected -> colorScheme.primaryContainer
-                    isPressed -> colorScheme.surfaceContainerHighest
-                    else -> colorScheme.surfaceContainerHigh
-                },
-                animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                targetValue = if (isSelected) appAccent else colorScheme.surfaceContainerHigh,
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
                 label = "m3HomeBtnContainer_${category.id}",
             )
 
             val contentColor by animateColorAsState(
-                targetValue = if (isSelected) {
-                    colorScheme.onPrimaryContainer
-                } else {
-                    colorScheme.onSurfaceVariant
-                },
-                animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                targetValue = if (isSelected) appBlack else colorScheme.onSurfaceVariant,
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
                 label = "m3HomeBtnContent_${category.id}",
             )
 
-            val tonalElevation by animateDpAsState(
-                targetValue = if (isSelected) 3.dp else 0.dp,
-                animationSpec = spring(stiffness = Spring.StiffnessMedium),
-                label = "m3HomeBtnTonal_${category.id}",
-            )
-
-            val shadowElevation by animateDpAsState(
-                targetValue = if (isSelected) 1.dp else 0.dp,
-                animationSpec = spring(stiffness = Spring.StiffnessMedium),
-                label = "m3HomeBtnShadow_${category.id}",
-            )
-
-            Surface(
-                onClick = {
-                    val newParam = if (isSelected && category.param != null) null else category.param
-                    onSelectParam(newParam)
-                },
-                shape = buttonShape,
-                color = containerColor,
-                contentColor = contentColor,
-                interactionSource = interactionSource,
-                tonalElevation = tonalElevation,
-                shadowElevation = shadowElevation,
+            Box(
                 modifier = Modifier
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
                     }
-                    .height(40.dp),
+                    .height(40.dp)
+                    .clip(buttonShape)
+                    .background(containerColor)
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                    ) {
+                        val newParam = if (isSelected && category.param != null) null else category.param
+                        onSelectParam(newParam)
+                    },
+                contentAlignment = Alignment.Center,
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),

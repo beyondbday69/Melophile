@@ -13,6 +13,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+import com.maxrave.simpmusic.ui.theme.appAccent
+import com.maxrave.simpmusic.ui.theme.appBlack
+
 @Composable
 fun Chip(
     isAnimated: Boolean = false,
@@ -44,12 +47,9 @@ fun Chip(
                         // opaque — that contrast IS the selection, and it is the only one that has
                         // to be found at a glance.
                         containerColor = Color.Transparent,
-                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedContainerColor = appAccent,
                         labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        // `primary` is a pale #B2C5FF on the dark theme, so the label has to be its
-                        // matching `on` token — a hand-picked white would read on one theme and
-                        // vanish on the other.
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                        selectedLabelColor = appBlack,
                     ),
                 onClick = { onClick.invoke() },
                 label = {
