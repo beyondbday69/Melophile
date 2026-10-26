@@ -8,6 +8,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -22,8 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -51,22 +52,79 @@ import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentState
 import com.maxrave.simpmusic.viewModel.UIEvent
 import kotlinx.coroutines.launch
 
-// Base weight for inactive slots
-private const val BASE_SLOT_WEIGHT = 1.0f
-// Active toggles (Shuffle / Repeat ON) gain prominent resting width
-private const val ACTIVE_SLOT_WEIGHT = 1.20f
-// Pressed slot expands dynamically, causing adjacent buttons to squish with spring overshoot
-private const val PRESSED_SLOT_WEIGHT = 1.40f
+/**
+ * Material 3 Expressive Button Group design tokens
+ */
+internal object M3ExpressiveButtonTokens {
+    val Container = Color(0xFFD0A9FF)
+    val OnContainer = Color(0xFF3A0F6E)
+    val Selected = Color(0xFFFFABA1)
+    val OnSelected = Color(0xFF5A1710)
+    val Pressed = Color(0xFFFFC4BE)
+}
 
 /**
- * Material 3 Expressive Standard Button Group:
+ * Calculates corner shape for connected button group based on M3 Expressive spec:
+ * - Resting: first has outer 28dp & inner 10dp, middle has 10dp, last has inner 10dp & outer 28dp
+ * - Pressed: inner corners morph to 8dp (outer stay 28dp)
+ * - Selected: morphs to full pill 28dp on all corners
+ */
+@Composable
+internal fun rememberConnectedSlotShape(
+    isFirst: Boolean,
+    isLast: Boolean,
+    isSelected: Boolean,
+    isPressed: Boolean,
+): Shape {
+    val startRadius = when {
+        isSelected && !isPressed -> 28.dp
+        isFirst -> 28.dp
+        isPressed -> 8.dp
+        else -> 10.dp
+    }
+    val endRadius = when {
+        isSelected && !isPressed -> 28.dp
+        isLast -> 28.dp
+        isPressed -> 8.dp
+        else -> 10.dp
+    }
+
+    val animStartRadius by animateDpAsState(
+        targetValue = startRadius,
+        animationSpec = spring(
+            dampingRatio = 0.65f,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "slotStartRadius",
+    )
+    val animEndRadius by animateDpAsState(
+        targetValue = endRadius,
+        animationSpec = spring(
+            dampingRatio = 0.65f,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "slotEndRadius",
+    )
+
+    return remember(animStartRadius, animEndRadius) {
+        RoundedCornerShape(
+            topStart = animStartRadius,
+            bottomStart = animStartRadius,
+            topEnd = animEndRadius,
+            bottomEnd = animEndRadius,
+        )
+    }
+}
+
+/**
+ * Material 3 Expressive Connected Button Group:
  * Features fluid interactions between adjacent buttons.
  *
- * When a button is pressed or active:
- * 1. Its width/weight expands with an expressive overshoot spring.
- * 2. Surrounding/adjacent buttons react by compressing and bouncing back.
- * 3. Its shape morphs into a full pill (24dp) with dynamic color transitions.
- * 4. Shuffle, Loop (Repeat), and Add to Playlist buttons feature dedicated animated icons and states.
+ * When a button is pressed or active/selected:
+ * 1. Its width/weight expands with an expressive overshoot spring (flex-grow: 1.2).
+ * 2. Surrounding/adjacent buttons react by compressing (flex-grow: 0.9).
+ * 3. Shape morphs between connected 10dp/28dp, active 8dp, and selected full pill 28dp.
+ * 4. Fades cleanly between container (#D0A9FF), pressed (#FFC4BE), and selected (#FFABA1) with no ripple.
  */
 @Composable
 fun ExpressiveFunctionButtonGroup(
@@ -74,7 +132,6 @@ fun ExpressiveFunctionButtonGroup(
     actions: NowPlayingContentActions,
     modifier: Modifier = Modifier,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
     val isCastAvailable = isPlatformCastAvailable()
 
     // Interaction sources to detect press states
@@ -92,30 +149,52 @@ fun ExpressiveFunctionButtonGroup(
     val isPlaylistPressed by playlistInteraction.collectIsPressedAsState()
     val isQueuePressed by queueInteraction.collectIsPressedAsState()
 
+    val isCastActive = state.castState.isRemote
     val isShuffleActive = state.controllerState.isShuffle
     val isRepeatActive = state.controllerState.repeatState !is RepeatState.None
 
-    // Target weights calculation: pressed slot expands, active slot expands
-    val targetInfoWeight = if (isInfoPressed) PRESSED_SLOT_WEIGHT else BASE_SLOT_WEIGHT
-    val targetCastWeight = if (isCastPressed) PRESSED_SLOT_WEIGHT else BASE_SLOT_WEIGHT
-    val targetShuffleWeight = when {
-        isShufflePressed -> PRESSED_SLOT_WEIGHT
-        isShuffleActive -> ACTIVE_SLOT_WEIGHT
-        else -> BASE_SLOT_WEIGHT
-    }
-    val targetRepeatWeight = when {
-        isRepeatPressed -> PRESSED_SLOT_WEIGHT
-        isRepeatActive -> ACTIVE_SLOT_WEIGHT
-        else -> BASE_SLOT_WEIGHT
-    }
-    val targetPlaylistWeight = if (isPlaylistPressed) PRESSED_SLOT_WEIGHT else BASE_SLOT_WEIGHT
-    val targetQueueWeight = if (isQueuePressed) PRESSED_SLOT_WEIGHT else BASE_SLOT_WEIGHT
+    val isInfoExpanded = isInfoPressed
+    val isCastExpanded = isCastPressed || isCastActive
+    val isShuffleExpanded = isShufflePressed || isShuffleActive
+    val isRepeatExpanded = isRepeatPressed || isRepeatActive
+    val isPlaylistExpanded = isPlaylistPressed
+    val isQueueExpanded = isQueuePressed
 
-    // Material 3 Expressive spring physics with overshoot for fluid adjacent reaction
     val weightSpring = spring<Float>(
         dampingRatio = 0.65f,
         stiffness = Spring.StiffnessMediumLow,
     )
+
+    val targetInfoWeight = when {
+        isInfoExpanded -> 1.2f
+        (if (isCastAvailable) isCastExpanded else isShuffleExpanded) -> 0.9f
+        else -> 1.0f
+    }
+    val targetCastWeight = when {
+        isCastExpanded -> 1.2f
+        isInfoExpanded || isShuffleExpanded -> 0.9f
+        else -> 1.0f
+    }
+    val targetShuffleWeight = when {
+        isShuffleExpanded -> 1.2f
+        (if (isCastAvailable) isCastExpanded else isInfoExpanded) || isRepeatExpanded -> 0.9f
+        else -> 1.0f
+    }
+    val targetRepeatWeight = when {
+        isRepeatExpanded -> 1.2f
+        isShuffleExpanded || isPlaylistExpanded -> 0.9f
+        else -> 1.0f
+    }
+    val targetPlaylistWeight = when {
+        isPlaylistExpanded -> 1.2f
+        isRepeatExpanded || isQueueExpanded -> 0.9f
+        else -> 1.0f
+    }
+    val targetQueueWeight = when {
+        isQueueExpanded -> 1.2f
+        isPlaylistExpanded -> 0.9f
+        else -> 1.0f
+    }
 
     val infoWeight by animateFloatAsState(targetValue = targetInfoWeight, animationSpec = weightSpring, label = "infoWeight")
     val castWeight by animateFloatAsState(targetValue = targetCastWeight, animationSpec = weightSpring, label = "castWeight")
@@ -131,100 +210,143 @@ fun ExpressiveFunctionButtonGroup(
             modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
-                .height(48.dp),
+                .height(56.dp),
     ) {
-        // 1. Info Button (Start cap morphs to pill)
+        // 1. Info Button (First child)
+        val infoShape = rememberConnectedSlotShape(
+            isFirst = true,
+            isLast = false,
+            isSelected = false,
+            isPressed = isInfoPressed,
+        )
         ExpressiveReactiveSlot(
             weight = infoWeight,
             isPressed = isInfoPressed,
-            isActive = false,
-            defaultShape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 8.dp, bottomEnd = 8.dp),
+            isSelected = false,
+            shape = infoShape,
             interactionSource = infoInteraction,
             onClick = { actions.onShowInfo() },
-        ) {
+        ) { contentColor ->
             Icon(
                 imageVector = SimpIcons.Info,
                 contentDescription = "Song Info",
-                tint = colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
+                tint = contentColor,
+                modifier = Modifier.size(24.dp),
             )
         }
 
-        // 2. Cast Button
+        // 2. Cast Button (Middle child, if available)
         if (isCastAvailable) {
-            val castCorner by animateDpAsState(
-                targetValue = if (isCastPressed || state.castState.isRemote) 24.dp else 8.dp,
-                animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
-                label = "castCorner",
+            val castShape = rememberConnectedSlotShape(
+                isFirst = false,
+                isLast = false,
+                isSelected = isCastActive,
+                isPressed = isCastPressed,
             )
+            val castTargetBg = when {
+                isCastPressed -> M3ExpressiveButtonTokens.Pressed
+                isCastActive -> M3ExpressiveButtonTokens.Selected
+                else -> M3ExpressiveButtonTokens.Container
+            }
+            val castTargetTint = when {
+                isCastPressed || isCastActive -> M3ExpressiveButtonTokens.OnSelected
+                else -> M3ExpressiveButtonTokens.OnContainer
+            }
+            val animCastBg by animateColorAsState(targetValue = castTargetBg, animationSpec = tween(200), label = "castBg")
+            val animCastTint by animateColorAsState(targetValue = castTargetTint, animationSpec = tween(200), label = "castTint")
+
             CastSlot(
-                tint = if (state.castState.isRemote) colorScheme.primary else colorScheme.onSurfaceVariant,
-                shape = RoundedCornerShape(castCorner),
-                color = if (state.castState.isRemote) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-                iconSize = 22.dp,
+                tint = animCastTint,
+                shape = castShape,
+                color = animCastBg,
+                iconSize = 24.dp,
                 modifier = Modifier.weight(castWeight).fillMaxHeight(),
             )
         }
 
-        // 3. Shuffle Button (with M3 animated icon & state indicator)
+        // 3. Shuffle Button (Middle child)
+        val shuffleShape = rememberConnectedSlotShape(
+            isFirst = false,
+            isLast = false,
+            isSelected = isShuffleActive,
+            isPressed = isShufflePressed,
+        )
         ExpressiveReactiveSlot(
             weight = shuffleWeight,
             isPressed = isShufflePressed,
-            isActive = isShuffleActive,
-            defaultShape = RoundedCornerShape(8.dp),
+            isSelected = isShuffleActive,
+            shape = shuffleShape,
             interactionSource = shuffleInteraction,
             onClick = { actions.onUIEvent(UIEvent.Shuffle) },
-        ) {
+        ) { contentColor ->
             ExpressiveShuffleIcon(
                 active = isShuffleActive,
-                color = if (isShuffleActive) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                color = contentColor,
             )
         }
 
-        // 4. Repeat / Loop Button (with M3 animated icon & single/all indicator)
+        // 4. Repeat / Loop Button (Middle child)
+        val repeatShape = rememberConnectedSlotShape(
+            isFirst = false,
+            isLast = false,
+            isSelected = isRepeatActive,
+            isPressed = isRepeatPressed,
+        )
         ExpressiveReactiveSlot(
             weight = repeatWeight,
             isPressed = isRepeatPressed,
-            isActive = isRepeatActive,
-            defaultShape = RoundedCornerShape(8.dp),
+            isSelected = isRepeatActive,
+            shape = repeatShape,
             interactionSource = repeatInteraction,
             onClick = { actions.onUIEvent(UIEvent.Repeat) },
-        ) {
+        ) { contentColor ->
             ExpressiveRepeatIcon(
                 repeatState = state.controllerState.repeatState,
-                color = if (isRepeatActive) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                color = contentColor,
             )
         }
 
-        // 5. Add to Playlist Button (with tactile spring punch)
+        // 5. Add to Playlist Button (Middle child)
+        val playlistShape = rememberConnectedSlotShape(
+            isFirst = false,
+            isLast = false,
+            isSelected = false,
+            isPressed = isPlaylistPressed,
+        )
         ExpressiveReactiveSlot(
             weight = playlistWeight,
             isPressed = isPlaylistPressed,
-            isActive = false,
-            defaultShape = RoundedCornerShape(8.dp),
+            isSelected = false,
+            shape = playlistShape,
             interactionSource = playlistInteraction,
             onClick = { actions.onShowAddToPlaylist() },
-        ) {
+        ) { contentColor ->
             ExpressivePlaylistAddIcon(
                 isPressed = isPlaylistPressed,
-                color = colorScheme.onSurfaceVariant,
+                color = contentColor,
             )
         }
 
-        // 6. Queue Button (End cap morphs to pill)
+        // 6. Queue Button (Last child)
+        val queueShape = rememberConnectedSlotShape(
+            isFirst = false,
+            isLast = true,
+            isSelected = false,
+            isPressed = isQueuePressed,
+        )
         ExpressiveReactiveSlot(
             weight = queueWeight,
             isPressed = isQueuePressed,
-            isActive = false,
-            defaultShape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 24.dp, bottomEnd = 24.dp),
+            isSelected = false,
+            shape = queueShape,
             interactionSource = queueInteraction,
             onClick = { actions.onShowQueue() },
-        ) {
+        ) { contentColor ->
             Icon(
                 imageVector = SimpIcons.QueueMusic,
                 contentDescription = "Queue",
-                tint = colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
+                tint = contentColor,
+                modifier = Modifier.size(24.dp),
             )
         }
     }
@@ -232,55 +354,54 @@ fun ExpressiveFunctionButtonGroup(
 
 /**
  * Individual reactive slot that morphs shape, expands width, and smoothly tints
- * based on press and active selection states.
+ * based on press and active selection states without ripple.
  */
 @Composable
 private fun RowScope.ExpressiveReactiveSlot(
     weight: Float,
     isPressed: Boolean,
-    isActive: Boolean,
-    defaultShape: Shape,
+    isSelected: Boolean,
+    shape: Shape,
     interactionSource: MutableInteractionSource,
     onClick: () -> Unit,
-    content: @Composable () -> Unit,
+    content: @Composable (contentColor: Color) -> Unit,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
+    val targetBg = when {
+        isPressed -> M3ExpressiveButtonTokens.Pressed
+        isSelected -> M3ExpressiveButtonTokens.Selected
+        else -> M3ExpressiveButtonTokens.Container
+    }
+    val targetContent = when {
+        isPressed || isSelected -> M3ExpressiveButtonTokens.OnSelected
+        else -> M3ExpressiveButtonTokens.OnContainer
+    }
 
-    // Morph corner radius to full pill (24dp) on press or when active
-    val cornerRadius by animateDpAsState(
-        targetValue = if (isPressed || isActive) 24.dp else 8.dp,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
-        label = "slotCorner",
-    )
-    val slotShape = if (isPressed || isActive) RoundedCornerShape(cornerRadius) else defaultShape
-
-    // Dynamic M3 tonal container colors
-    val containerColor by animateColorAsState(
-        targetValue = when {
-            isActive -> colorScheme.primaryContainer
-            isPressed -> colorScheme.surfaceContainerHighest
-            else -> colorScheme.surfaceContainerHigh
-        },
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+    val animBg by animateColorAsState(
+        targetValue = targetBg,
+        animationSpec = tween(durationMillis = 200),
         label = "slotContainerColor",
     )
+    val animContent by animateColorAsState(
+        targetValue = targetContent,
+        animationSpec = tween(durationMillis = 200),
+        label = "slotContentColor",
+    )
 
-    Surface(
-        onClick = onClick,
-        shape = slotShape,
-        color = containerColor,
-        interactionSource = interactionSource,
+    Box(
         modifier =
             Modifier
                 .weight(weight)
-                .fillMaxHeight(),
+                .fillMaxHeight()
+                .clip(shape)
+                .background(animBg)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onClick,
+                ),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            content()
-        }
+        content(animContent)
     }
 }
 
@@ -319,7 +440,7 @@ private fun ExpressiveShuffleIcon(
         tint = color,
         modifier =
             Modifier
-                .size(22.dp)
+                .size(24.dp)
                 .graphicsLayer {
                     rotationZ = rotation.value
                     scaleX = scale.value
@@ -364,7 +485,7 @@ private fun ExpressiveRepeatIcon(
         tint = color,
         modifier =
             Modifier
-                .size(22.dp)
+                .size(24.dp)
                 .graphicsLayer {
                     rotationZ = rotation.value
                     scaleX = scale.value
@@ -394,7 +515,7 @@ private fun ExpressivePlaylistAddIcon(
         tint = color,
         modifier =
             Modifier
-                .size(22.dp)
+                .size(24.dp)
                 .graphicsLayer {
                     scaleX = iconScale
                     scaleY = iconScale

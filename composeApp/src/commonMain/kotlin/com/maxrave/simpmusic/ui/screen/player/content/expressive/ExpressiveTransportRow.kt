@@ -1,8 +1,13 @@
 package com.maxrave.simpmusic.ui.screen.player.content.expressive
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -20,12 +25,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.maxrave.domain.mediaservice.handler.ControlState
@@ -40,35 +45,18 @@ import com.maxrave.simpmusic.ui.icon.SkipNext
 import com.maxrave.simpmusic.ui.icon.SkipPrevious
 import com.maxrave.simpmusic.viewModel.UIEvent
 
-// Base weights: prev 0.55 | play 1.2 | next 0.55. A pressed button grows ×1.15; because Row
-// normalizes weights, the other two shrink proportionally without any extra bookkeeping.
-private const val SIDE_WEIGHT = 0.55f
-private const val PLAY_WEIGHT = 1.2f
-private const val PRESS_GROWTH = 1.15f
-
-// Shuffle and repeat, when the row carries them: narrower than prev/next, so the transport keeps
-// the middle of the row.
+// Shuffle and repeat, when the row carries them:
 private const val TOGGLE_WEIGHT = 0.4f
-
-// Extra room between a toggle and the transport, on top of the row's own 8dp either side (24dp in
-// all), so shuffle and repeat read as their own pair rather than two more transport buttons.
 private val TOGGLE_SEPARATION = 8.dp
 
 /**
- * M3-Expressive transport: three pill buttons in a 68dp row.
+ * Material 3 Expressive Player Button Group:
+ * Three connected buttons (Previous, Play/Pause, Next) with fluid reactive morphing.
  *
- * - Play/pause corner radius morphs 22dp (playing) ↔ 34dp (paused) on
- *   [MaterialTheme.motionScheme]'s default spatial spring.
- * - The pressed button's weight grows ×1.15 on the fast spatial spring while the
- *   neighbours shrink proportionally (Row weight normalization).
- * - Icon swaps ride Crossfade with the fast effects spec.
- * - While [loading], a small CircularProgressIndicator replaces the play/pause icon and the
- *   press is a no-op — mirroring the spinner block in NowPlayingContentSpotify's toolbar.
- * - Prev/next respect [ControlState.isPreviousAvailable]/[ControlState.isNextAvailable] the
- *   way the Classic style does: icon at 0.4f alpha and a no-op click.
- *
- * Sends [UIEvent.PlayPause] / [UIEvent.Previous] / [UIEvent.Next] exactly like
- * [com.maxrave.simpmusic.ui.component.PlayerControlLayout].
+ * Spec:
+ * - Resting: Previous (28dp 10dp 10dp 28dp, weight 1.0f), Play (10dp, weight 2.0f), Next (10dp 28dp 28dp 10dp, weight 1.0f)
+ * - Playing (selected): Play morphs to full pill (28dp) and weight 2.2f, neighbours shrink to 0.9f
+ * - Pressed: inner corners morph to 8dp, background tints with cream/pressed coral, no ripple
  */
 @Composable
 fun ExpressiveTransportRow(
@@ -76,49 +64,96 @@ fun ExpressiveTransportRow(
     loading: Boolean,
     onUIEvent: (UIEvent) -> Unit,
     modifier: Modifier = Modifier,
-    // Only the fullscreen lyrics page asks for these: its layout leaves out the connected group
-    // below, which is where Now Playing keeps shuffle and repeat.
     showShuffleAndRepeat: Boolean = false,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
     val motionScheme = MaterialTheme.motionScheme
 
     val prevInteraction = remember { MutableInteractionSource() }
     val playInteraction = remember { MutableInteractionSource() }
     val nextInteraction = remember { MutableInteractionSource() }
+
     val prevPressed by prevInteraction.collectIsPressedAsState()
     val playPressed by playInteraction.collectIsPressedAsState()
     val nextPressed by nextInteraction.collectIsPressedAsState()
 
-    val prevWeight by animateFloatAsState(
-        targetValue = if (prevPressed) SIDE_WEIGHT * PRESS_GROWTH else SIDE_WEIGHT,
-        animationSpec = motionScheme.fastSpatialSpec(),
-        label = "prevWeight",
-    )
-    val playWeight by animateFloatAsState(
-        targetValue = if (playPressed) PLAY_WEIGHT * PRESS_GROWTH else PLAY_WEIGHT,
-        animationSpec = motionScheme.fastSpatialSpec(),
-        label = "playWeight",
-    )
-    val nextWeight by animateFloatAsState(
-        targetValue = if (nextPressed) SIDE_WEIGHT * PRESS_GROWTH else SIDE_WEIGHT,
-        animationSpec = motionScheme.fastSpatialSpec(),
-        label = "nextWeight",
+    val isPlaying = controllerState.isPlaying
+    val isPlayActiveOrSelected = isPlaying || playPressed
+
+    // Weights calculation matching CSS flex rules:
+    // .btn.play { flex-grow: 2 }
+    // .btn.play.selected, .btn.play:active { flex-grow: 2.2 }
+    // neighbours shrink to .9
+    val targetPlayWeight = if (isPlayActiveOrSelected) 2.2f else if (prevPressed || nextPressed) 1.8f else 2.0f
+    val targetPrevWeight = when {
+        prevPressed -> 1.2f
+        isPlayActiveOrSelected -> 0.9f
+        else -> 1.0f
+    }
+    val targetNextWeight = when {
+        nextPressed -> 1.2f
+        isPlayActiveOrSelected -> 0.9f
+        else -> 1.0f
+    }
+
+    val weightSpring = spring<Float>(
+        dampingRatio = 0.65f,
+        stiffness = Spring.StiffnessMediumLow,
     )
 
-    val playCorner by animateDpAsState(
-        targetValue = if (controllerState.isPlaying) 22.dp else 34.dp,
-        animationSpec = motionScheme.defaultSpatialSpec(),
-        label = "playCorner",
+    val prevWeight by animateFloatAsState(targetValue = targetPrevWeight, animationSpec = weightSpring, label = "prevWeight")
+    val playWeight by animateFloatAsState(targetValue = targetPlayWeight, animationSpec = weightSpring, label = "playWeight")
+    val nextWeight by animateFloatAsState(targetValue = targetNextWeight, animationSpec = weightSpring, label = "nextWeight")
+
+    // Corner shapes
+    val prevShape = rememberConnectedSlotShape(
+        isFirst = true,
+        isLast = false,
+        isSelected = false,
+        isPressed = prevPressed,
     )
+    val playShape = rememberConnectedSlotShape(
+        isFirst = false,
+        isLast = false,
+        isSelected = isPlaying,
+        isPressed = playPressed,
+    )
+    val nextShape = rememberConnectedSlotShape(
+        isFirst = false,
+        isLast = true,
+        isSelected = false,
+        isPressed = nextPressed,
+    )
+
+    // Colors
+    val prevTargetBg = if (prevPressed) M3ExpressiveButtonTokens.Pressed else M3ExpressiveButtonTokens.Container
+    val prevTargetContent = if (prevPressed) M3ExpressiveButtonTokens.OnSelected else M3ExpressiveButtonTokens.OnContainer
+    val animPrevBg by animateColorAsState(targetValue = prevTargetBg, animationSpec = tween(200), label = "prevBg")
+    val animPrevContent by animateColorAsState(targetValue = prevTargetContent, animationSpec = tween(200), label = "prevContent")
+
+    val playTargetBg = when {
+        playPressed -> M3ExpressiveButtonTokens.Pressed
+        isPlaying -> M3ExpressiveButtonTokens.Selected
+        else -> M3ExpressiveButtonTokens.Container
+    }
+    val playTargetContent = when {
+        playPressed || isPlaying -> M3ExpressiveButtonTokens.OnSelected
+        else -> M3ExpressiveButtonTokens.OnContainer
+    }
+    val animPlayBg by animateColorAsState(targetValue = playTargetBg, animationSpec = tween(200), label = "playBg")
+    val animPlayContent by animateColorAsState(targetValue = playTargetContent, animationSpec = tween(200), label = "playContent")
+
+    val nextTargetBg = if (nextPressed) M3ExpressiveButtonTokens.Pressed else M3ExpressiveButtonTokens.Container
+    val nextTargetContent = if (nextPressed) M3ExpressiveButtonTokens.OnSelected else M3ExpressiveButtonTokens.OnContainer
+    val animNextBg by animateColorAsState(targetValue = nextTargetBg, animationSpec = tween(200), label = "nextBg")
+    val animNextContent by animateColorAsState(targetValue = nextTargetContent, animationSpec = tween(200), label = "nextContent")
 
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(68.dp),
+                .height(56.dp),
     ) {
         if (showShuffleAndRepeat) {
             ExpressiveToggleButton(
@@ -128,113 +163,118 @@ fun ExpressiveTransportRow(
             )
             Spacer(modifier = Modifier.width(TOGGLE_SEPARATION))
         }
-        // Previous — full pill on secondaryContainer.
-        Surface(
-            onClick = {
-                if (controllerState.isPreviousAvailable) {
-                    onUIEvent(UIEvent.Previous)
-                }
-            },
-            shape = RoundedCornerShape(34.dp),
-            color = colorScheme.secondaryContainer,
-            interactionSource = prevInteraction,
+
+        // Previous
+        Box(
             modifier =
                 Modifier
                     .weight(prevWeight)
-                    .fillMaxHeight(),
+                    .fillMaxHeight()
+                    .clip(prevShape)
+                    .background(animPrevBg)
+                    .clickable(
+                        interactionSource = prevInteraction,
+                        indication = null,
+                    ) {
+                        if (controllerState.isPreviousAvailable) {
+                            onUIEvent(UIEvent.Previous)
+                        }
+                    },
+            contentAlignment = Alignment.Center,
         ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                Icon(
-                    imageVector = SimpIcons.SkipPrevious,
-                    contentDescription = "",
-                    tint =
-                        colorScheme.onSecondaryContainer.copy(
-                            alpha = if (controllerState.isPreviousAvailable) 1f else 0.4f,
-                        ),
-                    modifier = Modifier.size(32.dp),
-                )
-            }
+            Icon(
+                imageVector = SimpIcons.SkipPrevious,
+                contentDescription = "Previous",
+                tint = animPrevContent.copy(
+                    alpha = if (controllerState.isPreviousAvailable) 1f else 0.4f,
+                ),
+                modifier = Modifier.size(28.dp),
+            )
         }
-        // Play / Pause — primary container, corner radius morphs with playback state.
-        Surface(
-            onClick = {
-                if (!loading) {
-                    onUIEvent(UIEvent.PlayPause)
-                }
-            },
-            shape = RoundedCornerShape(playCorner),
-            color = colorScheme.primary,
-            interactionSource = playInteraction,
+
+        // Play / Pause
+        Box(
             modifier =
                 Modifier
                     .weight(playWeight)
-                    .fillMaxHeight(),
-        ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                Crossfade(
-                    targetState = loading,
-                    animationSpec = motionScheme.fastEffectsSpec(),
-                    label = "playLoading",
-                    modifier = Modifier.fillMaxSize(),
-                ) { isLoading ->
-                    if (isLoading) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
-                                color = colorScheme.onPrimary,
-                                strokeWidth = 3.dp,
-                            )
+                    .fillMaxHeight()
+                    .clip(playShape)
+                    .background(animPlayBg)
+                    .clickable(
+                        interactionSource = playInteraction,
+                        indication = null,
+                    ) {
+                        if (!loading) {
+                            onUIEvent(UIEvent.PlayPause)
                         }
-                    } else {
-                        Crossfade(
-                            targetState = controllerState.isPlaying,
-                            animationSpec = motionScheme.fastEffectsSpec(),
-                            label = "playPauseIcon",
-                            modifier = Modifier.fillMaxSize(),
-                        ) { isPlaying ->
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                Icon(
-                                    imageVector = if (isPlaying) SimpIcons.Pause else SimpIcons.PlayArrow,
-                                    contentDescription = "",
-                                    tint = colorScheme.onPrimary,
-                                    modifier = Modifier.size(36.dp),
-                                )
-                            }
+                    },
+            contentAlignment = Alignment.Center,
+        ) {
+            Crossfade(
+                targetState = loading,
+                animationSpec = motionScheme.fastEffectsSpec(),
+                label = "playLoading",
+                modifier = Modifier.fillMaxSize(),
+            ) { isLoading ->
+                if (isLoading) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                            color = animPlayContent,
+                            strokeWidth = 3.dp,
+                        )
+                    }
+                } else {
+                    Crossfade(
+                        targetState = isPlaying,
+                        animationSpec = motionScheme.fastEffectsSpec(),
+                        label = "playPauseIcon",
+                        modifier = Modifier.fillMaxSize(),
+                    ) { playing ->
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                            Icon(
+                                imageVector = if (playing) SimpIcons.Pause else SimpIcons.PlayArrow,
+                                contentDescription = if (playing) "Pause" else "Play",
+                                tint = animPlayContent,
+                                modifier = Modifier.size(30.dp),
+                            )
                         }
                     }
                 }
             }
         }
-        // Next — mirror of Previous.
-        Surface(
-            onClick = {
-                if (controllerState.isNextAvailable) {
-                    onUIEvent(UIEvent.Next)
-                }
-            },
-            shape = RoundedCornerShape(34.dp),
-            color = colorScheme.secondaryContainer,
-            interactionSource = nextInteraction,
+
+        // Next
+        Box(
             modifier =
                 Modifier
                     .weight(nextWeight)
-                    .fillMaxHeight(),
+                    .fillMaxHeight()
+                    .clip(nextShape)
+                    .background(animNextBg)
+                    .clickable(
+                        interactionSource = nextInteraction,
+                        indication = null,
+                    ) {
+                        if (controllerState.isNextAvailable) {
+                            onUIEvent(UIEvent.Next)
+                        }
+                    },
+            contentAlignment = Alignment.Center,
         ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                Icon(
-                    imageVector = SimpIcons.SkipNext,
-                    contentDescription = "",
-                    tint =
-                        colorScheme.onSecondaryContainer.copy(
-                            alpha = if (controllerState.isNextAvailable) 1f else 0.4f,
-                        ),
-                    modifier = Modifier.size(32.dp),
-                )
-            }
+            Icon(
+                imageVector = SimpIcons.SkipNext,
+                contentDescription = "Next",
+                tint = animNextContent.copy(
+                    alpha = if (controllerState.isNextAvailable) 1f else 0.4f,
+                ),
+                modifier = Modifier.size(28.dp),
+            )
         }
+
         if (showShuffleAndRepeat) {
             Spacer(modifier = Modifier.width(TOGGLE_SEPARATION))
             val repeatState = controllerState.repeatState
@@ -248,8 +288,7 @@ fun ExpressiveTransportRow(
 }
 
 /**
- * Shuffle or repeat as a pill beside the transport, in the connected group's colours: primary
- * container while on, surfaceContainerHigh while off — the same pair Now Playing uses for them.
+ * Toggle pill for shuffle / repeat when carried alongside transport (e.g. fullscreen lyrics)
  */
 @Composable
 private fun RowScope.ExpressiveToggleButton(
@@ -257,23 +296,31 @@ private fun RowScope.ExpressiveToggleButton(
     active: Boolean,
     onClick: () -> Unit,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(34.dp),
-        color = if (active) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
+    val targetBg = if (active) M3ExpressiveButtonTokens.Selected else M3ExpressiveButtonTokens.Container
+    val targetContent = if (active) M3ExpressiveButtonTokens.OnSelected else M3ExpressiveButtonTokens.OnContainer
+
+    val animBg by animateColorAsState(targetValue = targetBg, animationSpec = tween(200), label = "toggleBg")
+    val animContent by animateColorAsState(targetValue = targetContent, animationSpec = tween(200), label = "toggleContent")
+
+    Box(
         modifier =
             Modifier
                 .weight(TOGGLE_WEIGHT)
-                .fillMaxHeight(),
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(28.dp))
+                .background(animBg)
+                .clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() },
+                    onClick = onClick,
+                ),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-            Icon(
-                imageVector = icon,
-                contentDescription = "",
-                tint = if (active) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = "",
+            tint = animContent,
+            modifier = Modifier.size(22.dp),
+        )
     }
 }
