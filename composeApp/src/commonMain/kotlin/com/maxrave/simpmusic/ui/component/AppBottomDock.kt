@@ -2,7 +2,6 @@ package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandHorizontally
@@ -161,14 +160,16 @@ fun AppBottomDock(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         // Main Navigation Dock Pill (Left)
+        val mainDockShape =
+            RoundedCornerShape(
+                topStart = 29.dp,
+                bottomStart = 29.dp,
+                topEnd = 16.dp,
+                bottomEnd = 16.dp,
+            )
+
         Surface(
-            shape =
-                RoundedCornerShape(
-                    topStart = 29.dp,
-                    bottomStart = 29.dp,
-                    topEnd = 16.dp,
-                    bottomEnd = 16.dp,
-                ),
+            shape = mainDockShape,
             color = MaterialTheme.colorScheme.surfaceContainer,
             shadowElevation = 0.dp,
             tonalElevation = 0.dp,
@@ -176,9 +177,7 @@ fun AppBottomDock(
                 Modifier
                     .wrapContentWidth()
                     .height(58.dp)
-                    .animateContentSize(
-                        animationSpec = motionScheme.defaultSpatialSpec(),
-                    ),
+                    .clip(mainDockShape),
         ) {
             Row(
                 modifier = Modifier.padding(start = 8.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
