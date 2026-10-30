@@ -28,7 +28,7 @@ fun <T> expressiveSpring(
 fun Modifier.pressFeedback(
     minDurationMs: Long = 130L,
     enabled: Boolean = true,
-    onPressedChange: (Boolean) -> Unit,
+    onPressedChange: (Boolean) -> Unit = {},
     onClick: (() -> Unit)? = null,
 ): Modifier = composed {
     val coroutineScope = rememberCoroutineScope()

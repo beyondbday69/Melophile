@@ -1,6 +1,7 @@
 package com.maxrave.simpmusic.ui.screen.library
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -322,14 +324,25 @@ fun LibraryScreen(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
 
+                var isCommunityPressed by remember { mutableStateOf(false) }
+                val animatedScale by animateFloatAsState(
+                    targetValue = if (isCommunityPressed) 0.94f else 1.0f,
+                    animationSpec = expressiveSpring(),
+                    label = "commScale",
+                )
                 Box(
                     modifier = Modifier
                         .size(44.dp)
+                        .graphicsLayer {
+                            scaleX = animatedScale
+                            scaleY = animatedScale
+                        }
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceContainer)
                         .semantics { role = Role.Button }
                         .pressFeedback(
                             minDurationMs = 100L,
+                            onPressedChange = { isCommunityPressed = it },
                             onClick = { navController.navigate(ListenTogetherDestination) },
                         ),
                     contentAlignment = Alignment.Center,
