@@ -1,6 +1,5 @@
 package com.maxrave.simpmusic.ui.component.expressive
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -105,23 +104,13 @@ private fun FavoritesCard(
 ) {
     var isPressed by remember { mutableStateOf(false) }
 
-    val animatedRadius by animateDpAsState(
-        targetValue = if (isPressed) 16.dp else 32.dp,
-        animationSpec = expressiveSpring(),
-        label = "favRadius",
-    )
     val animatedScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1.0f,
+        targetValue = if (isPressed) 0.98f else 1.0f,
         animationSpec = expressiveSpring(),
         label = "favScale",
     )
-    val animatedRotation by animateFloatAsState(
-        targetValue = if (isPressed) 40f else 0f,
-        animationSpec = expressiveSpring(),
-        label = "favRotation",
-    )
 
-    val shape = remember(animatedRadius) { RoundedCornerShape(animatedRadius) }
+    val shape = remember { RoundedCornerShape(24.dp) }
 
     Box(
         modifier = modifier
@@ -133,7 +122,7 @@ private fun FavoritesCard(
             .background(MaterialTheme.colorScheme.primaryContainer)
             .semantics { role = Role.Button }
             .pressFeedback(
-                minDurationMs = 130L,
+                minDurationMs = 100L,
                 onPressedChange = { isPressed = it },
                 onClick = onClick,
             )
@@ -145,12 +134,12 @@ private fun FavoritesCard(
         ) {
             ShapeIconContainer(
                 icon = SimpIcons.Favorite,
-                shape = LobedShape(9, 0.09f),
+                shape = RoundedCornerShape(16.dp),
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                size = 72.dp,
-                iconSize = 34.dp,
-                rotation = animatedRotation,
+                size = 56.dp,
+                iconSize = 28.dp,
+                rotation = 0f,
                 contentDescription = "Favorites",
             )
             Column {
@@ -183,23 +172,13 @@ private fun FollowedCard(
 ) {
     var isPressed by remember { mutableStateOf(false) }
 
-    val animatedRadius by animateDpAsState(
-        targetValue = if (isPressed) 16.dp else 24.dp,
-        animationSpec = expressiveSpring(),
-        label = "folRadius",
-    )
     val animatedScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1.0f,
+        targetValue = if (isPressed) 0.98f else 1.0f,
         animationSpec = expressiveSpring(),
         label = "folScale",
     )
-    val animatedRotation by animateFloatAsState(
-        targetValue = if (isPressed) 40f else 0f,
-        animationSpec = expressiveSpring(),
-        label = "folRotation",
-    )
 
-    val shape = remember(animatedRadius) { RoundedCornerShape(animatedRadius) }
+    val shape = remember { RoundedCornerShape(20.dp) }
 
     Box(
         modifier = modifier
@@ -211,7 +190,7 @@ private fun FollowedCard(
             .background(MaterialTheme.colorScheme.secondaryContainer)
             .semantics { role = Role.Button }
             .pressFeedback(
-                minDurationMs = 130L,
+                minDurationMs = 100L,
                 onPressedChange = { isPressed = it },
                 onClick = onClick,
             )
@@ -224,19 +203,19 @@ private fun FollowedCard(
         ) {
             ShapeIconContainer(
                 icon = SimpIcons.PeopleAlt,
-                shape = LobedShape(6, 0.14f),
+                shape = RoundedCornerShape(12.dp),
                 containerColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 contentColor = MaterialTheme.colorScheme.secondaryContainer,
-                size = 44.dp,
-                iconSize = 26.dp,
-                rotation = animatedRotation,
+                size = 40.dp,
+                iconSize = 22.dp,
+                rotation = 0f,
                 contentDescription = "Followed",
             )
             Column {
                 Text(
                     text = "Followed",
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    fontSize = 18.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -262,23 +241,13 @@ private fun DownloadedCard(
 ) {
     var isPressed by remember { mutableStateOf(false) }
 
-    val animatedRadius by animateDpAsState(
-        targetValue = if (isPressed) 16.dp else 24.dp,
-        animationSpec = expressiveSpring(),
-        label = "dlRadius",
-    )
     val animatedScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1.0f,
+        targetValue = if (isPressed) 0.98f else 1.0f,
         animationSpec = expressiveSpring(),
         label = "dlScale",
     )
-    val animatedRotation by animateFloatAsState(
-        targetValue = if (isPressed) 40f else 0f,
-        animationSpec = expressiveSpring(),
-        label = "dlRotation",
-    )
 
-    val shape = remember(animatedRadius) { RoundedCornerShape(animatedRadius) }
+    val shape = remember { RoundedCornerShape(20.dp) }
 
     Box(
         modifier = modifier
@@ -290,7 +259,7 @@ private fun DownloadedCard(
             .background(MaterialTheme.colorScheme.tertiaryContainer)
             .semantics { role = Role.Button }
             .pressFeedback(
-                minDurationMs = 130L,
+                minDurationMs = 100L,
                 onPressedChange = { isPressed = it },
                 onClick = onClick,
             )
@@ -303,19 +272,19 @@ private fun DownloadedCard(
         ) {
             ShapeIconContainer(
                 icon = SimpIcons.Downloading,
-                shape = LobedShape(8, 0.12f),
+                shape = RoundedCornerShape(12.dp),
                 containerColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 contentColor = MaterialTheme.colorScheme.tertiaryContainer,
-                size = 44.dp,
-                iconSize = 26.dp,
-                rotation = animatedRotation,
+                size = 40.dp,
+                iconSize = 22.dp,
+                rotation = 0f,
                 contentDescription = "Downloaded",
             )
             Column {
                 Text(
                     text = "Downloaded",
                     color = MaterialTheme.colorScheme.onTertiaryContainer,
-                    fontSize = 18.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

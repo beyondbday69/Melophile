@@ -63,8 +63,8 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.playlists
+import simpmusic.composeapp.generated.resources.recently_added
 import simpmusic.composeapp.generated.resources.songs
-import simpmusic.composeapp.generated.resources.your_library
 
 data class LibraryTabItem(
     val titleRes: StringResource,
@@ -72,7 +72,7 @@ data class LibraryTabItem(
 )
 
 val LibraryTabItems = listOf(
-    LibraryTabItem(Res.string.your_library, SimpIcons.LibraryMusic),
+    LibraryTabItem(Res.string.recently_added, SimpIcons.LibraryMusic),
     LibraryTabItem(Res.string.songs, SimpIcons.GraphicEq),
     LibraryTabItem(Res.string.playlists, SimpIcons.QueueMusic),
 )
