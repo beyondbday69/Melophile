@@ -93,9 +93,11 @@ import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
 import com.maxrave.simpmusic.ui.component.selection.rememberSongSelectionState
 import com.maxrave.simpmusic.ui.icon.Add
+import com.maxrave.simpmusic.ui.icon.ArrowForwardIos
 import com.maxrave.simpmusic.ui.icon.Groups
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.ListenTogetherDestination
+import com.maxrave.simpmusic.ui.navigation.destination.home.RecentlySongsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
@@ -107,6 +109,7 @@ import com.maxrave.simpmusic.viewModel.LibraryViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.SongSelectionViewModel
 import com.maxrave.simpmusic.viewModel.UIEvent
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -114,6 +117,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.all
 import simpmusic.composeapp.generated.resources.create
 import simpmusic.composeapp.generated.resources.library
 import simpmusic.composeapp.generated.resources.listen_together
@@ -187,9 +191,10 @@ fun LibraryScreen(
     }
 
     LaunchedEffect(scrollState) {
-        snapshotFlow { scrollState.value }
+        snapshotFlow { scrollState.value <= 20 }
+            .distinctUntilChanged()
             .collect {
-                onScrolling(it <= 20)
+                onScrolling(it)
             }
     }
 
@@ -203,7 +208,7 @@ fun LibraryScreen(
     ) {
         when (selectedTab) {
             0 -> {
-                val list = (recentlyAdded.data ?: emptyList()).filterIsInstance<RecentlyType>()
+                val list = (recentlyAdded.data ?: emptyList()).filterIsInstance<RecentlyType>().take(15)
                 list.mapIndexed { idx, item ->
                     val gradient = gradientPresets[idx % gradientPresets.size]
                     when (item.objectType()) {
@@ -255,7 +260,7 @@ fun LibraryScreen(
                 }
             }
             1 -> {
-                val list = recentSongs.data ?: emptyList()
+                val list = (recentSongs.data ?: emptyList()).take(15)
                 list.mapIndexed { idx, song ->
                     val gradient = gradientPresets[idx % gradientPresets.size]
                     ExpressiveCarouselItem(
@@ -536,6 +541,7 @@ fun LibraryScreen(
                 0 -> {
                     val list = (recentlyAdded.data ?: emptyList())
                         .filterIsInstance<RecentlyType>()
+                        .filter { it.objectType() != RecentlyType.Type.SONG }
                     if (list.isNotEmpty()) {
                         Column(
                             modifier = Modifier
@@ -544,45 +550,6 @@ fun LibraryScreen(
                         ) {
                             list.forEach { item ->
                                 when (item.objectType()) {
-                                    RecentlyType.Type.SONG -> {
-                                        val song = item as SongEntity
-                                        SongFullWidthItems(
-                                            songEntity = song,
-                                            isPlaying = isMediaPlaying && nowPlaying == song.videoId,
-                                            onClickListener = { videoId ->
-                                                val firstQueue = song.toTrack()
-                                                viewModel.setQueueData(
-                                                    QueueData.Data(
-                                                        listTracks = arrayListOf(firstQueue),
-                                                        firstPlayedTrack = firstQueue,
-                                                        playlistId = "RDAMVM$videoId",
-                                                        playlistName = song.title,
-                                                        playlistType = DomainPlaylistType.RADIO,
-                                                        continuation = null,
-                                                    ),
-                                                )
-                                                viewModel.loadMediaItem(
-                                                    song,
-                                                    Config.SONG_CLICK,
-                                                    0,
-                                                )
-                                            },
-                                            onAddToQueue = {
-                                                sharedViewModel.addListToQueue(
-                                                    arrayListOf(song.toTrack()),
-                                                )
-                                            },
-                                            onMoreClickListener = {
-                                                songEntityForBottomSheet = song
-                                                showSongBottomSheet = true
-                                            },
-                                            selectionMode = selectionState.isActive,
-                                            isSelected = selectionState.isSelected(song.videoId),
-                                            onLongClick = { selectionState.start(it) },
-                                            onSelectToggle = { selectionState.toggle(it) },
-                                            modifier = Modifier.fillMaxWidth(),
-                                        )
-                                    }
                                     RecentlyType.Type.ARTIST -> {
                                         val artist = item as ArtistEntity
                                         ArtistFullWidthItems(
@@ -627,7 +594,8 @@ fun LibraryScreen(
                                 .fillMaxWidth()
                                 .padding(top = 4.dp),
                         ) {
-                            songs.forEach { song ->
+                            val displaySongs = songs.take(5)
+                            displaySongs.forEach { song ->
                                 SongFullWidthItems(
                                     songEntity = song,
                                     isPlaying = isMediaPlaying && nowPlaying == song.videoId,
@@ -663,6 +631,43 @@ fun LibraryScreen(
                                     onSelectToggle = { selectionState.toggle(it) },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
+                            }
+
+                            if (songs.size > 5) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .clickable {
+                                            navController.navigate(RecentlySongsDestination)
+                                        },
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    shape = RoundedCornerShape(16.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = "${stringResource(Res.string.all)} ${stringResource(Res.string.songs)}",
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Icon(
+                                            imageVector = SimpIcons.ArrowForwardIos,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
