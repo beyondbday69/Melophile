@@ -462,8 +462,8 @@ fun HomeScreen(
                         state = scrollState,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        itemsIndexed(homeData, key = { _, item ->
-                            item.title + (item.channelId ?: "")
+                        itemsIndexed(homeData, key = { index, item ->
+                            "${item.title}_${item.channelId ?: ""}_$index"
                         }, contentType = { _, _ -> "home_shelf" }) { index, item ->
                             Box {
                                 if (index == 0) {
@@ -566,7 +566,7 @@ fun HomeScreen(
                             }
                         }
                         if (homeListState == ListState.PAGINATION_EXHAUST) {
-                            items(newRelease, key = { it.title + (it.channelId ?: "") }) {
+                            itemsIndexed(newRelease, key = { index, it -> "${it.title}_${it.channelId ?: ""}_$index" }) { _, it ->
                                 AnimatedVisibility(
                                     visible = newRelease.isNotEmpty(),
                                 ) {
@@ -938,7 +938,14 @@ fun QuickPicks(
                 state = lazyListState,
                 flingBehavior = snapperFlingBehavior,
             ) {
-                items(homeItem.contents, key = { it?.title + (it?.browseId ?: "") + (it?.videoId ?: "") }) {
+                items(
+                    count = homeItem.contents.size,
+                    key = { index ->
+                        val itemContent = homeItem.contents.getOrNull(index)
+                        "${itemContent?.title}_${itemContent?.browseId}_${itemContent?.videoId}_$index"
+                    },
+                ) { index ->
+                    val it = homeItem.contents.getOrNull(index)
                     if (it != null) {
                         QuickPicksItem(
                             onClick = {
@@ -1023,7 +1030,11 @@ fun MoodMomentAndGenre(
                 state = gridState,
                 flingBehavior = flingBehavior,
             ) {
-                items(section.items, key = { it.params }) { item ->
+                items(
+                    count = section.items.size,
+                    key = { index -> "${section.items.getOrNull(index)?.params}_$index" },
+                ) { index ->
+                    val item = section.items.getOrNull(index) ?: return@items
                     MoodMomentAndGenreHomeItem(
                         title = item.title,
                         stripeColor = item.stripeColor,

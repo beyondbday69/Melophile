@@ -829,7 +829,7 @@ fun PlaylistScreen(
                     }
                     items(
                         count = filteredTrack.size,
-                        key = { index -> filteredTrack.getOrNull(index)?.videoId ?: "placeholder_$index" },
+                        key = { index -> "${filteredTrack.getOrNull(index)?.videoId ?: "placeholder"}_$index" },
                         contentType = { "song_row" },
                     ) { index ->
                         val item = filteredTrack.getOrNull(index)

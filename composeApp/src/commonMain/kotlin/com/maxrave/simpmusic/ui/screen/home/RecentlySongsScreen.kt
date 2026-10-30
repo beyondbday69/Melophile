@@ -99,10 +99,10 @@ fun RecentlySongsScreen(
                 key = { index ->
                     val item = recentlyItems[index]
                     when (item) {
-                        is SongEntity -> "song_${item.videoId}"
-                        is AlbumEntity -> "album_${item.browseId}"
-                        is PlaylistEntity -> "playlist_${item.id}"
-                        is ArtistEntity -> "artist_${item.channelId}"
+                        is SongEntity -> "song_${item.videoId}_$index"
+                        is AlbumEntity -> "album_${item.browseId}_$index"
+                        is PlaylistEntity -> "playlist_${item.id}_$index"
+                        is ArtistEntity -> "artist_${item.channelId}_$index"
                         else -> "recent_$index"
                     }
                 },

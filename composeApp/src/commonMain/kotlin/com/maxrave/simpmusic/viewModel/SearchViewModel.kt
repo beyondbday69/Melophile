@@ -187,7 +187,7 @@ class SearchViewModel(
                     is Resource.Success -> {
                         values.data?.let { songsList ->
                             _searchScreenState.update { state ->
-                                state.copy(searchSongsResult = songsList)
+                                state.copy(searchSongsResult = songsList.distinctBy { it.videoId })
                             }
                         }
                         _searchScreenUIState.value = SearchScreenUIState.Success
@@ -287,37 +287,45 @@ class SearchViewModel(
             job7.join()
 
             try {
-                if (artist.size >= 3) {
+                val distinctSong = song.distinctBy { it.videoId }
+                val distinctVideo = video.distinctBy { it.videoId }
+                val distinctAlbum = album.distinctBy { it.browseId }
+                val distinctArtist = artist.distinctBy { it.browseId }
+                val distinctPlaylist = playlist.distinctBy { it.browseId }
+                val distinctFeaturedPlaylist = featuredPlaylist.distinctBy { it.browseId }
+                val distinctPodcast = podcast.distinctBy { it.browseId }
+
+                if (distinctArtist.size >= 3) {
                     for (i in 0..2) {
-                        temp += artist[i]
+                        temp += distinctArtist[i]
                     }
-                    temp.addAll(song)
-                    temp.addAll(video)
-                    temp.addAll(album)
-                    temp.addAll(playlist)
-                    temp.addAll(featuredPlaylist)
-                    temp.addAll(podcast)
+                    temp.addAll(distinctSong)
+                    temp.addAll(distinctVideo)
+                    temp.addAll(distinctAlbum)
+                    temp.addAll(distinctPlaylist)
+                    temp.addAll(distinctFeaturedPlaylist)
+                    temp.addAll(distinctPodcast)
                 } else {
-                    temp.addAll(artist)
-                    temp.addAll(song)
-                    temp.addAll(video)
-                    temp.addAll(album)
-                    temp.addAll(playlist)
-                    temp.addAll(featuredPlaylist)
-                    temp.addAll(podcast)
+                    temp.addAll(distinctArtist)
+                    temp.addAll(distinctSong)
+                    temp.addAll(distinctVideo)
+                    temp.addAll(distinctAlbum)
+                    temp.addAll(distinctPlaylist)
+                    temp.addAll(distinctFeaturedPlaylist)
+                    temp.addAll(distinctPodcast)
                 }
 
                 _searchScreenState.update { state ->
                     state.copy(
                         searchType = SearchType.ALL,
                         searchAllResult = temp,
-                        searchSongsResult = song,
-                        searchArtistsResult = artist,
-                        searchAlbumsResult = album,
-                        searchPlaylistsResult = playlist,
-                        searchVideosResult = video,
-                        searchFeaturedPlaylistsResult = featuredPlaylist,
-                        searchPodcastsResult = podcast,
+                        searchSongsResult = distinctSong,
+                        searchArtistsResult = distinctArtist,
+                        searchAlbumsResult = distinctAlbum,
+                        searchPlaylistsResult = distinctPlaylist,
+                        searchVideosResult = distinctVideo,
+                        searchFeaturedPlaylistsResult = distinctFeaturedPlaylist,
+                        searchPodcastsResult = distinctPodcast,
                     )
                 }
                 _searchScreenUIState.value = SearchScreenUIState.Success
@@ -342,8 +350,18 @@ class SearchViewModel(
                             values.data?.let { suggestData ->
                                 _searchScreenState.update { state ->
                                     state.copy(
-                                        suggestQueries = suggestData.queries,
-                                        suggestYTItems = suggestData.recommendedItems,
+                                        suggestQueries = suggestData.queries.distinct(),
+                                        suggestYTItems =
+                                            suggestData.recommendedItems.distinctBy {
+                                                when (it) {
+                                                    is SongsResult -> "song_${it.videoId}"
+                                                    is VideosResult -> "video_${it.videoId}"
+                                                    is ArtistsResult -> "artist_${it.browseId}"
+                                                    is AlbumsResult -> "album_${it.browseId}"
+                                                    is PlaylistsResult -> "playlist_${it.browseId}"
+                                                    else -> it
+                                                }
+                                            },
                                     )
                                 }
                             }
@@ -368,7 +386,7 @@ class SearchViewModel(
                             _searchScreenState.update { state ->
                                 state.copy(
                                     searchType = SearchType.ALBUMS,
-                                    searchAlbumsResult = albumsList,
+                                    searchAlbumsResult = albumsList.distinctBy { it.browseId },
                                 )
                             }
                         }
@@ -393,7 +411,7 @@ class SearchViewModel(
                             _searchScreenState.update { state ->
                                 state.copy(
                                     searchType = SearchType.FEATURED_PLAYLISTS,
-                                    searchFeaturedPlaylistsResult = featuredPlaylistList,
+                                    searchFeaturedPlaylistsResult = featuredPlaylistList.distinctBy { it.browseId },
                                 )
                             }
                         }
@@ -418,7 +436,7 @@ class SearchViewModel(
                             _searchScreenState.update { state ->
                                 state.copy(
                                     searchType = SearchType.PODCASTS,
-                                    searchPodcastsResult = podcastList,
+                                    searchPodcastsResult = podcastList.distinctBy { it.browseId },
                                 )
                             }
                         }
@@ -443,7 +461,7 @@ class SearchViewModel(
                             _searchScreenState.update { state ->
                                 state.copy(
                                     searchType = SearchType.ARTISTS,
-                                    searchArtistsResult = artistsList,
+                                    searchArtistsResult = artistsList.distinctBy { it.browseId },
                                 )
                             }
                         }
@@ -468,7 +486,7 @@ class SearchViewModel(
                             _searchScreenState.update { state ->
                                 state.copy(
                                     searchType = SearchType.PLAYLISTS,
-                                    searchPlaylistsResult = playlistsList,
+                                    searchPlaylistsResult = playlistsList.distinctBy { it.browseId },
                                 )
                             }
                         }
@@ -493,7 +511,7 @@ class SearchViewModel(
                             _searchScreenState.update { state ->
                                 state.copy(
                                     searchType = SearchType.VIDEOS,
-                                    searchVideosResult = videosList,
+                                    searchVideosResult = videosList.distinctBy { it.videoId },
                                 )
                             }
                         }

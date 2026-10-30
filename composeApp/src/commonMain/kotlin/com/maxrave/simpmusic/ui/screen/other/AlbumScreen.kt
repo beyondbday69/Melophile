@@ -845,7 +845,7 @@ fun AlbumScreen(
                     }
                     items(
                         count = uiState.trackCount,
-                        key = { index -> uiState.listTrack.getOrNull(index)?.videoId ?: "placeholder_$index" },
+                        key = { index -> "${uiState.listTrack.getOrNull(index)?.videoId ?: "placeholder"}_$index" },
                         contentType = { "song_row" },
                     ) { index ->
                         val item = uiState.listTrack.getOrNull(index)

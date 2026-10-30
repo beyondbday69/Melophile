@@ -408,10 +408,27 @@ fun SearchScreen(
             when (it) {
                 SearchUIType.SEARCH_SUGGESTIONS -> {
                     val suggestSongs = remember(searchScreenState.suggestYTItems) {
-                        searchScreenState.suggestYTItems.filter { it is SongsResult || it is VideosResult }
+                        searchScreenState.suggestYTItems
+                            .filter { it is SongsResult || it is VideosResult }
+                            .distinctBy {
+                                when (it) {
+                                    is SongsResult -> "song_${it.videoId}"
+                                    is VideosResult -> "video_${it.videoId}"
+                                    else -> it
+                                }
+                            }
                     }
                     val suggestOtherEntities = remember(searchScreenState.suggestYTItems) {
-                        searchScreenState.suggestYTItems.filter { it !is SongsResult && it !is VideosResult }
+                        searchScreenState.suggestYTItems
+                            .filter { it !is SongsResult && it !is VideosResult }
+                            .distinctBy {
+                                when (it) {
+                                    is ArtistsResult -> "artist_${it.browseId}"
+                                    is AlbumsResult -> "album_${it.browseId}"
+                                    is PlaylistsResult -> "playlist_${it.browseId}"
+                                    else -> it
+                                }
+                            }
                     }
 
                     LazyColumn(
@@ -444,11 +461,11 @@ fun SearchScreen(
                             }
                             itemsIndexed(
                                 items = suggestSongs,
-                                key = { _, item ->
+                                key = { index, item ->
                                     when (item) {
-                                        is SongsResult -> "song_${item.videoId}"
-                                        is VideosResult -> "video_${item.videoId}"
-                                        else -> "suggest_${item.hashCode()}"
+                                        is SongsResult -> "song_${item.videoId}_$index"
+                                        is VideosResult -> "video_${item.videoId}_$index"
+                                        else -> "suggest_${item.hashCode()}_$index"
                                     }
                                 },
                                 contentType = { _, _ -> "suggest_entity_row" },
@@ -589,12 +606,12 @@ fun SearchScreen(
                             }
                             itemsIndexed(
                                 items = suggestOtherEntities,
-                                key = { _, item ->
+                                key = { index, item ->
                                     when (item) {
-                                        is ArtistsResult -> "artist_${item.browseId}"
-                                        is AlbumsResult -> "album_${item.browseId}"
-                                        is PlaylistsResult -> "playlist_${item.browseId}"
-                                        else -> "entity_${item.hashCode()}"
+                                        is ArtistsResult -> "artist_${item.browseId}_$index"
+                                        is AlbumsResult -> "album_${item.browseId}_$index"
+                                        is PlaylistsResult -> "playlist_${item.browseId}_$index"
+                                        else -> "entity_${item.hashCode()}_$index"
                                     }
                                 },
                                 contentType = { _, _ -> "suggest_entity_row" },
@@ -957,14 +974,14 @@ fun SearchScreen(
                                                     ) {
                                                         itemsIndexed(
                                                             items = currentResults,
-                                                            key = { _, result ->
+                                                            key = { index, result ->
                                                                 when (result) {
-                                                                    is SongsResult -> "song_${result.videoId}"
-                                                                    is VideosResult -> "video_${result.videoId}"
-                                                                    is AlbumsResult -> "album_${result.browseId}"
-                                                                    is ArtistsResult -> "artist_${result.browseId}"
-                                                                    is PlaylistsResult -> "playlist_${result.browseId}"
-                                                                    else -> "result_${result.hashCode()}"
+                                                                    is SongsResult -> "song_${result.videoId}_$index"
+                                                                    is VideosResult -> "video_${result.videoId}_$index"
+                                                                    is AlbumsResult -> "album_${result.browseId}_$index"
+                                                                    is ArtistsResult -> "artist_${result.browseId}_$index"
+                                                                    is PlaylistsResult -> "playlist_${result.browseId}_$index"
+                                                                    else -> "result_${result.hashCode()}_$index"
                                                                 }
                                                             },
                                                             contentType = { _, _ -> "search_result_row" },
