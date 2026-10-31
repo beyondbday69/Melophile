@@ -37,6 +37,7 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import com.maxrave.simpmusic.ui.component.expressive.ExpressiveSheetTokens
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -1279,8 +1280,8 @@ fun FullscreenLyricsSheet(
         containerColor = Color.Black,
         contentColor = Color.Transparent,
         dragHandle = {},
-        scrimColor = Color.Black.copy(alpha = .5f),
-        sheetMaxWidth = if (isLandscape) Dp.Unspecified else BottomSheetDefaults.SheetMaxWidth,
+        scrimColor = ExpressiveSheetTokens.ScrimColor,
+        sheetMaxWidth = if (isLandscape) Dp.Unspecified else ExpressiveSheetTokens.MaxWidth,
         sheetState = sheetState,
         modifier =
             Modifier

@@ -22,6 +22,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -70,6 +71,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -93,10 +95,12 @@ import com.maxrave.simpmusic.extension.formatDuration
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.hsvToColor
 import com.maxrave.simpmusic.getPlatform
+import com.maxrave.simpmusic.ui.component.expressive.ExpressiveDragHandle
 import com.maxrave.simpmusic.ui.component.lyrics.ShareLyricsSheet
 import com.maxrave.simpmusic.ui.component.lyrics.toShareLyricsLines
 import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.Info
+import com.maxrave.simpmusic.ui.icon.KeyboardArrowDown
 import com.maxrave.simpmusic.ui.icon.MoreVert
 import com.maxrave.simpmusic.ui.icon.PictureInPictureAlt
 import com.maxrave.simpmusic.ui.icon.QueueMusic
@@ -116,6 +120,7 @@ import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingTrackInfoRow
 import com.maxrave.simpmusic.ui.screen.player.content.SpotifyPlaybackControls
 import com.maxrave.simpmusic.ui.screen.player.content.applemusic.AppleMusicPlaybackControls
 import com.maxrave.simpmusic.ui.screen.player.content.applemusic.rememberAppleMusicTypography
+import com.maxrave.simpmusic.ui.screen.player.content.expressive.ExpressiveTransportRow
 import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.NowPlayingScreenData
@@ -337,33 +342,65 @@ fun FullscreenLyricsContent(
                             backdrop = backdrop,
                             onDismiss = onDismiss,
                         )
+                    } else {
+                        // Subtle expressive drag handle for mobile sheet
+                        ExpressiveDragHandle(
+                            color = Color.White.copy(alpha = 0.35f),
+                            touchTargetHeight = 16.dp,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
                     }
 
-                    // New Apple Music Style Header
+                    // Material 3 Expressive Header
                     Row(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 36.dp, vertical = 12.dp),
+                                .padding(horizontal = 20.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // Song Poster (Small, Top Left)
-                        AsyncImage(
-                            model =
-                                ImageRequest
-                                    .Builder(LocalPlatformContext.current)
-                                    .data(screenDataState.thumbnailURL)
-                                    .crossfade(300)
-                                    .diskCachePolicy(CachePolicy.ENABLED)
-                                    .diskCacheKey(screenDataState.thumbnailURL)
-                                    .build(),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
+                        // Collapse / Dismiss Button for mobile
+                        if (!isDesktop) {
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier =
+                                    Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.12f)),
+                            ) {
+                                Icon(
+                                    imageVector = SimpIcons.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                        }
+
+                        // Song Artwork Thumbnail (Squircle with smooth container)
+                        Box(
                             modifier =
                                 Modifier
-                                    .size(45.dp)
-                                    .clip(RoundedCornerShape(8.dp)),
-                        )
+                                    .size(46.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color.White.copy(alpha = 0.08f)),
+                        ) {
+                            AsyncImage(
+                                model =
+                                    ImageRequest
+                                        .Builder(LocalPlatformContext.current)
+                                        .data(screenDataState.thumbnailURL)
+                                        .crossfade(300)
+                                        .diskCachePolicy(CachePolicy.ENABLED)
+                                        .diskCacheKey(screenDataState.thumbnailURL)
+                                        .build(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
 
                         Spacer(modifier = Modifier.width(12.dp))
 
@@ -374,7 +411,7 @@ fun FullscreenLyricsContent(
                             // Song Name
                             Text(
                                 text = screenDataState.nowPlayingTitle,
-                                style = typo().labelSmall,
+                                style = typo().titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = Color.White,
                                 maxLines = 1,
                                 modifier =
@@ -421,7 +458,7 @@ fun FullscreenLyricsContent(
                                 Text(
                                     text = screenDataState.artistName,
                                     style = typo().bodySmall,
-                                    color = Color.White.copy(alpha = 0.7f),
+                                    color = Color.White.copy(alpha = 0.72f),
                                     maxLines = 1,
                                     modifier =
                                         Modifier
@@ -433,40 +470,57 @@ fun FullscreenLyricsContent(
                             }
                         }
 
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
 
-                        // Like Button (Heart)
-                        HeartCheckBox(
-                            checked = controllerState.isLiked,
-                            size = 28,
+                        // Frosted Glass Action Pill (Like, Share, More)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier =
+                                Modifier
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.12f))
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
                         ) {
-                            sharedViewModel.onUIEvent(UIEvent.ToggleLike)
-                        }
+                            // Like Button (Heart)
+                            Box(
+                                modifier = Modifier.size(34.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                HeartCheckBox(
+                                    checked = controllerState.isLiked,
+                                    size = 22,
+                                ) {
+                                    sharedViewModel.onUIEvent(UIEvent.ToggleLike)
+                                }
+                            }
 
-                        Spacer(modifier = Modifier.width(8.dp))
+                            // Share lyrics — only when there are lyrics to share
+                            if (screenDataState.lyricsData != null) {
+                                IconButton(
+                                    onClick = { showShareLyricsSheet = true },
+                                    modifier = Modifier.size(34.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = SimpIcons.Share,
+                                        contentDescription = stringResource(Res.string.share_lyrics),
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
 
-                        // Share lyrics — only when there are lyrics to share.
-                        if (screenDataState.lyricsData != null) {
+                            // Three Dot Menu
                             IconButton(
-                                onClick = { showShareLyricsSheet = true },
+                                onClick = { showNowPlayingSheet = true },
+                                modifier = Modifier.size(34.dp),
                             ) {
                                 Icon(
-                                    imageVector = SimpIcons.Share,
-                                    contentDescription = stringResource(Res.string.share_lyrics),
+                                    imageVector = SimpIcons.MoreVert,
+                                    contentDescription = "",
                                     tint = Color.White,
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
-                        }
-
-                        // Three Dot Menu
-                        IconButton(
-                            onClick = { showNowPlayingSheet = true },
-                        ) {
-                            Icon(
-                                imageVector = SimpIcons.MoreVert,
-                                contentDescription = "",
-                                tint = Color.White,
-                            )
                         }
                     }
 
@@ -498,14 +552,17 @@ fun FullscreenLyricsContent(
                         )
                     }
 
-                    // Progress Bar and Time - Always visible
-                    Column {
-                        // Real Slider
+                    // Progress Bar, Time, and Transport Controls
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        // Slider and buffering bar
                         Box(
-                            Modifier
-                                .padding(
-                                    top = 15.dp,
-                                ).padding(horizontal = 40.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 10.dp)
+                                    .padding(horizontal = 28.dp),
                         ) {
                             Box(
                                 modifier =
@@ -522,13 +579,10 @@ fun FullscreenLyricsContent(
                                                     Modifier
                                                         .fillMaxWidth()
                                                         .height(4.dp)
-                                                        .padding(
-                                                            horizontal = 3.dp,
-                                                        ).clip(
-                                                            RoundedCornerShape(8.dp),
-                                                        ),
-                                                color = Color.Gray,
-                                                trackColor = Color.DarkGray,
+                                                        .padding(horizontal = 2.dp)
+                                                        .clip(CircleShape),
+                                                color = Color.White.copy(alpha = 0.35f),
+                                                trackColor = Color.White.copy(alpha = 0.12f),
                                                 strokeCap = StrokeCap.Round,
                                             )
                                         }
@@ -540,13 +594,10 @@ fun FullscreenLyricsContent(
                                                     Modifier
                                                         .fillMaxWidth()
                                                         .height(4.dp)
-                                                        .padding(
-                                                            horizontal = 3.dp,
-                                                        ).clip(
-                                                            RoundedCornerShape(8.dp),
-                                                        ),
-                                                color = Color.Gray,
-                                                trackColor = Color.DarkGray,
+                                                        .padding(horizontal = 2.dp)
+                                                        .clip(CircleShape),
+                                                color = Color.White.copy(alpha = 0.35f),
+                                                trackColor = Color.White.copy(alpha = 0.12f),
                                                 strokeCap = StrokeCap.Round,
                                                 drawStopIndicator = {},
                                             )
@@ -568,15 +619,11 @@ fun FullscreenLyricsContent(
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
-                                            .padding(top = 3.dp)
-                                            .align(
-                                                Alignment.TopCenter,
-                                            ),
+                                            .padding(top = 2.dp)
+                                            .align(Alignment.TopCenter),
                                     track = { sliderState ->
                                         SliderDefaults.Track(
-                                            modifier =
-                                                Modifier
-                                                    .height(5.dp),
+                                            modifier = Modifier.height(5.dp),
                                             enabled = true,
                                             sliderState = sliderState,
                                             colors =
@@ -596,9 +643,7 @@ fun FullscreenLyricsContent(
                                                 Modifier
                                                     .height(18.dp)
                                                     .width(8.dp)
-                                                    .padding(
-                                                        vertical = 4.dp,
-                                                    ),
+                                                    .padding(vertical = 4.dp),
                                             thumbSize = DpSize(8.dp, 8.dp),
                                             interactionSource =
                                                 remember {
@@ -616,134 +661,135 @@ fun FullscreenLyricsContent(
                                 )
                             }
                         }
-                        LazyColumn {
-                            item {
-                                // Time Layout
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 40.dp),
-                                ) {
-                                    Text(
-                                        text = formatDuration(timelineState.current),
-                                        style = typo().bodyMedium,
-                                        modifier = Modifier.weight(1f),
-                                        textAlign = TextAlign.Left,
-                                    )
-                                    AnimatedVisibility(
-                                        enter = fadeIn(),
-                                        exit = fadeOut(),
-                                        visible = timelineState.isCrossfading,
-                                    ) {
-                                        Text(
-                                            text = stringResource(Res.string.crossfading),
-                                            style = typo().bodyMedium,
-                                            modifier = Modifier.weight(1f),
-                                            textAlign = TextAlign.Center,
-                                        )
-                                    }
-                                    Text(
-                                        text = formatDuration(timelineState.total),
-                                        style = typo().bodyMedium,
-                                        modifier = Modifier.weight(1f),
-                                        textAlign = TextAlign.Right,
-                                    )
-                                }
 
-                                Spacer(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .height(5.dp),
+                        // Time Layout
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 28.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = formatDuration(timelineState.current),
+                                style = typo().labelMedium,
+                                color = Color.White.copy(alpha = 0.7f),
+                                modifier = Modifier.weight(1f),
+                                textAlign = TextAlign.Left,
+                            )
+                            AnimatedVisibility(
+                                enter = fadeIn(),
+                                exit = fadeOut(),
+                                visible = timelineState.isCrossfading,
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.crossfading),
+                                    style = typo().labelMedium,
+                                    color = Color.White,
+                                    modifier = Modifier.weight(1f),
+                                    textAlign = TextAlign.Center,
                                 )
                             }
+                            Text(
+                                text = formatDuration(timelineState.total),
+                                style = typo().labelMedium,
+                                color = Color.White.copy(alpha = 0.7f),
+                                modifier = Modifier.weight(1f),
+                                textAlign = TextAlign.Right,
+                            )
+                        }
 
-                            item {
-                                // Control Buttons - Animated visibility
-                                AnimatedVisibility(
-                                    visible = showControlButtons,
-                                    enter =
-                                        expandVertically(
-                                            tween(300),
-                                        ),
-                                    exit =
-                                        shrinkVertically(
-                                            tween(300),
-                                        ),
-                                ) {
+                        // Control Buttons - Animated visibility with smooth expansion and fade
+                        AnimatedVisibility(
+                            visible = showControlButtons,
+                            enter =
+                                fadeIn(tween(250)) +
+                                    expandVertically(
+                                        animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                    ),
+                            exit =
+                                fadeOut(tween(200)) +
+                                    shrinkVertically(
+                                        animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                    ),
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            ) {
+                                if (nowPlayingStyle == DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE) {
+                                    NowPlayingExpressiveTheme(state = state) {
+                                        ExpressiveTransportRow(
+                                            controllerState = controllerState,
+                                            loading = timelineState.loading,
+                                            onUIEvent = { sharedViewModel.onUIEvent(it) },
+                                            showShuffleAndRepeat = true,
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                                        )
+                                    }
+                                } else {
                                     PlayerControlLayout(controllerState) {
                                         sharedViewModel.onUIEvent(it)
                                     }
                                 }
-                                AnimatedVisibility(
-                                    visible = showControlButtons,
-                                    enter =
-                                        expandVertically(
-                                            tween(300),
-                                        ),
-                                    exit =
-                                        shrinkVertically(
-                                            tween(300),
-                                        ),
+
+                                Spacer(modifier = Modifier.height(10.dp))
+
+                                // Bottom utility quick actions (Info & Queue)
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 28.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    // List Bottom Buttons
-                                    Box(
+                                    IconButton(
                                         modifier =
                                             Modifier
-                                                .height(32.dp)
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 40.dp),
+                                                .size(36.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.White.copy(alpha = 0.12f)),
+                                        onClick = {
+                                            showInfoBottomSheet = true
+                                            showControlButtons = true
+                                        },
                                     ) {
-                                        IconButton(
-                                            modifier =
-                                                Modifier
-                                                    .size(24.dp)
-                                                    .aspectRatio(1f)
-                                                    .align(Alignment.CenterStart)
-                                                    .clip(
-                                                        CircleShape,
-                                                    ),
-                                            onClick = {
-                                                showInfoBottomSheet = true
-                                                showControlButtons = true
-                                            },
-                                        ) {
-                                            Icon(imageVector = SimpIcons.Info, tint = Color.White, contentDescription = "")
-                                        }
-                                        Row(
-                                            Modifier.align(Alignment.CenterEnd),
-                                        ) {
-                                            Spacer(modifier = Modifier.size(8.dp))
-                                            IconButton(
-                                                modifier =
-                                                    Modifier
-                                                        .size(24.dp)
-                                                        .aspectRatio(1f)
-                                                        .clip(
-                                                            CircleShape,
-                                                        ),
-                                                onClick = {
-                                                    showQueueBottomSheet = true
-                                                    showControlButtons = true
-                                                },
-                                            ) {
-                                                Icon(
-                                                    imageVector = SimpIcons.QueueMusic,
-                                                    tint = Color.White,
-                                                    contentDescription = "",
-                                                )
-                                            }
-                                        }
+                                        Icon(
+                                            imageVector = SimpIcons.Info,
+                                            tint = Color.White,
+                                            contentDescription = "Song Info",
+                                            modifier = Modifier.size(20.dp),
+                                        )
                                     }
-                                    Spacer(modifier = Modifier.height(20.dp))
+
+                                    IconButton(
+                                        modifier =
+                                            Modifier
+                                                .size(36.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.White.copy(alpha = 0.12f)),
+                                        onClick = {
+                                            showQueueBottomSheet = true
+                                            showControlButtons = true
+                                        },
+                                    ) {
+                                        Icon(
+                                            imageVector = SimpIcons.QueueMusic,
+                                            tint = Color.White,
+                                            contentDescription = "Queue",
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
                                 }
+
+                                Spacer(modifier = Modifier.height(16.dp))
                             }
                         }
                     }
 
                     // When control buttons are hidden, add spacer to maintain proper spacing
                     if (!showControlButtons) {
-                        Spacer(modifier = Modifier.height(20.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
                     }
                 }
             }
