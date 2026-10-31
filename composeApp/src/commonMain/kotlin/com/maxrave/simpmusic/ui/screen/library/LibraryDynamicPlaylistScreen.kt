@@ -154,7 +154,8 @@ import simpmusic.composeapp.generated.resources.liked_songs
 import simpmusic.composeapp.generated.resources.liked_songs_count
 import simpmusic.composeapp.generated.resources.lower_plays
 import simpmusic.composeapp.generated.resources.most_played
-import simpmusic.composeapp.generated.resources.n_song
+import simpmusic.composeapp.generated.resources.song
+import simpmusic.composeapp.generated.resources.songs
 import simpmusic.composeapp.generated.resources.no_downloaded_songs
 import simpmusic.composeapp.generated.resources.no_downloaded_songs_description
 import simpmusic.composeapp.generated.resources.no_songs_match_search
@@ -1199,15 +1200,15 @@ private fun FavoritesHeroArtwork(
 }
 
 @Composable
+private fun songCountLabel(count: Int): String {
+    val unit = if (count == 1) stringResource(Res.string.song) else stringResource(Res.string.songs)
+    return "$count $unit"
+}
+
+@Composable
 private fun FavoritesMetaRow(count: Int) {
-    val countText = pluralStringResource(Res.plurals.n_song, count, count)
     Text(
-        text =
-            if (count > 0) {
-                "$countText · ${stringResource(Res.string.liked_songs)}"
-            } else {
-                countText
-            },
+        text = songCountLabel(count),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
@@ -1424,7 +1425,7 @@ private fun FavoritesCollapsedTopAppBar(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = pluralStringResource(Res.plurals.n_song, count, count),
+                    text = songCountLabel(count),
                     style = typo().bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -1656,7 +1657,7 @@ private fun DownloadedHeroArtwork(
 
 @Composable
 private fun DownloadedMetaRow(count: Int) {
-    val countText = pluralStringResource(Res.plurals.n_song, count, count)
+    val countText = songCountLabel(count)
     Text(
         text =
             if (count > 0) {
@@ -1949,7 +1950,7 @@ private fun DownloadedCollapsedTopAppBar(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = pluralStringResource(Res.plurals.n_song, count, count),
+                    text = songCountLabel(count),
                     style = typo().bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
