@@ -391,6 +391,7 @@ fun LibraryScreen(
             QuickAccessGrid(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 favoriteCount = favCountText,
+                favoriteThumbnailUrl = favoriteSongs.firstOrNull()?.thumbnails,
                 followedCount = folCountText,
                 downloadedCount = dlCountText,
                 onFavoritesClick = {

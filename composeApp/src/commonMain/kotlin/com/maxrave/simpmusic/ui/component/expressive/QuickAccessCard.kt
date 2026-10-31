@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,6 +53,7 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 fun QuickAccessGrid(
     modifier: Modifier = Modifier,
     favoriteCount: String = "24 songs",
+    favoriteThumbnailUrl: String? = null,
     followedCount: String = "9 artists",
     downloadedCount: String = "12 songs",
     onFavoritesClick: () -> Unit,
@@ -68,6 +72,7 @@ fun QuickAccessGrid(
                 .weight(1.12f)
                 .fillMaxHeight(),
             count = favoriteCount,
+            thumbnailUrl = favoriteThumbnailUrl,
             onClick = onFavoritesClick,
         )
 
@@ -100,6 +105,7 @@ fun QuickAccessGrid(
 private fun FavoritesCard(
     modifier: Modifier = Modifier,
     count: String,
+    thumbnailUrl: String? = null,
     onClick: () -> Unit,
 ) {
     var isPressed by remember { mutableStateOf(false) }
@@ -132,16 +138,46 @@ private fun FavoritesCard(
             modifier = Modifier.fillMaxHeight(),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            ShapeIconContainer(
-                icon = SimpIcons.Favorite,
-                shape = RoundedCornerShape(16.dp),
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                size = 56.dp,
-                iconSize = 28.dp,
-                rotation = 0f,
-                contentDescription = "Favorites",
-            )
+            if (!thumbnailUrl.isNullOrEmpty()) {
+                Box(
+                    modifier = Modifier.size(56.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ExpressivePlaylistCover(
+                        thumbnailUrl = thumbnailUrl,
+                        shape = LobedShape(ShapeTables.CookieRadiusTable),
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        size = 56.dp,
+                        title = "Favorites",
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .align(Alignment.BottomEnd)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = SimpIcons.Favorite,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(12.dp),
+                        )
+                    }
+                }
+            } else {
+                ShapeIconContainer(
+                    icon = SimpIcons.Favorite,
+                    shape = LobedShape(ShapeTables.CookieRadiusTable),
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    size = 56.dp,
+                    iconSize = 28.dp,
+                    rotation = 0f,
+                    contentDescription = "Favorites",
+                )
+            }
             Column {
                 Text(
                     text = "Favorites",

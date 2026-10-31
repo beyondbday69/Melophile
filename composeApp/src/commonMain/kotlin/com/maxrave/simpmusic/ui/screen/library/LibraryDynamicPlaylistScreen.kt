@@ -64,6 +64,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -102,6 +103,10 @@ import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.PlaylistFullWidthItems
 import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
+import com.maxrave.simpmusic.ui.component.expressive.ExpressivePlaylistCover
+import com.maxrave.simpmusic.ui.component.expressive.LobedShape
+import com.maxrave.simpmusic.ui.component.expressive.ShapeIconContainer
+import com.maxrave.simpmusic.ui.component.expressive.ShapeTables
 import com.maxrave.simpmusic.ui.component.expressive.rememberPlaylistBackgroundColor
 import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
@@ -109,6 +114,10 @@ import com.maxrave.simpmusic.ui.component.selection.rememberSongSelectionState
 import com.maxrave.simpmusic.ui.icon.ArrowBack
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.Close
+import com.maxrave.simpmusic.ui.icon.Downloading
+import com.maxrave.simpmusic.ui.icon.Favorite
+import com.maxrave.simpmusic.ui.icon.FavoriteBorder
+import com.maxrave.simpmusic.ui.icon.PeopleAlt
 import com.maxrave.simpmusic.ui.icon.PlayArrow
 import com.maxrave.simpmusic.ui.icon.PlayCircle
 import com.maxrave.simpmusic.ui.icon.Search
@@ -205,10 +214,20 @@ fun LibraryDynamicPlaylistScreen(
     var tempTopAlbums by remember { mutableStateOf(analyticsUIState.topAlbums.data ?: emptyList()) }
     val playlistType = LibraryDynamicPlaylistType.toType(type)
     val isDownloaded = playlistType == LibraryDynamicPlaylistType.Downloaded
-    // Downloaded songs have no artwork, so the page pastel comes from the app's primary role.
-    // Other dynamic lists keep the plain theme background.
+    val isFavorite = playlistType == LibraryDynamicPlaylistType.Favorite
+    val isFollowed = playlistType == LibraryDynamicPlaylistType.Followed
+    // Dynamic library lists receive solid Material 3 pastel backgrounds softened from their
+    // semantic roles (primary for favorites/downloaded, secondary for followed artists).
     val downloadedPageBg = rememberPlaylistBackgroundColor(MaterialTheme.colorScheme.primary)
-    val pageBg = if (isDownloaded) downloadedPageBg else MaterialTheme.colorScheme.background
+    val favoritePageBg = rememberPlaylistBackgroundColor(MaterialTheme.colorScheme.primary)
+    val followedPageBg = rememberPlaylistBackgroundColor(MaterialTheme.colorScheme.secondary)
+    val pageBg =
+        when {
+            isDownloaded -> downloadedPageBg
+            isFavorite -> favoritePageBg
+            isFollowed -> followedPageBg
+            else -> MaterialTheme.colorScheme.background
+        }
     val lazyState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -269,7 +288,7 @@ fun LibraryDynamicPlaylistScreen(
     }
     // Search is an overlay mode, not a destination: system back has to close it before the
     // route beneath the screen is allowed to pop.
-    BackHandler(enabled = isDownloaded && showSearchBar) {
+    BackHandler(enabled = (isDownloaded || isFavorite || isFollowed) && showSearchBar) {
         showSearchBar = false
         query = ""
         shouldFocusDownloadedSearch = false
@@ -278,7 +297,7 @@ fun LibraryDynamicPlaylistScreen(
     // Opening search from the collapsed bar has to return to the header first, otherwise the
     // field would be composed above the current scroll position.
     LaunchedEffect(showSearchBar) {
-        if (isDownloaded && showSearchBar) {
+        if ((isDownloaded || isFavorite || isFollowed) && showSearchBar) {
             lazyState.animateScrollToItem(0)
         }
     }
@@ -352,13 +371,50 @@ fun LibraryDynamicPlaylistScreen(
         contentPadding = innerPadding,
     ) {
         val type = playlistType
-        if (isDownloaded) {
+        if (isFavorite) {
+            item(
+                key = "favorite_header",
+                contentType = "favorite_header",
+            ) {
+                FavoritesHeader(
+                    count = favorite.size,
+                    firstSong = favorite.firstOrNull(),
+                    isSearchActive = showSearchBar,
+                    autoFocusSearch = shouldFocusDownloadedSearch,
+                    onSearchFocusHandled = { shouldFocusDownloadedSearch = false },
+                    query = query,
+                    onQueryChange = { query = it },
+                    onToggleSearch = toggleSearch,
+                    onBack = { navController.navigateUp() },
+                    onPlayAll = { viewModel.playAll(playlistType) },
+                    onShuffle = { viewModel.shuffle(playlistType) },
+                )
+            }
+        } else if (isFollowed) {
+            item(
+                key = "followed_header",
+                contentType = "followed_header",
+            ) {
+                FollowedHeader(
+                    count = followed.size,
+                    firstArtist = followed.firstOrNull(),
+                    isSearchActive = showSearchBar,
+                    autoFocusSearch = shouldFocusDownloadedSearch,
+                    onSearchFocusHandled = { shouldFocusDownloadedSearch = false },
+                    query = query,
+                    onQueryChange = { query = it },
+                    onToggleSearch = toggleSearch,
+                    onBack = { navController.navigateUp() },
+                )
+            }
+        } else if (isDownloaded) {
             item(
                 key = "downloaded_header",
                 contentType = "downloaded_header",
             ) {
                 DownloadedHeader(
                     count = downloaded.size,
+                    firstSong = downloaded.firstOrNull(),
                     isSearchActive = showSearchBar,
                     autoFocusSearch = shouldFocusDownloadedSearch,
                     onSearchFocusHandled = { shouldFocusDownloadedSearch = false },
@@ -381,24 +437,39 @@ fun LibraryDynamicPlaylistScreen(
             }
         }
         if (type == LibraryDynamicPlaylistType.Followed) {
-            items(
+            val artists =
                 if (query.isNotEmpty() && showSearchBar) {
                     tempFollowed
                 } else {
                     followed
-                },
-                key = { it.channelId },
-            ) { artist ->
-                ArtistFullWidthItems(
-                    artist,
-                    onClickListener = {
-                        navController.navigate(
-                            ArtistDestination(
-                                channelId = artist.channelId,
-                            ),
-                        )
-                    },
-                )
+                }
+            if (artists.isEmpty()) {
+                item(
+                    key = "followed_empty",
+                    contentType = "followed_empty",
+                ) {
+                    FollowedEmptyState(
+                        isSearching = showSearchBar && query.isNotEmpty(),
+                        onBack = { navController.navigateUp() },
+                    )
+                }
+            } else {
+                items(
+                    artists,
+                    key = { it.channelId },
+                ) { artist ->
+                    ArtistFullWidthItems(
+                        artist,
+                        modifier = Modifier.fillMaxWidth().animateItem(),
+                        onClickListener = {
+                            navController.navigate(
+                                ArtistDestination(
+                                    channelId = artist.channelId,
+                                ),
+                            )
+                        },
+                    )
+                }
             }
         } else if (type is LibraryDynamicPlaylistType.TopArtists) {
             when (analyticsUIState.topArtists) {
@@ -590,7 +661,17 @@ fun LibraryDynamicPlaylistScreen(
                     is LibraryDynamicPlaylistType.TopArtists,
                     is LibraryDynamicPlaylistType.TopAlbums -> emptyList()
                 }
-            if (isDownloaded && songs.isEmpty()) {
+            if (isFavorite && songs.isEmpty()) {
+                item(
+                    key = "favorite_empty",
+                    contentType = "favorite_empty",
+                ) {
+                    FavoritesEmptyState(
+                        isSearching = showSearchBar && query.isNotEmpty(),
+                        onBack = { navController.navigateUp() },
+                    )
+                }
+            } else if (isDownloaded && songs.isEmpty()) {
                 item(
                     key = "downloaded_empty",
                     contentType = "downloaded_empty",
@@ -605,7 +686,7 @@ fun LibraryDynamicPlaylistScreen(
                     SongFullWidthItems(
                         songEntity = song,
                         isPlaying = song.videoId == nowPlayingVideoId,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().animateItem(),
                         onMoreClickListener = {
                             chosenSong = song
                             showBottomSheet = true
@@ -626,7 +707,11 @@ fun LibraryDynamicPlaylistScreen(
                 }
             }
         }
-        if (!isDownloaded || downloaded.isNotEmpty()) {
+        if ((!isDownloaded && !isFavorite && !isFollowed) ||
+            (isDownloaded && downloaded.isNotEmpty()) ||
+            (isFavorite && favorite.isNotEmpty()) ||
+            (isFollowed && followed.isNotEmpty())
+        ) {
             item {
                 EndOfPage()
             }
@@ -684,7 +769,7 @@ fun LibraryDynamicPlaylistScreen(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (!isDownloaded) {
+        if (!isDownloaded && !isFavorite && !isFollowed) {
             val type = playlistType
             val isSongType =
                 type != LibraryDynamicPlaylistType.Followed &&
@@ -902,51 +987,499 @@ fun LibraryDynamicPlaylistScreen(
                                 animationSpec = tween(160, easing = FastOutSlowInEasing),
                             ) { -it / 3 },
                 ) {
-                    TopAppBar(
-                        title = {
-                            Text(
-                                text = stringResource(Res.string.downloaded),
-                                style = typo().titleMedium.copy(fontWeight = FontWeight.Bold),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        navigationIcon = {
-                            IconButton(onClick = { navController.navigateUp() }) {
-                                Icon(
-                                    imageVector = SimpIcons.ArrowBack,
-                                    contentDescription = "Back",
-                                    modifier = Modifier.size(24.dp),
-                                )
-                            }
-                        },
-                        actions = {
-                            IconButton(onClick = toggleSearch) {
-                                Icon(
-                                    imageVector = if (showSearchBar) SimpIcons.Close else SimpIcons.Search,
-                                    contentDescription =
-                                        if (showSearchBar) {
-                                            "Close search"
-                                        } else {
-                                            stringResource(Res.string.search_downloaded_songs)
-                                        },
-                                    modifier = Modifier.size(24.dp),
-                                )
-                            }
-                        },
-                        colors =
-                            TopAppBarDefaults.topAppBarColors(
+                    when {
+                        isFavorite ->
+                            FavoritesCollapsedTopAppBar(
+                                count = favorite.size,
+                                showSearchBar = showSearchBar,
+                                onBack = { navController.navigateUp() },
+                                onPlayAll = { viewModel.playAll(playlistType) },
+                                onShuffle = { viewModel.shuffle(playlistType) },
+                                onToggleSearch = toggleSearch,
                                 containerColor = pageBg,
-                                scrolledContainerColor = pageBg,
-                                titleContentColor = MaterialTheme.colorScheme.onSurface,
-                                navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
-                                actionIconContentColor = MaterialTheme.colorScheme.onSurface,
-                            ),
-                    )
+                            )
+
+                        isFollowed ->
+                            FollowedCollapsedTopAppBar(
+                                count = followed.size,
+                                showSearchBar = showSearchBar,
+                                onBack = { navController.navigateUp() },
+                                onToggleSearch = toggleSearch,
+                                containerColor = pageBg,
+                            )
+
+                        else ->
+                            DownloadedCollapsedTopAppBar(
+                                count = downloaded.size,
+                                showSearchBar = showSearchBar,
+                                onBack = { navController.navigateUp() },
+                                onPlayAll = { viewModel.playAll(playlistType) },
+                                onShuffle = { viewModel.shuffle(playlistType) },
+                                onToggleSearch = toggleSearch,
+                                containerColor = pageBg,
+                            )
+                    }
                 }
             }
         }
     }
+}
+
+/**
+ * Material 3 Expressive header for the Favorites dynamic playlist.
+ *
+ * Showcases an expressive 9-lobe Cookie hero artwork container (mirroring the
+ * Library Quick Access card), dynamic artwork clipping when favorite songs have
+ * covers, a floating favorite heart badge, expressive title & song count,
+ * prominent connected split Play/Shuffle actions, and integrated search.
+ */
+@Composable
+private fun FavoritesHeader(
+    count: Int,
+    firstSong: SongEntity?,
+    isSearchActive: Boolean,
+    autoFocusSearch: Boolean,
+    onSearchFocusHandled: () -> Unit,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onToggleSearch: () -> Unit,
+    onBack: () -> Unit,
+    onPlayAll: () -> Unit,
+    onShuffle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = SimpIcons.ArrowBack,
+                    contentDescription = "Back",
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            IconButton(onClick = onToggleSearch) {
+                Icon(
+                    imageVector = if (isSearchActive) SimpIcons.Close else SimpIcons.Search,
+                    contentDescription =
+                        if (isSearchActive) {
+                            "Close search"
+                        } else {
+                            stringResource(Res.string.search)
+                        },
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+        if (isSearchActive) {
+            FavoritesSearchField(
+                query = query,
+                onQueryChange = onQueryChange,
+                autoFocus = autoFocusSearch,
+                onFocusHandled = onSearchFocusHandled,
+                modifier = Modifier.padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 20.dp),
+            )
+        } else {
+            FavoritesTitleBlock(
+                count = count,
+                firstSong = firstSong,
+                onPlayAll = onPlayAll,
+                onShuffle = onShuffle,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FavoritesTitleBlock(
+    count: Int,
+    firstSong: SongEntity?,
+    onPlayAll: () -> Unit,
+    onShuffle: () -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            FavoritesHeroArtwork(
+                thumbnailUrl = firstSong?.thumbnails,
+                count = count,
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.favorite),
+                    style =
+                        MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.25).sp,
+                        ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                FavoritesMetaRow(count = count)
+            }
+        }
+        if (count > 0) {
+            FavoritesActionRow(
+                count = count,
+                onPlayAll = onPlayAll,
+                onShuffle = onShuffle,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FavoritesHeroArtwork(
+    thumbnailUrl: String?,
+    count: Int,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier.size(108.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (!thumbnailUrl.isNullOrEmpty()) {
+            ExpressivePlaylistCover(
+                thumbnailUrl = thumbnailUrl,
+                shape = LobedShape(ShapeTables.CookieRadiusTable),
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                size = 108.dp,
+                title = stringResource(Res.string.favorite),
+            )
+            Box(
+                modifier =
+                    Modifier
+                        .size(32.dp)
+                        .align(Alignment.BottomEnd)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = SimpIcons.Favorite,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+        } else {
+            ShapeIconContainer(
+                icon = SimpIcons.Favorite,
+                shape = LobedShape(ShapeTables.CookieRadiusTable),
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.primary,
+                size = 108.dp,
+                iconSize = 50.dp,
+                rotation = 0f,
+                contentDescription = stringResource(Res.string.favorite),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FavoritesMetaRow(count: Int) {
+    val countText = pluralStringResource(Res.plurals.n_song, count, count)
+    Text(
+        text =
+            if (count > 0) {
+                "$countText · ${stringResource(Res.string.liked_songs)}"
+            } else {
+                countText
+            },
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/**
+ * Material 3 Expressive connected split button for the Favorites page header:
+ * [ Play Pill ] + [ Shuffle ]
+ */
+@Composable
+private fun FavoritesActionRow(
+    count: Int,
+    onPlayAll: () -> Unit,
+    onShuffle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ExpressiveActionSegment(
+            onClick = onPlayAll,
+            enabled = count > 0,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            startCorner = 25.dp,
+            endCorner = 8.dp,
+            contentDescription = "Play",
+            contentPadding = PaddingValues(horizontal = 24.dp),
+        ) {
+            Icon(
+                imageVector = SimpIcons.PlayArrow,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Play",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                maxLines = 1,
+            )
+        }
+
+        ExpressiveActionSegment(
+            onClick = onShuffle,
+            enabled = count > 0,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            startCorner = 8.dp,
+            endCorner = 25.dp,
+            contentDescription = "Shuffle",
+            fixedWidth = 56.dp,
+            contentPadding = PaddingValues(0.dp),
+        ) {
+            Icon(
+                imageVector = SimpIcons.Shuffle,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FavoritesSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    autoFocus: Boolean,
+    onFocusHandled: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(autoFocus) {
+        if (autoFocus) {
+            focusRequester.requestFocus()
+            keyboard?.show()
+            onFocusHandled()
+        }
+    }
+    TextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester),
+        placeholder = {
+            Text(
+                text = stringResource(Res.string.search),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        },
+        leadingIcon = {
+            Icon(
+                imageVector = SimpIcons.Search,
+                contentDescription = null,
+            )
+        },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(
+                        imageVector = SimpIcons.Close,
+                        contentDescription = "Clear search",
+                    )
+                }
+            }
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(28.dp),
+        textStyle = MaterialTheme.typography.bodyLarge,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+        colors =
+            TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                disabledIndicatorColor = Color.Transparent,
+            ),
+    )
+}
+
+@Composable
+private fun FavoritesEmptyState(
+    isSearching: Boolean,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 32.dp, vertical = 36.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (isSearching) {
+            Text(
+                text = stringResource(Res.string.no_songs_match_search),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(Res.string.no_songs_match_search_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 320.dp),
+            )
+        } else {
+            ShapeIconContainer(
+                icon = SimpIcons.FavoriteBorder,
+                shape = LobedShape(ShapeTables.CookieRadiusTable),
+                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                contentColor = MaterialTheme.colorScheme.primary,
+                size = 80.dp,
+                iconSize = 38.dp,
+                rotation = 0f,
+                contentDescription = null,
+            )
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "No favorite songs yet",
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Tap the heart on any song to save it here for quick access.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 320.dp),
+            )
+            Spacer(Modifier.height(24.dp))
+            FilledTonalButton(onClick = onBack) {
+                Icon(
+                    imageVector = SimpIcons.ArrowBack,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.size(8.dp))
+                Text(stringResource(Res.string.back_to_library))
+            }
+        }
+    }
+}
+
+@Composable
+private fun FavoritesCollapsedTopAppBar(
+    count: Int,
+    showSearchBar: Boolean,
+    onBack: () -> Unit,
+    onPlayAll: () -> Unit,
+    onShuffle: () -> Unit,
+    onToggleSearch: () -> Unit,
+    containerColor: Color,
+) {
+    TopAppBar(
+        title = {
+            Column {
+                Text(
+                    text = stringResource(Res.string.favorite),
+                    style = typo().titleMedium.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = pluralStringResource(Res.plurals.n_song, count, count),
+                    style = typo().bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        },
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = SimpIcons.ArrowBack,
+                    contentDescription = "Back",
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        },
+        actions = {
+            if (count > 0) {
+                IconButton(onClick = onPlayAll) {
+                    Icon(
+                        imageVector = SimpIcons.PlayArrow,
+                        contentDescription = "Play",
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                IconButton(onClick = onShuffle) {
+                    Icon(
+                        imageVector = SimpIcons.Shuffle,
+                        contentDescription = "Shuffle",
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+            IconButton(onClick = onToggleSearch) {
+                Icon(
+                    imageVector = if (showSearchBar) SimpIcons.Close else SimpIcons.Search,
+                    contentDescription =
+                        if (showSearchBar) {
+                            "Close search"
+                        } else {
+                            stringResource(Res.string.search)
+                        },
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        },
+        colors =
+            TopAppBarDefaults.topAppBarColors(
+                containerColor = containerColor,
+                scrolledContainerColor = containerColor,
+                titleContentColor = MaterialTheme.colorScheme.onSurface,
+                navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                actionIconContentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+    )
 }
 
 /**
@@ -959,6 +1492,7 @@ fun LibraryDynamicPlaylistScreen(
 @Composable
 private fun DownloadedHeader(
     count: Int,
+    firstSong: SongEntity? = null,
     isSearchActive: Boolean,
     autoFocusSearch: Boolean,
     onSearchFocusHandled: () -> Unit,
@@ -1012,6 +1546,7 @@ private fun DownloadedHeader(
         } else {
             DownloadedTitleBlock(
                 count = count,
+                firstSong = firstSong,
                 onPlayAll = onPlayAll,
                 onShuffle = onShuffle,
             )
@@ -1022,6 +1557,7 @@ private fun DownloadedHeader(
 @Composable
 private fun DownloadedTitleBlock(
     count: Int,
+    firstSong: SongEntity?,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
 ) {
@@ -1030,26 +1566,89 @@ private fun DownloadedTitleBlock(
             Modifier
                 .fillMaxWidth()
                 .padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            text = stringResource(Res.string.downloaded),
-            style =
-                MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.25).sp,
-                ),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        DownloadedMetaRow(count = count)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            DownloadedHeroArtwork(
+                thumbnailUrl = firstSong?.thumbnails,
+                count = count,
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.downloaded),
+                    style =
+                        MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.25).sp,
+                        ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                DownloadedMetaRow(count = count)
+            }
+        }
         if (count > 0) {
-            Spacer(Modifier.height(4.dp))
             DownloadedActionRow(
                 count = count,
                 onPlayAll = onPlayAll,
                 onShuffle = onShuffle,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DownloadedHeroArtwork(
+    thumbnailUrl: String?,
+    count: Int,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier.size(108.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (!thumbnailUrl.isNullOrEmpty()) {
+            ExpressivePlaylistCover(
+                thumbnailUrl = thumbnailUrl,
+                shape = LobedShape(ShapeTables.StarRadiusTable),
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                size = 108.dp,
+                title = stringResource(Res.string.downloaded),
+            )
+            Box(
+                modifier =
+                    Modifier
+                        .size(32.dp)
+                        .align(Alignment.BottomEnd)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.tertiary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = SimpIcons.Downloading,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onTertiary,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+        } else {
+            ShapeIconContainer(
+                icon = SimpIcons.Downloading,
+                shape = LobedShape(ShapeTables.StarRadiusTable),
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                size = 108.dp,
+                iconSize = 50.dp,
+                rotation = 0f,
+                contentDescription = stringResource(Res.string.downloaded),
             )
         }
     }
@@ -1067,6 +1666,8 @@ private fun DownloadedMetaRow(count: Int) {
             },
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 
@@ -1076,7 +1677,7 @@ private fun DownloadedMetaRow(count: Int) {
  * used across Melophile's playlist headers.
  */
 @Composable
-private fun DownloadedActionSegment(
+private fun ExpressiveActionSegment(
     onClick: () -> Unit,
     containerColor: Color,
     contentColor: Color,
@@ -1096,17 +1697,17 @@ private fun DownloadedActionSegment(
     val start by animateDpAsState(
         targetValue = if (isPressed) 25.dp else restingStart,
         animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-        label = "downloadedActionStartCorner",
+        label = "expressiveActionStartCorner",
     )
     val end by animateDpAsState(
         targetValue = if (isPressed) 25.dp else restingEnd,
         animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-        label = "downloadedActionEndCorner",
+        label = "expressiveActionEndCorner",
     )
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.95f else 1f,
         animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
-        label = "downloadedActionScale",
+        label = "expressiveActionScale",
     )
     Surface(
         onClick = onClick,
@@ -1155,7 +1756,7 @@ private fun DownloadedActionRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        DownloadedActionSegment(
+        ExpressiveActionSegment(
             onClick = onPlayAll,
             enabled = count > 0,
             containerColor = MaterialTheme.colorScheme.primary,
@@ -1178,7 +1779,7 @@ private fun DownloadedActionRow(
             )
         }
 
-        DownloadedActionSegment(
+        ExpressiveActionSegment(
             onClick = onShuffle,
             enabled = count > 0,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -1270,34 +1871,50 @@ private fun DownloadedEmptyState(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(horizontal = 32.dp, vertical = 28.dp),
+                .padding(horizontal = 32.dp, vertical = 36.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text =
-                stringResource(
-                    if (isSearching) Res.string.no_songs_match_search else Res.string.no_downloaded_songs,
-                ),
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text =
-                stringResource(
-                    if (isSearching) {
-                        Res.string.no_songs_match_search_description
-                    } else {
-                        Res.string.no_downloaded_songs_description
-                    },
-                ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.widthIn(max = 320.dp),
-        )
-        if (!isSearching) {
+        if (isSearching) {
+            Text(
+                text = stringResource(Res.string.no_songs_match_search),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(Res.string.no_songs_match_search_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 320.dp),
+            )
+        } else {
+            ShapeIconContainer(
+                icon = SimpIcons.Downloading,
+                shape = LobedShape(ShapeTables.StarRadiusTable),
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                size = 80.dp,
+                iconSize = 38.dp,
+                rotation = 0f,
+                contentDescription = null,
+            )
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = stringResource(Res.string.no_downloaded_songs),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(Res.string.no_downloaded_songs_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 320.dp),
+            )
             Spacer(Modifier.height(24.dp))
             FilledTonalButton(onClick = onBack) {
                 Icon(
@@ -1310,6 +1927,435 @@ private fun DownloadedEmptyState(
             }
         }
     }
+}
+
+@Composable
+private fun DownloadedCollapsedTopAppBar(
+    count: Int,
+    showSearchBar: Boolean,
+    onBack: () -> Unit,
+    onPlayAll: () -> Unit,
+    onShuffle: () -> Unit,
+    onToggleSearch: () -> Unit,
+    containerColor: Color,
+) {
+    TopAppBar(
+        title = {
+            Column {
+                Text(
+                    text = stringResource(Res.string.downloaded),
+                    style = typo().titleMedium.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = pluralStringResource(Res.plurals.n_song, count, count),
+                    style = typo().bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        },
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = SimpIcons.ArrowBack,
+                    contentDescription = "Back",
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        },
+        actions = {
+            if (count > 0) {
+                IconButton(onClick = onPlayAll) {
+                    Icon(
+                        imageVector = SimpIcons.PlayArrow,
+                        contentDescription = "Play",
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                IconButton(onClick = onShuffle) {
+                    Icon(
+                        imageVector = SimpIcons.Shuffle,
+                        contentDescription = "Shuffle",
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+            IconButton(onClick = onToggleSearch) {
+                Icon(
+                    imageVector = if (showSearchBar) SimpIcons.Close else SimpIcons.Search,
+                    contentDescription =
+                        if (showSearchBar) {
+                            "Close search"
+                        } else {
+                            stringResource(Res.string.search_downloaded_songs)
+                        },
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        },
+        colors =
+            TopAppBarDefaults.topAppBarColors(
+                containerColor = containerColor,
+                scrolledContainerColor = containerColor,
+                titleContentColor = MaterialTheme.colorScheme.onSurface,
+                navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                actionIconContentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+    )
+}
+
+/**
+ * Material 3 Expressive header for the Followed library list.
+ */
+@Composable
+private fun FollowedHeader(
+    count: Int,
+    firstArtist: ArtistEntity?,
+    isSearchActive: Boolean,
+    autoFocusSearch: Boolean,
+    onSearchFocusHandled: () -> Unit,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onToggleSearch: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = SimpIcons.ArrowBack,
+                    contentDescription = "Back",
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            IconButton(onClick = onToggleSearch) {
+                Icon(
+                    imageVector = if (isSearchActive) SimpIcons.Close else SimpIcons.Search,
+                    contentDescription =
+                        if (isSearchActive) {
+                            "Close search"
+                        } else {
+                            stringResource(Res.string.search)
+                        },
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+        if (isSearchActive) {
+            FollowedSearchField(
+                query = query,
+                onQueryChange = onQueryChange,
+                autoFocus = autoFocusSearch,
+                onFocusHandled = onSearchFocusHandled,
+                modifier = Modifier.padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 20.dp),
+            )
+        } else {
+            FollowedTitleBlock(
+                count = count,
+                firstArtist = firstArtist,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FollowedTitleBlock(
+    count: Int,
+    firstArtist: ArtistEntity?,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            FollowedHeroArtwork(
+                thumbnailUrl = firstArtist?.thumbnails,
+                count = count,
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.followed),
+                    style =
+                        MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.25).sp,
+                        ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "$count ${stringResource(Res.string.artists)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FollowedHeroArtwork(
+    thumbnailUrl: String?,
+    count: Int,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier.size(108.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (!thumbnailUrl.isNullOrEmpty()) {
+            ExpressivePlaylistCover(
+                thumbnailUrl = thumbnailUrl,
+                shape = LobedShape(ShapeTables.FlowerRadiusTable),
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                size = 108.dp,
+                title = stringResource(Res.string.followed),
+            )
+            Box(
+                modifier =
+                    Modifier
+                        .size(32.dp)
+                        .align(Alignment.BottomEnd)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.secondary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = SimpIcons.PeopleAlt,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondary,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+        } else {
+            ShapeIconContainer(
+                icon = SimpIcons.PeopleAlt,
+                shape = LobedShape(ShapeTables.FlowerRadiusTable),
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                size = 108.dp,
+                iconSize = 50.dp,
+                rotation = 0f,
+                contentDescription = stringResource(Res.string.followed),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FollowedSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    autoFocus: Boolean,
+    onFocusHandled: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(autoFocus) {
+        if (autoFocus) {
+            focusRequester.requestFocus()
+            keyboard?.show()
+            onFocusHandled()
+        }
+    }
+    TextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester),
+        placeholder = {
+            Text(
+                text = stringResource(Res.string.search),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        },
+        leadingIcon = {
+            Icon(
+                imageVector = SimpIcons.Search,
+                contentDescription = null,
+            )
+        },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(
+                        imageVector = SimpIcons.Close,
+                        contentDescription = "Clear search",
+                    )
+                }
+            }
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(28.dp),
+        textStyle = MaterialTheme.typography.bodyLarge,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+        colors =
+            TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                disabledIndicatorColor = Color.Transparent,
+            ),
+    )
+}
+
+@Composable
+private fun FollowedEmptyState(
+    isSearching: Boolean,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 32.dp, vertical = 36.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (isSearching) {
+            Text(
+                text = stringResource(Res.string.no_songs_match_search),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(Res.string.no_songs_match_search_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 320.dp),
+            )
+        } else {
+            ShapeIconContainer(
+                icon = SimpIcons.PeopleAlt,
+                shape = LobedShape(ShapeTables.FlowerRadiusTable),
+                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                size = 80.dp,
+                iconSize = 38.dp,
+                rotation = 0f,
+                contentDescription = null,
+            )
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "No followed artists yet",
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Follow artists you love to keep up with their latest releases.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 320.dp),
+            )
+            Spacer(Modifier.height(24.dp))
+            FilledTonalButton(onClick = onBack) {
+                Icon(
+                    imageVector = SimpIcons.ArrowBack,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.size(8.dp))
+                Text(stringResource(Res.string.back_to_library))
+            }
+        }
+    }
+}
+
+@Composable
+private fun FollowedCollapsedTopAppBar(
+    count: Int,
+    showSearchBar: Boolean,
+    onBack: () -> Unit,
+    onToggleSearch: () -> Unit,
+    containerColor: Color,
+) {
+    TopAppBar(
+        title = {
+            Column {
+                Text(
+                    text = stringResource(Res.string.followed),
+                    style = typo().titleMedium.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "$count ${stringResource(Res.string.artists)}",
+                    style = typo().bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        },
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = SimpIcons.ArrowBack,
+                    contentDescription = "Back",
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        },
+        actions = {
+            IconButton(onClick = onToggleSearch) {
+                Icon(
+                    imageVector = if (showSearchBar) SimpIcons.Close else SimpIcons.Search,
+                    contentDescription =
+                        if (showSearchBar) {
+                            "Close search"
+                        } else {
+                            stringResource(Res.string.search)
+                        },
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        },
+        colors =
+            TopAppBarDefaults.topAppBarColors(
+                containerColor = containerColor,
+                scrolledContainerColor = containerColor,
+                titleContentColor = MaterialTheme.colorScheme.onSurface,
+                navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                actionIconContentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+    )
 }
 
 sealed class LibraryDynamicPlaylistType {
