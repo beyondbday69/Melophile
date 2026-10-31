@@ -7,9 +7,12 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -22,6 +25,8 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -49,6 +54,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -65,10 +71,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -121,6 +129,7 @@ import com.maxrave.simpmusic.ui.screen.player.content.SpotifyPlaybackControls
 import com.maxrave.simpmusic.ui.screen.player.content.applemusic.AppleMusicPlaybackControls
 import com.maxrave.simpmusic.ui.screen.player.content.applemusic.rememberAppleMusicTypography
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.ExpressiveTransportRow
+import com.maxrave.simpmusic.ui.screen.player.content.expressive.WavySeekBar
 import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.NowPlayingScreenData
@@ -184,6 +193,9 @@ fun FullscreenLyricsContent(
     // is the line the listener is actually hearing.
     val fullscreenLyricsOffsetMs by sharedViewModel.getLyricsOffsetMs().collectAsStateWithLifecycle(0)
     val controllerState by sharedViewModel.controllerState.collectAsStateWithLifecycle()
+    val waveStyle by sharedViewModel
+        .getWaveStyle()
+        .collectAsStateWithLifecycle(SharedViewModel.WAVE_STYLE_EXPRESSIVE)
 
     val coroutineScope = rememberCoroutineScope()
     val localDensity = LocalDensity.current
@@ -317,6 +329,7 @@ fun FullscreenLyricsContent(
                 // Animated gradient background
                 AnimatedLyricsGradientBackground(
                     color = color,
+                    secondaryColor = state.endColor.value,
                     modifier = if (isDesktop) Modifier.layerBackdrop(backdrop) else Modifier,
                 )
 
@@ -556,109 +569,159 @@ fun FullscreenLyricsContent(
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        // Slider and buffering bar
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 10.dp)
-                                    .padding(horizontal = 28.dp),
-                        ) {
+                        // Modern Interactive Slider (WavySeekBar for M3 Expressive, Tactile Pill for Classic)
+                        if (nowPlayingStyle == DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE) {
+                            NowPlayingExpressiveTheme(state = state) {
+                                val colorScheme = MaterialTheme.colorScheme
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 6.dp)
+                                            .padding(horizontal = 24.dp),
+                                ) {
+                                    WavySeekBar(
+                                        progressFraction = sliderValue / 100f,
+                                        isPlaying = controllerState.isPlaying,
+                                        activeColor =
+                                            if (timelineState.isCrossfading) {
+                                                sliderTrackColor
+                                            } else {
+                                                colorScheme.primary
+                                            },
+                                        trackColor = colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                                        thumbColor = colorScheme.primary,
+                                        onSliderChange = {
+                                            sliderValue = it
+                                            actions.onSliderChange(it)
+                                        },
+                                        onSliderChangeFinished = actions.onSliderChangeFinished,
+                                        waveStyle = waveStyle,
+                                        modifier = Modifier.fillMaxWidth().height(36.dp),
+                                    )
+                                }
+                            }
+                        } else {
+                            val sliderInteractionSource = remember { MutableInteractionSource() }
+                            val isPressed by sliderInteractionSource.collectIsPressedAsState()
+                            val isDragged by sliderInteractionSource.collectIsDraggedAsState()
+                            val isInteracting = isPressed || isDragged
+
+                            val trackHeight by animateDpAsState(
+                                targetValue = if (isInteracting) 8.dp else 5.dp,
+                                animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
+                                label = "lyricsSliderTrackHeight",
+                            )
+                            val thumbWidth by animateDpAsState(
+                                targetValue = if (isInteracting) 14.dp else 8.dp,
+                                animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
+                                label = "lyricsSliderThumbWidth",
+                            )
+                            val thumbHeight by animateDpAsState(
+                                targetValue = if (isInteracting) 18.dp else 14.dp,
+                                animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
+                                label = "lyricsSliderThumbHeight",
+                            )
+
                             Box(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .height(24.dp),
-                                contentAlignment = Alignment.Center,
+                                        .padding(top = 10.dp)
+                                        .padding(horizontal = 28.dp),
                             ) {
-                                Crossfade(timelineState.loading) {
-                                    if (it) {
-                                        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                            LinearProgressIndicator(
-                                                modifier =
-                                                    Modifier
-                                                        .fillMaxWidth()
-                                                        .height(4.dp)
-                                                        .padding(horizontal = 2.dp)
-                                                        .clip(CircleShape),
-                                                color = Color.White.copy(alpha = 0.35f),
-                                                trackColor = Color.White.copy(alpha = 0.12f),
-                                                strokeCap = StrokeCap.Round,
-                                            )
-                                        }
-                                    } else {
-                                        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                            LinearProgressIndicator(
-                                                progress = { timelineState.bufferedPercent.toFloat() / 100 },
-                                                modifier =
-                                                    Modifier
-                                                        .fillMaxWidth()
-                                                        .height(4.dp)
-                                                        .padding(horizontal = 2.dp)
-                                                        .clip(CircleShape),
-                                                color = Color.White.copy(alpha = 0.35f),
-                                                trackColor = Color.White.copy(alpha = 0.12f),
-                                                strokeCap = StrokeCap.Round,
-                                                drawStopIndicator = {},
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                Slider(
-                                    // Fraction, not 0..100 — see the note in NowPlayingScreen:
-                                    // material3 alpha25 drops valueRange on its binary-compatibility
-                                    // overload.
-                                    value = sliderValue / 100f,
-                                    onValueChange = {
-                                        sharedViewModel.onUIEvent(
-                                            UIEvent.UpdateProgress(it * 100f),
-                                        )
-                                    },
+                                Box(
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
-                                            .padding(top = 2.dp)
-                                            .align(Alignment.TopCenter),
-                                    track = { sliderState ->
-                                        SliderDefaults.Track(
-                                            modifier = Modifier.height(5.dp),
-                                            enabled = true,
-                                            sliderState = sliderState,
-                                            colors =
-                                                SliderDefaults.colors().copy(
-                                                    thumbColor = sliderTrackColor,
-                                                    activeTrackColor = sliderTrackColor,
-                                                    inactiveTrackColor = Color.Transparent,
-                                                ),
-                                            thumbTrackGapSize = 0.dp,
-                                            drawTick = { _, _ -> },
-                                            drawStopIndicator = null,
-                                        )
-                                    },
-                                    thumb = {
-                                        SliderDefaults.Thumb(
-                                            modifier =
-                                                Modifier
-                                                    .height(18.dp)
-                                                    .width(8.dp)
-                                                    .padding(vertical = 4.dp),
-                                            thumbSize = DpSize(8.dp, 8.dp),
-                                            interactionSource =
-                                                remember {
-                                                    MutableInteractionSource()
-                                                },
-                                            colors =
-                                                SliderDefaults.colors().copy(
-                                                    thumbColor = Color.White,
-                                                    activeTrackColor = Color.White,
-                                                    inactiveTrackColor = Color.Transparent,
-                                                ),
-                                            enabled = true,
-                                        )
-                                    },
-                                )
+                                            .height(24.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Crossfade(timelineState.loading) { loading ->
+                                        if (loading) {
+                                            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                                                LinearProgressIndicator(
+                                                    modifier =
+                                                        Modifier
+                                                            .fillMaxWidth()
+                                                            .height(trackHeight)
+                                                            .padding(horizontal = 2.dp)
+                                                            .clip(CircleShape),
+                                                    color = Color.White.copy(alpha = 0.35f),
+                                                    trackColor = Color.White.copy(alpha = 0.12f),
+                                                    strokeCap = StrokeCap.Round,
+                                                )
+                                            }
+                                        } else {
+                                            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                                                LinearProgressIndicator(
+                                                    progress = { timelineState.bufferedPercent.toFloat() / 100 },
+                                                    modifier =
+                                                        Modifier
+                                                            .fillMaxWidth()
+                                                            .height(trackHeight)
+                                                            .padding(horizontal = 2.dp)
+                                                            .clip(CircleShape),
+                                                    color = Color.White.copy(alpha = 0.35f),
+                                                    trackColor = Color.White.copy(alpha = 0.12f),
+                                                    strokeCap = StrokeCap.Round,
+                                                    drawStopIndicator = {},
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                                    Slider(
+                                        value = sliderValue / 100f,
+                                        onValueChange = {
+                                            sliderValue = it * 100f
+                                            actions.onSliderChange(it * 100f)
+                                        },
+                                        onValueChangeFinished = {
+                                            actions.onSliderChangeFinished()
+                                        },
+                                        interactionSource = sliderInteractionSource,
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .align(Alignment.Center),
+                                        track = { sliderState ->
+                                            SliderDefaults.Track(
+                                                modifier = Modifier.height(trackHeight),
+                                                enabled = true,
+                                                sliderState = sliderState,
+                                                colors =
+                                                    SliderDefaults.colors().copy(
+                                                        thumbColor = sliderTrackColor,
+                                                        activeTrackColor = sliderTrackColor,
+                                                        inactiveTrackColor = Color.Transparent,
+                                                    ),
+                                                thumbTrackGapSize = 0.dp,
+                                                drawTick = { _, _ -> },
+                                                drawStopIndicator = null,
+                                            )
+                                        },
+                                        thumb = {
+                                            SliderDefaults.Thumb(
+                                                modifier =
+                                                    Modifier
+                                                        .height(thumbHeight)
+                                                        .width(thumbWidth)
+                                                        .clip(CircleShape),
+                                                thumbSize = DpSize(thumbWidth, thumbHeight),
+                                                interactionSource = sliderInteractionSource,
+                                                colors =
+                                                    SliderDefaults.colors().copy(
+                                                        thumbColor = Color.White,
+                                                        activeTrackColor = Color.White,
+                                                        inactiveTrackColor = Color.Transparent,
+                                                    ),
+                                                enabled = true,
+                                            )
+                                        },
+                                    )
+                                }
                             }
                         }
 
@@ -667,13 +730,16 @@ fun FullscreenLyricsContent(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 28.dp, vertical = 2.dp),
+                                    .padding(
+                                        horizontal = if (nowPlayingStyle == DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE) 24.dp else 28.dp,
+                                        vertical = 2.dp,
+                                    ),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 text = formatDuration(timelineState.current),
-                                style = typo().labelMedium,
-                                color = Color.White.copy(alpha = 0.7f),
+                                style = typo().labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = Color.White.copy(alpha = 0.75f),
                                 modifier = Modifier.weight(1f),
                                 textAlign = TextAlign.Left,
                             )
@@ -684,7 +750,7 @@ fun FullscreenLyricsContent(
                             ) {
                                 Text(
                                     text = stringResource(Res.string.crossfading),
-                                    style = typo().labelMedium,
+                                    style = typo().labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = Color.White,
                                     modifier = Modifier.weight(1f),
                                     textAlign = TextAlign.Center,
@@ -692,8 +758,8 @@ fun FullscreenLyricsContent(
                             }
                             Text(
                                 text = formatDuration(timelineState.total),
-                                style = typo().labelMedium,
-                                color = Color.White.copy(alpha = 0.7f),
+                                style = typo().labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = Color.White.copy(alpha = 0.75f),
                                 modifier = Modifier.weight(1f),
                                 textAlign = TextAlign.Right,
                             )
@@ -868,7 +934,10 @@ private fun FullscreenLyricsLandscape(
                     seedColor = if (paletteColor == Color.Black) seed else paletteColor,
                 )
             } else {
-                AnimatedLyricsGradientBackground(color = color)
+                AnimatedLyricsGradientBackground(
+                    color = color,
+                    secondaryColor = state.endColor.value,
+                )
             }
         }
         Row(
@@ -1189,111 +1258,171 @@ private fun FullscreenLyricsList(
 }
 
 /**
- * The fullscreen lyrics page's background: a gradient from [color] down to black that drifts and
- * turns on a loop, and glides to a new [color] when the track changes.
+ * The fullscreen lyrics page's background: an expressive, living ambient gradient mesh.
+ * Combines an organic moving linear gradient with floating ambient glow orbs that softly
+ * breathe and drift behind the lyrics, plus a subtle vertical vignette for text legibility.
  */
 @Composable
 internal fun AnimatedLyricsGradientBackground(
     color: Color,
     modifier: Modifier = Modifier,
+    secondaryColor: Color = Color.Unspecified,
 ) {
-    // Animated gradient colors - SMOOTH ANIMATION
-    val startColor = remember { Animatable(color) }
-    val midColor1 = remember { Animatable(color.copy(alpha = 0.95f)) }
-    val midColor2 = remember { Animatable(color.copy(alpha = 0.85f)) }
-    val endColor = remember { Animatable(Color.Black) }
-
-    // Dynamic gradient animation - MULTIPLE DIRECTIONS
-    // Replaces the previous `while(true) { delay(16) }` loop with a Compose
-    // infinite transition.
-    val gradientTransition = rememberInfiniteTransition(label = "lyricsGradient")
-    val animatedAngle by gradientTransition.animateFloat(
-        initialValue = -45f,
-        targetValue = 45f,
-        animationSpec =
-            infiniteRepeatable(
-                animation = tween(durationMillis = 6000, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-        label = "lyricsGradientAngle",
+    val animatedPrimary by animateColorAsState(
+        targetValue = color,
+        animationSpec = tween(1000, easing = FastOutSlowInEasing),
+        label = "lyricsPrimaryColor",
     )
-    val animatedOffsetX by gradientTransition.animateFloat(
-        initialValue = -1500f,
-        targetValue = 1500f,
-        animationSpec =
-            infiniteRepeatable(
-                animation = tween(durationMillis = 8000, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-        label = "lyricsGradientOffsetX",
-    )
-    val animatedOffsetY by gradientTransition.animateFloat(
-        initialValue = -1000f,
-        targetValue = 1000f,
-        animationSpec =
-            infiniteRepeatable(
-                animation = tween(durationMillis = 8000, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-        label = "lyricsGradientOffsetY",
-    )
-    val gradientAngle = animatedAngle
-    val gradientOffsetX = animatedOffsetX
-    val gradientOffsetY = animatedOffsetY
-
-    // Smooth color animation based on lyrics color
-    LaunchedEffect(color) {
-        launch {
-            startColor.animateTo(
-                targetValue = color,
-                animationSpec = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
-            )
-        }
-        launch {
-            midColor1.animateTo(
-                targetValue = color.copy(alpha = 0.95f),
-                animationSpec = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
-            )
-        }
-        launch {
-            midColor2.animateTo(
-                targetValue = color.copy(alpha = 0.85f),
-                animationSpec = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
-            )
-        }
-        launch {
-            endColor.animateTo(
-                targetValue = Color.Black,
-                animationSpec = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
-            )
-        }
+    val effectiveSecondary = if (secondaryColor != Color.Unspecified && secondaryColor != Color.Transparent) {
+        secondaryColor
+    } else {
+        // Derive a rich harmonic tone with slightly adjusted saturation/alpha
+        color.copy(alpha = 0.85f)
     }
+    val animatedSecondary by animateColorAsState(
+        targetValue = effectiveSecondary,
+        animationSpec = tween(1000, easing = FastOutSlowInEasing),
+        label = "lyricsSecondaryColor",
+    )
+
+    val infiniteTransition = rememberInfiniteTransition(label = "lyricsMeshAnim")
+
+    val angle by infiniteTransition.animateFloat(
+        initialValue = -30f,
+        targetValue = 35f,
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(10000, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+        label = "meshAngle",
+    )
+    val driftX by infiniteTransition.animateFloat(
+        initialValue = -120f,
+        targetValue = 120f,
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(14000, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+        label = "meshDriftX",
+    )
+    val driftY by infiniteTransition.animateFloat(
+        initialValue = -80f,
+        targetValue = 80f,
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(12000, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+        label = "meshDriftY",
+    )
+
+    val orb1Scale by infiniteTransition.animateFloat(
+        initialValue = 0.90f,
+        targetValue = 1.15f,
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(6500, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+        label = "orb1Scale",
+    )
+    val orb2Scale by infiniteTransition.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.18f,
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(7800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+                initialStartOffset = StartOffset(1500),
+            ),
+        label = "orb2Scale",
+    )
 
     Box(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(
-                    Brush.linearGradient(
-                        colors =
-                            listOf(
-                                startColor.value,
-                                midColor1.value,
-                                midColor2.value,
-                                endColor.value.copy(alpha = 0.9f),
-                                endColor.value,
-                            ),
-                        start =
-                            Offset(
-                                x = gradientOffsetX + (cos(gradientAngle * PI.toFloat() / 180f) * 800f),
-                                y = gradientOffsetY + (sin(gradientAngle * PI.toFloat() / 180f) * 800f),
-                            ),
-                        end =
-                            Offset(
-                                x = gradientOffsetX + 2500f + (cos((gradientAngle + 180f) * PI.toFloat() / 180f) * 800f),
-                                y = gradientOffsetY + 2500f + (sin((gradientAngle + 180f) * PI.toFloat() / 180f) * 800f),
-                            ),
+                .background(Color(0xFF09090D)),
+    ) {
+        // Base linear gradient with subtle drifting angle
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.linearGradient(
+                            colors =
+                                listOf(
+                                    animatedPrimary.copy(alpha = 0.65f),
+                                    lerp(animatedPrimary, animatedSecondary, 0.45f).copy(alpha = 0.40f),
+                                    animatedSecondary.copy(alpha = 0.30f),
+                                    Color(0xFF09090D),
+                                ),
+                            start = Offset(driftX, driftY),
+                            end =
+                                Offset(
+                                    x = 1000f + (cos(angle * PI.toFloat() / 180f) * 600f),
+                                    y = 1800f + (sin(angle * PI.toFloat() / 180f) * 600f),
+                                ),
+                        ),
                     ),
-                ),
-    )
+        )
+
+        // Top-Start primary ambient orb
+        Box(
+            modifier =
+                Modifier
+                    .size(420.dp)
+                    .align(Alignment.TopStart)
+                    .scale(orb1Scale)
+                    .background(
+                        Brush.radialGradient(
+                            colors =
+                                listOf(
+                                    animatedPrimary.copy(alpha = 0.45f),
+                                    animatedPrimary.copy(alpha = 0.18f),
+                                    Color.Transparent,
+                                ),
+                            radius = 600f,
+                        ),
+                    ),
+        )
+
+        // Center-End secondary ambient orb
+        Box(
+            modifier =
+                Modifier
+                    .size(460.dp)
+                    .align(Alignment.BottomEnd)
+                    .scale(orb2Scale)
+                    .background(
+                        Brush.radialGradient(
+                            colors =
+                                listOf(
+                                    animatedSecondary.copy(alpha = 0.38f),
+                                    animatedSecondary.copy(alpha = 0.14f),
+                                    Color.Transparent,
+                                ),
+                            radius = 650f,
+                        ),
+                    ),
+        )
+
+        // Subtle readability vignette overlay (darker at bottom for controls contrast)
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color.Black.copy(alpha = 0.20f),
+                            0.45f to Color.Transparent,
+                            0.78f to Color.Black.copy(alpha = 0.35f),
+                            1.0f to Color.Black.copy(alpha = 0.70f),
+                        ),
+                    ),
+        )
+    }
 }
