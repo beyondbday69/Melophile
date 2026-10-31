@@ -548,6 +548,7 @@ private fun AppBottomDockItem(
     )
 
     val itemShape = CircleShape
+    val primaryContainerColor = MaterialTheme.colorScheme.primaryContainer
 
     // Selected item is an authentic Liquid Glass lens!
     val itemBaseModifier = if (isGlass && backdrop != null && selected) {
@@ -566,7 +567,7 @@ private fun AppBottomDockItem(
                 shadow = { Shadow(radius = 8.dp, color = Color.Black.copy(alpha = 0.25f)) },
                 innerShadow = { InnerShadow(radius = 4.dp, color = Color.White.copy(alpha = 0.45f)) },
                 onDrawSurface = {
-                    drawRect(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f))
+                    drawRect(primaryContainerColor.copy(alpha = 0.72f))
                 }
             )
             .clip(itemShape)
