@@ -8,7 +8,9 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -27,7 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -40,7 +41,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
+import com.kyant.backdrop.shadow.Shadow
+import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
+import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
+import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -73,10 +85,14 @@ fun AppBottomDock(
     navController: NavController,
     showAnalyticsTab: Boolean = false,
     showMixForYouTab: Boolean = false,
+    backdrop: PlatformBackdrop? = null,
+    liquidGlassEnabled: Boolean = LocalLiquidGlassEnabled.current,
     reloadDestinationIfNeeded: (KClass<*>) -> Unit = { _ -> },
     onItemClick: () -> Unit = {},
 ) {
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
+    val isDarkTheme = LocalIsDarkTheme.current
+    val isGlass = liquidGlassEnabled && backdrop != null
 
     val bottomNavScreens =
         remember(showAnalyticsTab, showMixForYouTab) {
@@ -168,16 +184,53 @@ fun AppBottomDock(
                 bottomEnd = 16.dp,
             )
 
-        Surface(
-            shape = mainDockShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            shadowElevation = 0.dp,
-            tonalElevation = 0.dp,
-            modifier =
+        val mainDockModifier =
+            if (isGlass) {
                 Modifier
                     .wrapContentWidth()
                     .height(58.dp)
-                    .clip(mainDockShape),
+                    .drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { mainDockShape },
+                        effects = {
+                            vibrancy()
+                            blur(16f.dp.toPx())
+                            lens(14f.dp.toPx(), 20f.dp.toPx())
+                        },
+                        highlight = { Highlight.Default.copy(alpha = if (isDarkTheme) 0.35f else 0.65f) },
+                        shadow = {
+                            Shadow(
+                                radius = 16.dp,
+                                color = Color.Black.copy(alpha = if (isDarkTheme) 0.35f else 0.12f),
+                            )
+                        },
+                        innerShadow = {
+                            InnerShadow(
+                                radius = 8.dp,
+                                color = if (isDarkTheme) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.25f),
+                            )
+                        },
+                        onDrawSurface = {
+                            val glassSurfaceColor =
+                                if (isDarkTheme) {
+                                    Color(0xFF141416).copy(alpha = 0.55f)
+                                } else {
+                                    Color(0xFFFAFAFA).copy(alpha = 0.60f)
+                                }
+                            drawRect(glassSurfaceColor)
+                        },
+                    )
+                    .clip(mainDockShape)
+            } else {
+                Modifier
+                    .wrapContentWidth()
+                    .height(58.dp)
+                    .clip(mainDockShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+            }
+
+        Box(
+            modifier = mainDockModifier,
         ) {
             Row(
                 modifier = Modifier.padding(start = 8.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
@@ -191,6 +244,8 @@ fun AppBottomDock(
                         selected = selected,
                         selectedWidth = selectedItemWidth,
                         labelStyle = labelStyle,
+                        isGlass = isGlass,
+                        isDarkTheme = isDarkTheme,
                         onSelect = selectTab,
                     )
                 }
@@ -207,12 +262,20 @@ fun AppBottomDock(
             animationSpec = motionScheme.fastSpatialSpec(),
             label = "settingsPressScale",
         )
+
+        val settingsUnselectedColor =
+            if (isGlass) {
+                if (isDarkTheme) Color.White.copy(alpha = 0.85f) else Color(0xFF1F1F1F).copy(alpha = 0.80f)
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
+
         val settingsContentColor by animateColorAsState(
             targetValue =
                 if (isSettingsSelected) {
                     MaterialTheme.colorScheme.onPrimaryContainer
                 } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+                    settingsUnselectedColor
                 },
             animationSpec = motionScheme.fastEffectsSpec(),
             label = "settingsContentColor",
@@ -256,21 +319,80 @@ fun AppBottomDock(
             label = "settingsGearScale",
         )
 
-        Surface(
-            shape =
-                RoundedCornerShape(
-                    topStart = settingsCutCorner,
-                    bottomStart = settingsCutCorner,
-                    topEnd = 29.dp,
-                    bottomEnd = 29.dp,
-                ),
-            color = settingsSurfaceColor,
-            shadowElevation = 0.dp,
-            tonalElevation = 0.dp,
-            modifier =
+        val settingsShape =
+            RoundedCornerShape(
+                topStart = settingsCutCorner,
+                bottomStart = settingsCutCorner,
+                topEnd = 29.dp,
+                bottomEnd = 29.dp,
+            )
+
+        val glassSettingsTint =
+            if (isSettingsSelected) {
+                if (isDarkTheme) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.70f)
+                } else {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
+                }
+            } else {
+                if (isDarkTheme) {
+                    Color(0xFF141416).copy(alpha = 0.55f)
+                } else {
+                    Color(0xFFFAFAFA).copy(alpha = 0.60f)
+                }
+            }
+
+        val settingsModifier =
+            if (isGlass) {
                 Modifier
                     .height(58.dp)
-                    .width(settingsWidth),
+                    .width(settingsWidth)
+                    .drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { settingsShape },
+                        effects = {
+                            vibrancy()
+                            blur(16f.dp.toPx())
+                            lens(14f.dp.toPx(), 20f.dp.toPx())
+                        },
+                        highlight = { Highlight.Default.copy(alpha = if (isDarkTheme) 0.35f else 0.65f) },
+                        shadow = {
+                            Shadow(
+                                radius = 16.dp,
+                                color = Color.Black.copy(alpha = if (isDarkTheme) 0.35f else 0.12f),
+                            )
+                        },
+                        innerShadow = {
+                            InnerShadow(
+                                radius = 8.dp,
+                                color = if (isDarkTheme) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.25f),
+                            )
+                        },
+                        onDrawSurface = {
+                            drawRect(glassSettingsTint)
+                        },
+                    )
+                    .clip(settingsShape)
+                    .then(
+                        if (isSettingsSelected) {
+                            Modifier.border(
+                                BorderStroke(0.5.dp, Color.White.copy(alpha = if (isDarkTheme) 0.30f else 0.50f)),
+                                settingsShape,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
+            } else {
+                Modifier
+                    .height(58.dp)
+                    .width(settingsWidth)
+                    .clip(settingsShape)
+                    .background(settingsSurfaceColor)
+            }
+
+        Box(
+            modifier = settingsModifier,
         ) {
             Box(
                 modifier =
@@ -325,6 +447,8 @@ private fun AppBottomDockItem(
     selected: Boolean,
     selectedWidth: Dp,
     labelStyle: androidx.compose.ui.text.TextStyle,
+    isGlass: Boolean = false,
+    isDarkTheme: Boolean = true,
     onSelect: (BottomNavScreen) -> Unit,
 ) {
     val motionScheme = MaterialTheme.motionScheme
@@ -336,18 +460,32 @@ private fun AppBottomDockItem(
         animationSpec = motionScheme.fastSpatialSpec(),
         label = "dockPressScale",
     )
+
+    val unselectedContentColor =
+        if (isGlass) {
+            if (isDarkTheme) Color.White.copy(alpha = 0.85f) else Color(0xFF1F1F1F).copy(alpha = 0.80f)
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
+
     val contentColor by animateColorAsState(
         targetValue =
             if (selected) {
                 MaterialTheme.colorScheme.onPrimaryContainer
             } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
+                unselectedContentColor
             },
         animationSpec = motionScheme.fastEffectsSpec(),
         label = "dockContentColor",
     )
 
-    val pillColor = MaterialTheme.colorScheme.primaryContainer
+    val pillColor =
+        if (isGlass) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+        } else {
+            MaterialTheme.colorScheme.primaryContainer
+        }
+
     val pillBackgroundColor by animateColorAsState(
         targetValue =
             if (selected) {
@@ -358,6 +496,13 @@ private fun AppBottomDockItem(
         animationSpec = motionScheme.fastEffectsSpec(),
         label = "dockPillBackgroundColor",
     )
+
+    val itemBorder =
+        if (isGlass && selected) {
+            BorderStroke(0.5.dp, Color.White.copy(alpha = if (isDarkTheme) 0.35f else 0.50f))
+        } else {
+            null
+        }
 
     // Coordinated item width animation: as one collapses from selectedWidth to 44dp,
     // the other expands from 44dp to selectedWidth with the exact same spec, ensuring
@@ -375,6 +520,13 @@ private fun AppBottomDockItem(
                 .width(itemWidth)
                 .clip(CircleShape)
                 .background(pillBackgroundColor)
+                .then(
+                    if (itemBorder != null) {
+                        Modifier.border(itemBorder, CircleShape)
+                    } else {
+                        Modifier
+                    },
+                )
                 .graphicsLayer {
                     scaleX = pressScale
                     scaleY = pressScale

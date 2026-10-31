@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop as nativeLayerBackdrop
 
 /**
  * The backdrop a glass surface samples from.
@@ -16,11 +17,14 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 typealias PlatformBackdrop = LayerBackdrop
 
 /** Marks a composable as the source layer that sibling surfaces sample. */
-fun Modifier.layerBackdrop(backdrop: PlatformBackdrop): Modifier = this
+fun Modifier.layerBackdrop(backdrop: PlatformBackdrop): Modifier = this.nativeLayerBackdrop(backdrop)
 
 @Composable
 fun rememberBackdrop(color: Color): PlatformBackdrop =
-    rememberLayerBackdrop { }
+    rememberLayerBackdrop {
+        drawRect(color)
+        drawContent()
+    }
 
 fun Modifier.drawBackdropCustomShape(
     backdrop: PlatformBackdrop,
