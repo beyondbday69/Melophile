@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.maxrave.simpmusic.ui.component.ActionButton
 import com.maxrave.simpmusic.ui.component.EndOfModalBottomSheet
+import com.maxrave.simpmusic.ui.component.expressive.ExpressiveDragHandle
+import com.maxrave.simpmusic.ui.component.expressive.ExpressiveSheetTokens
 import com.maxrave.simpmusic.ui.component.rememberSurfaceDarkColors
 import com.maxrave.simpmusic.ui.icon.Download
 import com.maxrave.simpmusic.ui.icon.Favorite
@@ -84,10 +86,11 @@ fun SelectedSongsBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.widthIn(max = ExpressiveSheetTokens.MaxWidth),
         containerColor = Color.Transparent,
         contentColor = Color.Transparent,
         dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = .5f),
+        scrimColor = ExpressiveSheetTokens.ScrimColor,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
         Card(
@@ -95,19 +98,11 @@ fun SelectedSongsBottomSheet(
                 Modifier
                     .fillMaxWidth()
                     .wrapContentHeight(),
-            shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
+            shape = ExpressiveSheetTokens.Shape,
             colors = CardDefaults.cardColors().copy(containerColor = colors.container),
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(modifier = Modifier.height(5.dp))
-                Card(
-                    modifier =
-                        Modifier
-                            .width(60.dp)
-                            .height(4.dp),
-                    colors = CardDefaults.cardColors().copy(containerColor = colors.handle),
-                    shape = RoundedCornerShape(50),
-                ) {}
+                ExpressiveDragHandle(color = colors.handle)
                 Spacer(modifier = Modifier.height(5.dp))
                 Column(
                     modifier = Modifier.fillMaxWidth(),
