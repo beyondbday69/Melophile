@@ -92,8 +92,9 @@ import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.utils.LocalResource
 import com.maxrave.domain.utils.toArrayListTrack
 import com.maxrave.domain.utils.toTrack
-import com.maxrave.simpmusic.extension.getStringBlocking
 import com.maxrave.simpmusic.expect.BackHandler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.maxrave.simpmusic.ui.component.SearchBarExit
 import com.maxrave.simpmusic.ui.component.SearchBarEnter
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
@@ -243,6 +244,7 @@ fun LibraryDynamicPlaylistScreen(
         isHeaderCollapsed &&
             !selectionState.isActive &&
             !(showSearchBar && lazyState.firstVisibleItemIndex == 0)
+    val yourTopTracksString = stringResource(Res.string.your_top_tracks)
     val toggleSearch: () -> Unit = {
         if (showSearchBar) {
             showSearchBar = false
@@ -324,42 +326,44 @@ fun LibraryDynamicPlaylistScreen(
         // Only the list on screen is ever read while typing. Filtering all nine library lists on
         // every character made search slower as the local library grew, for no visible benefit.
         if (query.isEmpty()) return@LaunchedEffect
-        when (playlistType) {
-            LibraryDynamicPlaylistType.Downloaded ->
-                tempDownloaded = downloaded.filter { it.matches(query) }
+        withContext(Dispatchers.Default) {
+            when (playlistType) {
+                LibraryDynamicPlaylistType.Downloaded ->
+                    tempDownloaded = downloaded.filter { it.matches(query) }
 
-            LibraryDynamicPlaylistType.Favorite ->
-                tempFavorite = favorite.filter { it.matches(query) }
+                LibraryDynamicPlaylistType.Favorite ->
+                    tempFavorite = favorite.filter { it.matches(query) }
 
-            LibraryDynamicPlaylistType.MostPlayed ->
-                tempMostPlayed = mostPlayed.filter { it.matches(query) }
+                LibraryDynamicPlaylistType.MostPlayed ->
+                    tempMostPlayed = mostPlayed.filter { it.matches(query) }
 
-            LibraryDynamicPlaylistType.Followed ->
-                tempFollowed = followed.filter { it.name.contains(query, ignoreCase = true) }
+                LibraryDynamicPlaylistType.Followed ->
+                    tempFollowed = followed.filter { it.name.contains(query, ignoreCase = true) }
 
-            is LibraryDynamicPlaylistType.TopTracks ->
-                tempTopTracks =
-                    analyticsUIState.topTracks.data
-                        ?.filter { it.second.matches(query) }
-                        ?: emptyList()
+                is LibraryDynamicPlaylistType.TopTracks ->
+                    tempTopTracks =
+                        analyticsUIState.topTracks.data
+                            ?.filter { it.second.matches(query) }
+                            ?: emptyList()
 
-            is LibraryDynamicPlaylistType.TopArtists ->
-                tempTopArtists =
-                    analyticsUIState.topArtists.data
-                        ?.filter { it.second.name.contains(query, ignoreCase = true) }
-                        ?: emptyList()
+                is LibraryDynamicPlaylistType.TopArtists ->
+                    tempTopArtists =
+                        analyticsUIState.topArtists.data
+                            ?.filter { it.second.name.contains(query, ignoreCase = true) }
+                            ?: emptyList()
 
-            is LibraryDynamicPlaylistType.TopAlbums ->
-                tempTopAlbums =
-                    analyticsUIState.topAlbums.data
-                        ?.filter { matchesQuery(it.second.title, it.second.artistName, query) }
-                        ?: emptyList()
+                is LibraryDynamicPlaylistType.TopAlbums ->
+                    tempTopAlbums =
+                        analyticsUIState.topAlbums.data
+                            ?.filter { matchesQuery(it.second.title, it.second.artistName, query) }
+                            ?: emptyList()
 
-            is LibraryDynamicPlaylistType.MonthlyRecap ->
-                tempMonthlyRecap = monthlyRecap.filter { it.matches(query) }
+                is LibraryDynamicPlaylistType.MonthlyRecap ->
+                    tempMonthlyRecap = monthlyRecap.filter { it.matches(query) }
 
-            is LibraryDynamicPlaylistType.ArtistLiked ->
-                tempArtistLiked = artistLiked.filter { it.matches(query) }
+                is LibraryDynamicPlaylistType.ArtistLiked ->
+                    tempArtistLiked = artistLiked.filter { it.matches(query) }
+            }
         }
     }
 
@@ -571,7 +575,7 @@ fun LibraryDynamicPlaylistScreen(
                                             listTracks = targetList.toArrayListTrack(),
                                             firstPlayedTrack = playTrack.toTrack(),
                                             playlistId = null,
-                                            playlistName = getStringBlocking(Res.string.your_top_tracks),
+                                            playlistName = yourTopTracksString,
                                             playlistType = PlaylistType.RADIO,
                                             continuation = null,
                                         ),
@@ -852,7 +856,7 @@ fun LibraryDynamicPlaylistScreen(
                                                 listTracks = data.map { it.second }.toArrayListTrack(),
                                                 firstPlayedTrack = first.toTrack(),
                                                 playlistId = null,
-                                                playlistName = getStringBlocking(Res.string.your_top_tracks),
+                                                playlistName = yourTopTracksString,
                                                 playlistType = PlaylistType.RADIO,
                                                 continuation = null,
                                             ),
@@ -883,7 +887,7 @@ fun LibraryDynamicPlaylistScreen(
                                                 listTracks = shuffled.map { it.second }.toArrayListTrack(),
                                                 firstPlayedTrack = first.toTrack(),
                                                 playlistId = null,
-                                                playlistName = getStringBlocking(Res.string.your_top_tracks),
+                                                playlistName = yourTopTracksString,
                                                 playlistType = PlaylistType.RADIO,
                                                 continuation = null,
                                             ),
@@ -1163,7 +1167,7 @@ private fun FavoritesHeroArtwork(
         if (!thumbnailUrl.isNullOrEmpty()) {
             ExpressivePlaylistCover(
                 thumbnailUrl = thumbnailUrl,
-                shape = LobedShape(ShapeTables.CookieRadiusTable),
+                shape = ShapeTables.CookieShape,
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 size = 108.dp,
                 title = stringResource(Res.string.favorite),
@@ -1187,7 +1191,7 @@ private fun FavoritesHeroArtwork(
         } else {
             ShapeIconContainer(
                 icon = SimpIcons.Favorite,
-                shape = LobedShape(ShapeTables.CookieRadiusTable),
+                shape = ShapeTables.CookieShape,
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.primary,
                 size = 108.dp,
@@ -1368,7 +1372,7 @@ private fun FavoritesEmptyState(
         } else {
             ShapeIconContainer(
                 icon = SimpIcons.FavoriteBorder,
-                shape = LobedShape(ShapeTables.CookieRadiusTable),
+                shape = ShapeTables.CookieShape,
                 containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
                 contentColor = MaterialTheme.colorScheme.primary,
                 size = 80.dp,
@@ -1619,7 +1623,7 @@ private fun DownloadedHeroArtwork(
         if (!thumbnailUrl.isNullOrEmpty()) {
             ExpressivePlaylistCover(
                 thumbnailUrl = thumbnailUrl,
-                shape = LobedShape(ShapeTables.StarRadiusTable),
+                shape = ShapeTables.StarShape,
                 containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                 size = 108.dp,
                 title = stringResource(Res.string.downloaded),
@@ -1643,7 +1647,7 @@ private fun DownloadedHeroArtwork(
         } else {
             ShapeIconContainer(
                 icon = SimpIcons.Downloading,
-                shape = LobedShape(ShapeTables.StarRadiusTable),
+                shape = ShapeTables.StarShape,
                 containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                 contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 size = 108.dp,
@@ -1893,7 +1897,7 @@ private fun DownloadedEmptyState(
         } else {
             ShapeIconContainer(
                 icon = SimpIcons.Downloading,
-                shape = LobedShape(ShapeTables.StarRadiusTable),
+                shape = ShapeTables.StarShape,
                 containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),
                 contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 size = 80.dp,
@@ -2133,7 +2137,7 @@ private fun FollowedHeroArtwork(
         if (!thumbnailUrl.isNullOrEmpty()) {
             ExpressivePlaylistCover(
                 thumbnailUrl = thumbnailUrl,
-                shape = LobedShape(ShapeTables.FlowerRadiusTable),
+                shape = ShapeTables.FlowerShape,
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 size = 108.dp,
                 title = stringResource(Res.string.followed),
@@ -2157,7 +2161,7 @@ private fun FollowedHeroArtwork(
         } else {
             ShapeIconContainer(
                 icon = SimpIcons.PeopleAlt,
-                shape = LobedShape(ShapeTables.FlowerRadiusTable),
+                shape = ShapeTables.FlowerShape,
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 size = 108.dp,
@@ -2262,7 +2266,7 @@ private fun FollowedEmptyState(
         } else {
             ShapeIconContainer(
                 icon = SimpIcons.PeopleAlt,
-                shape = LobedShape(ShapeTables.FlowerRadiusTable),
+                shape = ShapeTables.FlowerShape,
                 containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 size = 80.dp,

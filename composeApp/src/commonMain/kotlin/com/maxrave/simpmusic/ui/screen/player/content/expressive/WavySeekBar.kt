@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +44,7 @@ import com.maxrave.simpmusic.viewModel.SharedViewModel
  */
 @Composable
 fun WavySeekBar(
-    progressFraction: Float,
+    progressFraction: () -> Float,
     isPlaying: Boolean,
     activeColor: Color,
     trackColor: Color,
@@ -57,7 +58,8 @@ fun WavySeekBar(
     var dragFraction by remember { mutableFloatStateOf(0f) }
     var widthPx by remember { mutableIntStateOf(0) }
 
-    val displayedFraction = (if (isInteracting) dragFraction else progressFraction).coerceIn(0f, 1f)
+    val currentOnSliderChange by rememberUpdatedState(onSliderChange)
+    val currentOnSliderChangeFinished by rememberUpdatedState(onSliderChangeFinished)
 
     val targetAmplitude = when (waveStyle) {
         SharedViewModel.WAVE_STYLE_FLAT -> 0f
@@ -93,8 +95,8 @@ fun WavySeekBar(
                     detectTapGestures { offset ->
                         val fraction = fractionAt(offset.x)
                         dragFraction = fraction
-                        onSliderChange(fraction * 100f)
-                        onSliderChangeFinished()
+                        currentOnSliderChange(fraction * 100f)
+                        currentOnSliderChangeFinished()
                     }
                 }.pointerInput(Unit) {
                     detectHorizontalDragGestures(
@@ -102,27 +104,29 @@ fun WavySeekBar(
                             isInteracting = true
                             val fraction = fractionAt(offset.x)
                             dragFraction = fraction
-                            onSliderChange(fraction * 100f)
+                            currentOnSliderChange(fraction * 100f)
                         },
                         onDragEnd = {
                             isInteracting = false
-                            onSliderChangeFinished()
+                            currentOnSliderChangeFinished()
                         },
                         onDragCancel = {
                             isInteracting = false
-                            onSliderChangeFinished()
+                            currentOnSliderChangeFinished()
                         },
                         onHorizontalDrag = { change, _ ->
                             change.consume()
                             val fraction = fractionAt(change.position.x)
                             dragFraction = fraction
-                            onSliderChange(fraction * 100f)
+                            currentOnSliderChange(fraction * 100f)
                         },
                     )
                 },
     ) {
         LinearWavyProgressIndicator(
-            progress = { displayedFraction },
+            progress = {
+                (if (isInteracting) dragFraction else progressFraction()).coerceIn(0f, 1f)
+            },
             color = activeColor,
             trackColor = trackColor,
             stroke = customStroke,
@@ -135,4 +139,32 @@ fun WavySeekBar(
                     .align(Alignment.Center),
         )
     }
+}
+
+/**
+ * Backward-compatible overload for Float progressFraction.
+ */
+@Composable
+fun WavySeekBar(
+    progressFraction: Float,
+    isPlaying: Boolean,
+    activeColor: Color,
+    trackColor: Color,
+    thumbColor: Color = Color.Unspecified,
+    onSliderChange: (Float) -> Unit,
+    onSliderChangeFinished: () -> Unit,
+    modifier: Modifier = Modifier,
+    waveStyle: String = SharedViewModel.WAVE_STYLE_EXPRESSIVE,
+) {
+    WavySeekBar(
+        progressFraction = { progressFraction },
+        isPlaying = isPlaying,
+        activeColor = activeColor,
+        trackColor = trackColor,
+        thumbColor = thumbColor,
+        onSliderChange = onSliderChange,
+        onSliderChangeFinished = onSliderChangeFinished,
+        modifier = modifier,
+        waveStyle = waveStyle,
+    )
 }

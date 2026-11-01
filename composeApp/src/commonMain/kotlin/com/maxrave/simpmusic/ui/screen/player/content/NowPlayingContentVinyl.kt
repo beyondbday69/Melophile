@@ -39,7 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -185,7 +185,7 @@ fun NowPlayingContentVinyl(
                         Modifier
                             .fillMaxSize(0.92f)
                             .aspectRatio(1f)
-                            .rotate(vinylRotation),
+                            .graphicsLayer { rotationZ = vinylRotation },
                     contentAlignment = Alignment.Center,
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
@@ -199,12 +199,14 @@ fun NowPlayingContentVinyl(
                         val labelRadius = radius * 0.42f
                         val step = 4.dp.toPx()
                         var r = labelRadius + 8.dp.toPx()
+                        val grooveStroke = Stroke(width = 1.dp.toPx())
+                        val grooveColor = Color.White.copy(alpha = 0.035f)
                         while (r < radius - 4.dp.toPx()) {
                             drawCircle(
-                                color = Color.White.copy(alpha = 0.035f),
+                                color = grooveColor,
                                 radius = r,
                                 center = center,
-                                style = Stroke(width = 1.dp.toPx()),
+                                style = grooveStroke,
                             )
                             r += step
                         }
@@ -224,11 +226,12 @@ fun NowPlayingContentVinyl(
                         )
 
                         // Outer Rim Highlight
+                        val rimStroke = Stroke(width = 1.5.dp.toPx())
                         drawCircle(
                             color = Color.White.copy(alpha = 0.14f),
                             radius = radius - 1.dp.toPx(),
                             center = center,
-                            style = Stroke(width = 1.5.dp.toPx()),
+                            style = rimStroke,
                         )
                     }
 
@@ -291,7 +294,7 @@ fun NowPlayingContentVinyl(
                         Modifier
                             .align(Alignment.TopEnd)
                             .size(width = 110.dp, height = 150.dp)
-                            .rotate(tonearmAngle),
+                            .graphicsLayer { rotationZ = tonearmAngle },
                 ) {
                     val pivot = Offset(size.width * 0.78f, size.height * 0.16f)
                     val elbow = Offset(size.width * 0.52f, size.height * 0.65f)

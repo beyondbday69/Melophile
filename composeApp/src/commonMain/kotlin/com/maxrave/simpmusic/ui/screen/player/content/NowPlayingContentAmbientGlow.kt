@@ -42,10 +42,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
@@ -442,27 +444,34 @@ private fun AmbientOrb(
         label = "orbCentreY",
     )
 
-    // The box is square, so a single side length resolves the gradient's centre and radius in the
-    // same coordinate space.
-    val side = with(LocalDensity.current) { size.toPx() }
-    val centre = Offset(side * breathCentreX, side * breathCentreY)
+    val colors = remember(color, alpha) {
+        listOf(
+            color.copy(alpha = alpha),
+            color.copy(alpha = alpha * 0.45f),
+            Color.Transparent,
+        )
+    }
 
-    Box(
+    Spacer(
         modifier =
             modifier
                 .size(size)
-                .scale(breathScale)
-                .background(
-                    Brush.radialGradient(
-                        colors =
-                            listOf(
-                                color.copy(alpha = alpha),
-                                color.copy(alpha = alpha * 0.45f),
-                                Color.Transparent,
-                            ),
+                .graphicsLayer {
+                    scaleX = breathScale
+                    scaleY = breathScale
+                }
+                .drawBehind {
+                    val centre = Offset(this.size.width * breathCentreX, this.size.height * breathCentreY)
+                    val radius = this.size.width * 0.72f
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = colors,
+                            center = centre,
+                            radius = radius,
+                        ),
+                        radius = radius,
                         center = centre,
-                        radius = side * 0.72f,
-                    ),
-                ),
+                    )
+                },
     )
 }

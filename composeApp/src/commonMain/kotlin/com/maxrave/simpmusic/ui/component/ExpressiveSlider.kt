@@ -133,6 +133,7 @@ fun ExpressiveSlider(
     val trackHeightPx = with(density) { trackHeight.toPx() }
     val gapPx = with(density) { ExpressiveSliderDefaults.Gap.toPx() }
     val innerRadiusPx = with(density) { ExpressiveSliderDefaults.InnerCornerRadius.toPx() }
+    val segmentPath = remember { Path() }
     val stopRadiusPx = with(density) { (ExpressiveSliderDefaults.StopDotDiameter / 2).toPx() }
     val stopExclusionPx = with(density) { ExpressiveSliderDefaults.StopHandleExclusionRadius.toPx() }
 
@@ -219,6 +220,7 @@ fun ExpressiveSlider(
 
             // 1. Active segment (from 0 to x)
             drawSegment(
+                path = segmentPath,
                 left = 0f,
                 right = x,
                 leftTouchesHandle = false,
@@ -231,6 +233,7 @@ fun ExpressiveSlider(
 
             // 2. Inactive segment (from x to totalW)
             drawSegment(
+                path = segmentPath,
                 left = x,
                 right = totalW,
                 leftTouchesHandle = true,
@@ -308,6 +311,7 @@ fun ExpressiveCenteredSlider(
     val trackHeightPx = with(density) { trackHeight.toPx() }
     val gapPx = with(density) { ExpressiveSliderDefaults.Gap.toPx() }
     val innerRadiusPx = with(density) { ExpressiveSliderDefaults.InnerCornerRadius.toPx() }
+    val segmentPath = remember { Path() }
 
     fun quantize(f: Float): Float {
         val clamped = f.coerceIn(0f, 1f)
@@ -376,18 +380,18 @@ fun ExpressiveCenteredSlider(
 
             if (x >= c) {
                 // Left inactive segment [0, c]
-                drawSegment(0f, c, false, false, trackHeightPx, gapPx, innerRadiusPx, colors.inactiveTrackColor)
+                drawSegment(segmentPath, 0f, c, false, false, trackHeightPx, gapPx, innerRadiusPx, colors.inactiveTrackColor)
                 // Center active segment [c, x] (touches handle on right)
-                drawSegment(c, x, false, true, trackHeightPx, gapPx, innerRadiusPx, colors.activeTrackColor)
+                drawSegment(segmentPath, c, x, false, true, trackHeightPx, gapPx, innerRadiusPx, colors.activeTrackColor)
                 // Right inactive segment [x, totalW] (touches handle on left)
-                drawSegment(x, totalW, true, false, trackHeightPx, gapPx, innerRadiusPx, colors.inactiveTrackColor)
+                drawSegment(segmentPath, x, totalW, true, false, trackHeightPx, gapPx, innerRadiusPx, colors.inactiveTrackColor)
             } else {
                 // Left inactive segment [0, x] (touches handle on right)
-                drawSegment(0f, x, false, true, trackHeightPx, gapPx, innerRadiusPx, colors.inactiveTrackColor)
+                drawSegment(segmentPath, 0f, x, false, true, trackHeightPx, gapPx, innerRadiusPx, colors.inactiveTrackColor)
                 // Center active segment [x, c] (touches handle on left)
-                drawSegment(x, c, true, false, trackHeightPx, gapPx, innerRadiusPx, colors.activeTrackColor)
+                drawSegment(segmentPath, x, c, true, false, trackHeightPx, gapPx, innerRadiusPx, colors.activeTrackColor)
                 // Right inactive segment [c, totalW]
-                drawSegment(c, totalW, false, false, trackHeightPx, gapPx, innerRadiusPx, colors.inactiveTrackColor)
+                drawSegment(segmentPath, c, totalW, false, false, trackHeightPx, gapPx, innerRadiusPx, colors.inactiveTrackColor)
             }
 
             // Handle
@@ -458,6 +462,8 @@ fun ExpressiveWavySlider(
     val trackStrokePx = with(density) { 8.dp.toPx() }
     val wavelengthPx = with(density) { 40.dp.toPx() }
     val amplitudePx = with(density) { (if (isPlaying && !pressed) 4.dp.toPx() else 0f) }
+    val wavePath = remember { Path() }
+    val waveStroke = remember(trackStrokePx) { Stroke(width = trackStrokePx, cap = StrokeCap.Round) }
 
     Box(
         modifier =
@@ -517,7 +523,7 @@ fun ExpressiveWavySlider(
             val startX = 6f
             val endX = (x - gapPx).coerceAtLeast(startX)
             if (endX > startX + 1f) {
-                val wavePath = Path()
+                wavePath.reset()
                 val totalLength = endX - startX
                 var currX = startX
                 val stepX = 2f
@@ -551,7 +557,7 @@ fun ExpressiveWavySlider(
                 drawPath(
                     path = wavePath,
                     color = colors.activeTrackColor,
-                    style = Stroke(width = trackStrokePx, cap = StrokeCap.Round),
+                    style = waveStroke,
                 )
             }
 
@@ -584,6 +590,7 @@ fun ExpressiveWavySlider(
  * Internal helper to draw a track segment with pill outer corners and 4dp inner corners.
  */
 private fun DrawScope.drawSegment(
+    path: Path,
     left: Float,
     right: Float,
     leftTouchesHandle: Boolean,
@@ -601,16 +608,15 @@ private fun DrawScope.drawSegment(
     val rr = if (right >= size.width - 0.5f) trackHeightPx / 2f else innerRadiusPx
     val top = (size.height - trackHeightPx) / 2f
 
-    val path = Path().apply {
-        addRoundRect(
-            RoundRect(
-                rect = Rect(a, top, b, top + trackHeightPx),
-                topLeft = CornerRadius(rl, rl),
-                bottomLeft = CornerRadius(rl, rl),
-                topRight = CornerRadius(rr, rr),
-                bottomRight = CornerRadius(rr, rr),
-            ),
-        )
-    }
+    path.reset()
+    path.addRoundRect(
+        RoundRect(
+            rect = Rect(a, top, b, top + trackHeightPx),
+            topLeft = CornerRadius(rl, rl),
+            bottomLeft = CornerRadius(rl, rl),
+            topRight = CornerRadius(rr, rr),
+            bottomRight = CornerRadius(rr, rr),
+        ),
+    )
     drawPath(path, color)
 }

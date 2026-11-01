@@ -145,7 +145,7 @@ private fun FavoritesCard(
                 ) {
                     ExpressivePlaylistCover(
                         thumbnailUrl = thumbnailUrl,
-                        shape = LobedShape(ShapeTables.CookieRadiusTable),
+                        shape = ShapeTables.CookieShape,
                         containerColor = MaterialTheme.colorScheme.primary,
                         size = 56.dp,
                         title = "Favorites",
@@ -169,7 +169,7 @@ private fun FavoritesCard(
             } else {
                 ShapeIconContainer(
                     icon = SimpIcons.Favorite,
-                    shape = LobedShape(ShapeTables.CookieRadiusTable),
+                    shape = ShapeTables.CookieShape,
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     size = 56.dp,

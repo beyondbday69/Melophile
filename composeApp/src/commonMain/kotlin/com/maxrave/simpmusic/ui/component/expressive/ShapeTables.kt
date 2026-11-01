@@ -34,19 +34,24 @@ object ShapeTables {
 
     // 1. Cookie: 9 lobes, depth 0.09 (Favorites)
     val CookieRadiusTable = createRadiusTable(9, 0.09f)
+    val CookieShape by lazy { LobedShape(CookieRadiusTable) }
 
     // 2. Flower: 6 lobes, depth 0.14 (Followed)
     val FlowerRadiusTable = createRadiusTable(6, 0.14f)
+    val FlowerShape by lazy { LobedShape(FlowerRadiusTable) }
 
     // 3. Star: 8 lobes, depth 0.12 (Downloaded)
     val StarRadiusTable = createRadiusTable(8, 0.12f)
     val DownloadRadiusTable = StarRadiusTable
+    val StarShape by lazy { LobedShape(StarRadiusTable) }
 
     // 4. Clover: 4 lobes, depth 0.18
     val CloverRadiusTable = createRadiusTable(4, 0.18f)
+    val CloverShape by lazy { LobedShape(CloverRadiusTable) }
 
     // 5. Sunburst: 12 lobes, depth 0.08
     val SunburstRadiusTable = createRadiusTable(12, 0.08f)
+    val SunburstShape by lazy { LobedShape(SunburstRadiusTable) }
 
     // 6. Circle: uniform radius 1.0f
     val CircleRadiusTable = FloatArray(NUM_POINTS) { 1.0f }

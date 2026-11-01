@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -146,6 +147,8 @@ fun DownloadingIndicator(
             ),
         label = "phase",
     )
+    val ovalPath = remember { Path() }
+    val arrowHeadPath = remember { Path() }
 
     Canvas(modifier = modifier) {
         val scale = minOf(size.width, size.height) / DL_COMP
@@ -164,20 +167,18 @@ fun DownloadingIndicator(
         // Both arrows are drawn every frame; the matte hides whichever is out of view, exactly as
         // in the source — no visibility branching is needed.
         val matteRadius = DL_MATTE_DIAMETER / 2f * scale
-        clipPath(
-            Path().apply {
-                addOval(
-                    Rect(
-                        centre.x - matteRadius,
-                        centre.y - matteRadius,
-                        centre.x + matteRadius,
-                        centre.y + matteRadius,
-                    ),
-                )
-            },
-        ) {
-            drawArrow(color, centre, keyframe(frame, 0f, 15f, 500f, 880f), scale)
-            drawArrow(color, centre, keyframe(frame, 22f, 37f, 120f, 500f), scale)
+        ovalPath.reset()
+        ovalPath.addOval(
+            Rect(
+                centre.x - matteRadius,
+                centre.y - matteRadius,
+                centre.x + matteRadius,
+                centre.y + matteRadius,
+            ),
+        )
+        clipPath(ovalPath) {
+            drawArrow(arrowHeadPath, color, centre, keyframe(frame, 0f, 15f, 500f, 880f), scale)
+            drawArrow(arrowHeadPath, color, centre, keyframe(frame, 22f, 37f, 120f, 500f), scale)
         }
     }
 }
@@ -210,6 +211,7 @@ private fun DrawScope.drawTrimmedRing(
  * renders (28dp) that is under a third of a pixel.
  */
 private fun DrawScope.drawArrow(
+    headPath: Path,
     color: Color,
     centre: Offset,
     centreY: Float,
@@ -225,18 +227,16 @@ private fun DrawScope.drawArrow(
         size = Size(halfShaftW * 2f, halfShaftH * 2f),
         cornerRadius = CornerRadius(DL_SHAFT_CORNER * scale),
     )
-    val head =
-        Path().apply {
-            DL_HEAD_ANGLES.forEachIndexed { i, degrees ->
-                val radians = degrees * PI.toFloat() / 180f
-                val px = x + DL_HEAD_RADIUS * cos(radians) * scale
-                val py =
-                    y + (DL_HEAD_RADIUS * sin(radians) + DL_HEAD_OFFSET_Y) * DL_HEAD_SQUASH * scale
-                if (i == 0) moveTo(px, py) else lineTo(px, py)
-            }
-            close()
-        }
-    drawPath(path = head, color = color)
+    headPath.reset()
+    DL_HEAD_ANGLES.forEachIndexed { i, degrees ->
+        val radians = degrees * PI.toFloat() / 180f
+        val px = x + DL_HEAD_RADIUS * cos(radians) * scale
+        val py =
+            y + (DL_HEAD_RADIUS * sin(radians) + DL_HEAD_OFFSET_Y) * DL_HEAD_SQUASH * scale
+        if (i == 0) headPath.moveTo(px, py) else headPath.lineTo(px, py)
+    }
+    headPath.close()
+    drawPath(path = headPath, color = color)
 }
 
 // ---------------------------------------------------------------------------------------------

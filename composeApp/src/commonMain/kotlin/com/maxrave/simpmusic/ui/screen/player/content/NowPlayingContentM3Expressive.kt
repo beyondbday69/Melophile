@@ -859,7 +859,7 @@ internal fun ColumnScope.ExpressivePlaybackControls(
             .then(sliderModifier),
     ) {
         WavySeekBar(
-            progressFraction = state.sliderValue / 100f,
+            progressFraction = { state.sliderValue / 100f },
             isPlaying = state.controllerState.isPlaying,
             // Classic swaps the slider color to the rainbow while
             // crossfading (state.sliderTrackColor); tonal primary

@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -121,13 +122,10 @@ internal inline fun <reified T> GridLibraryPlaylist(
     val isScrollingUp by state.isScrollingUp()
 
     LaunchedEffect(state) {
-        snapshotFlow { state.firstVisibleItemIndex }
+        snapshotFlow { if (state.firstVisibleItemIndex <= 1) true else isScrollingUp }
+            .distinctUntilChanged()
             .collect {
-                if (it <= 1) {
-                    onScrolling.invoke(true)
-                } else {
-                    onScrolling.invoke(isScrollingUp)
-                }
+                onScrolling.invoke(it)
             }
     }
     val pullToRefreshState = rememberPullToRefreshState()
@@ -222,7 +220,21 @@ internal inline fun <reified T> GridLibraryPlaylist(
                             }
                         }
                     }
-                    items(list) { item ->
+                    items(
+                        items = list,
+                        key = { item ->
+                            when (item) {
+                                is LocalPlaylistEntity -> "local_${item.id}"
+                                is PlaylistEntity -> "playlist_${item.id}"
+                                is AlbumEntity -> "album_${item.browseId}"
+                                is PlaylistsResult -> "playlist_result_${item.browseId}"
+                                is PodcastsEntity -> "podcast_${item.podcastId}"
+                                is ChartItem -> "chart_${item.ytPlaylistId}"
+                                is MonthlyRecapItem -> "recap_${item.year}_${item.month}"
+                                else -> item.hashCode()
+                            }
+                        },
+                    ) { item ->
                         if (item !is PlaylistType) {
                             return@items
                         }

@@ -281,6 +281,12 @@ fun LibraryScreen(
         }
     }
 
+    val nonSongRecent = remember(recentlyAdded.data) {
+        (recentlyAdded.data ?: emptyList())
+            .filterIsInstance<RecentlyType>()
+            .filter { it.objectType() != RecentlyType.Type.SONG }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -540,16 +546,13 @@ fun LibraryScreen(
 
             when (selectedTab) {
                 0 -> {
-                    val list = (recentlyAdded.data ?: emptyList())
-                        .filterIsInstance<RecentlyType>()
-                        .filter { it.objectType() != RecentlyType.Type.SONG }
-                    if (list.isNotEmpty()) {
+                    if (nonSongRecent.isNotEmpty()) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 4.dp),
                         ) {
-                            list.forEach { item ->
+                            nonSongRecent.forEach { item ->
                                 when (item.objectType()) {
                                     RecentlyType.Type.ARTIST -> {
                                         val artist = item as ArtistEntity
