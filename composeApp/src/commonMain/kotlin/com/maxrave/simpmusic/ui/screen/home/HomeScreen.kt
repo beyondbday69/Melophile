@@ -736,7 +736,11 @@ fun HomeScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeTopAppBar(navController: NavController) {
-    val googleSansDisplay = rememberGoogleSansFlexDisplayFamily(opticalSize = 32f)
+    val googleSansDisplay =
+        rememberGoogleSansFlexDisplayFamily(
+            opticalSize = 144f,
+            width = 151f,
+        )
 
     Row(
         modifier =
