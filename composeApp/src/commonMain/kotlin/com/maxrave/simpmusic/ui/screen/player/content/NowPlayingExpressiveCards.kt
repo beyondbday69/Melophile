@@ -65,6 +65,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -283,17 +284,14 @@ internal fun ExpressiveArtworkCardPage(
             // layout slot occupied — Classic's exact approach, so nothing below moves.
             val morphProgress = LocalNowPlayingMorphProgress.current
             val artworkBoundsHolder = LocalNowPlayingArtworkBounds.current
-            val restingArtworkAlpha =
-                if (pageHasCanvas) 0f
-                else if (morphProgress < 0.85f) 0f
-                else if (morphProgress < 1f) ((morphProgress - 0.85f) / 0.15f).coerceIn(0f, 1f)
-                else 1f
             Box(
                 modifier =
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
-                        .alpha(restingArtworkAlpha)
+                        .graphicsLayer {
+                            alpha = if (pageHasCanvas) 0f else restingNowPlayingAlpha(morphProgress.value)
+                        }
                         .aspectRatio(cardAspectRatio)
                         .clip(ArtworkCardShape)
                         .background(colorScheme.surfaceContainer)

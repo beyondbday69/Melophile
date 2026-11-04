@@ -9,7 +9,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.geometry.Rect
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.streams.TimeLine
@@ -23,7 +25,10 @@ import kotlinx.coroutines.flow.StateFlow
 
 val LocalNowPlayingArtworkBounds = compositionLocalOf<MutableState<Rect?>?> { null }
 val LocalNowPlayingTextBounds = compositionLocalOf<MutableState<Rect?>?> { null }
-val LocalNowPlayingMorphProgress = compositionLocalOf { 1f }
+val LocalNowPlayingMorphProgress = compositionLocalOf<State<Float>> { mutableFloatStateOf(1f) }
+
+internal fun restingNowPlayingAlpha(progress: Float): Float =
+    ((progress - 0.85f) / 0.15f).coerceIn(0f, 1f)
 
 /**
  * Whether the lyrics currently on screen can be rated.

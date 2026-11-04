@@ -1,6 +1,7 @@
 package com.maxrave.simpmusic
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -55,13 +56,16 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -73,7 +77,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -545,16 +548,47 @@ fun App(
             windowSize.isHeightAtLeastBreakpoint(HEIGHT_DP_MEDIUM_LOWER_BOUND)
     val isTabletLandscape = (isTablet || isDesktopShell) && isLandscapeOrientation
 
-    val morphProgress by animateFloatAsState(
-        targetValue = if (isShowNowPlaylistScreen && !isTabletLandscape) 1f else 0f,
-        animationSpec =
-            spring(
-                dampingRatio = 0.88f,
-                stiffness = Spring.StiffnessMediumLow,
-            ),
-        label = "nowPlayingMorphProgress",
-    )
-    val isMorphActive = isShowNowPlaylistScreen || morphProgress > 0.001f
+    val morphProgress = remember { Animatable(0f) }
+    val morphProgressState = morphProgress.asState()
+    var isMorphActive by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isShowNowPlaylistScreen, isTabletLandscape) {
+        when {
+            isTabletLandscape -> {
+                morphProgress.snapTo(0f)
+                isMorphActive = false
+            }
+
+            isShowNowPlaylistScreen -> {
+                isMorphActive = true
+                // Give the expensive Now Playing subtree one frame to compose and report its
+                // destination bounds before the visible morph starts.
+                withFrameNanos { }
+                morphProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec =
+                        spring(
+                            dampingRatio = 0.88f,
+                            stiffness = Spring.StiffnessMediumLow,
+                        ),
+                )
+            }
+
+            isMorphActive -> {
+                morphProgress.animateTo(
+                    targetValue = 0f,
+                    animationSpec =
+                        spring(
+                            dampingRatio = 0.88f,
+                            stiffness = Spring.StiffnessMediumLow,
+                        ),
+                )
+                isMorphActive = false
+            }
+
+            else -> morphProgress.snapTo(0f)
+        }
+    }
 
     val bgBlurRadius by animateDpAsState(
         targetValue = if (isTabletLandscape && isShowNowPlaylistScreen && !isInFullscreen) 4.94.dp else 0.dp,
@@ -605,9 +639,9 @@ fun App(
         val desktopWindow = if (isLightScheme) desktopWindowLight else desktopWindowDark
         val desktopPanel =
             if (isLightScheme) MaterialTheme.colorScheme.surfaceContainer else desktopPanelDark
-        val safeMorphProgress = morphProgress.coerceIn(0f, 1f)
+        val fullyExpandedMorphProgress = remember { mutableFloatStateOf(1f) }
         CompositionLocalProvider(
-            LocalNowPlayingMorphProgress provides safeMorphProgress,
+            LocalNowPlayingMorphProgress provides morphProgressState,
             LocalNowPlayingArtworkBounds provides nowPlayingArtworkBoundsState,
             LocalNowPlayingTextBounds provides nowPlayingTextBoundsState,
         ) {
@@ -927,7 +961,7 @@ fun App(
                                         ),
                                 ) {
                                     CompositionLocalProvider(
-                                        LocalNowPlayingMorphProgress provides 1f,
+                                        LocalNowPlayingMorphProgress provides fullyExpandedMorphProgress,
                                     ) {
                                         ForceDarkContent {
                                             NowPlayingScreenContent(
@@ -950,16 +984,13 @@ fun App(
                     BackHandler(enabled = isShowNowPlaylistScreen) {
                         isShowNowPlaylistScreen = false
                     }
-                    val safeMorphProgress = morphProgress.coerceIn(0f, 1f)
-                    val contentAlpha = ((safeMorphProgress - 0.05f) / 0.95f).coerceIn(0f, 1f)
-                    val density = LocalDensity.current
                     ForceDarkContent {
                         if (isTablet) {
                             Box(
                                 Modifier
                                     .fillMaxSize()
-                                    .graphicsLayer { alpha = contentAlpha }
-                                    .background(Color.Black.copy(alpha = 0.55f * contentAlpha))
+                                    .graphicsLayer { alpha = nowPlayingContentAlpha(morphProgress.value) }
+                                    .background(Color.Black.copy(alpha = 0.55f))
                                     .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = null,
@@ -972,12 +1003,10 @@ fun App(
                                         .fillMaxHeight()
                                         .widthIn(max = 600.dp)
                                         .graphicsLayer {
-                                            scaleX = lerp(0.92f, 1f, safeMorphProgress)
-                                            scaleY = lerp(0.92f, 1f, safeMorphProgress)
-                                            translationY = (1f - safeMorphProgress) * with(density) { 64.dp.toPx() }
-                                            transformOrigin = TransformOrigin(0.5f, 0.95f)
+                                            val progress = morphProgress.value.coerceIn(0f, 1f)
+                                            clip = true
+                                            shape = RoundedCornerShape(lerp(28f, 16f, progress).dp)
                                         }
-                                        .clip(RoundedCornerShape(lerp(28f, 16f, safeMorphProgress).coerceAtLeast(0f).dp))
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null,
@@ -992,34 +1021,15 @@ fun App(
                                 }
                             }
                         } else {
-                            val isLandscapeOrientation = currentOrientation() == Orientation.LANDSCAPE
-                            val cornerRadius = lerp(28f, 0f, safeMorphProgress).coerceAtLeast(0f).dp
-                            val containerScale = lerp(0.92f, 1f, safeMorphProgress)
-                            val containerTranslationY =
-                                (1f - safeMorphProgress) * with(density) { if (isLandscapeOrientation) 20.dp.toPx() else 64.dp.toPx() }
-                            val transformOrigin =
-                                if (isLandscapeOrientation && sourceArtworkBounds != null && screenWidthPx > 0f && screenHeightPx > 0f) {
-                                    TransformOrigin(
-                                        (sourceArtworkBounds.center.x / screenWidthPx).coerceIn(0.1f, 0.95f),
-                                        (sourceArtworkBounds.center.y / screenHeightPx).coerceIn(0.1f, 0.95f),
-                                    )
-                                } else if (isLandscapeOrientation) {
-                                    TransformOrigin(0.80f, 0.95f)
-                                } else {
-                                    TransformOrigin(0.5f, 0.95f)
-                                }
-
                             Box(
                                 Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {
-                                        this.alpha = contentAlpha
-                                        this.scaleX = containerScale
-                                        this.scaleY = containerScale
-                                        this.translationY = containerTranslationY
-                                        this.transformOrigin = transformOrigin
-                                    }
-                                    .clip(RoundedCornerShape(cornerRadius)),
+                                        val progress = morphProgress.value.coerceIn(0f, 1f)
+                                        alpha = nowPlayingContentAlpha(progress)
+                                        clip = true
+                                        shape = RoundedCornerShape(lerp(28f, 0f, progress).dp)
+                                    },
                             ) {
                                 NowPlayingScreen(
                                     navController = navController,
@@ -1189,7 +1199,7 @@ fun App(
                 if (!isTabletLandscape) {
                     MorphingArtworkOverlay(
                         artworkUrl = currentArtworkUrl,
-                        progress = morphProgress,
+                        progress = morphProgressState,
                         fromBounds = sourceArtworkBounds,
                         toBounds = targetArtworkBounds,
                     )
@@ -1205,7 +1215,7 @@ fun App(
                         title = currentTitle,
                         artist = currentArtist,
                         isExplicit = isExplicit,
-                        progress = morphProgress,
+                        progress = morphProgressState,
                         fromBounds = sourceTextBounds,
                         toBounds = targetTextBounds,
                     )
@@ -1218,15 +1228,16 @@ fun App(
 @Composable
 private fun MorphingArtworkOverlay(
     artworkUrl: String?,
-    progress: Float,
+    progress: State<Float>,
     fromBounds: Rect?,
     toBounds: Rect?,
 ) {
-    if (progress !in 0.001f..0.999f || fromBounds == null || toBounds == null || fromBounds.width <= 0f || toBounds.width <= 0f) {
+    val progressValue = progress.value
+    if (progressValue !in 0.001f..0.999f || fromBounds == null || toBounds == null || fromBounds.width <= 0f || toBounds.width <= 0f) {
         return
     }
 
-    val safeProgress = progress.coerceIn(0f, 1f)
+    val safeProgress = progressValue.coerceIn(0f, 1f)
     val density = LocalDensity.current
     val currentLeft = lerp(fromBounds.left, toBounds.left, safeProgress)
     val currentTop = lerp(fromBounds.top, toBounds.top, safeProgress)
@@ -1243,8 +1254,8 @@ private fun MorphingArtworkOverlay(
     // Seamless handoff from MiniPlayer (0.00..0.15) and into NowPlaying resting card (0.85..1.00)
     val alpha =
         when {
-            progress < 0.15f -> (progress / 0.15f).coerceIn(0f, 1f)
-            progress > 0.85f -> ((1f - progress) / 0.15f).coerceIn(0f, 1f)
+            progressValue < 0.15f -> (progressValue / 0.15f).coerceIn(0f, 1f)
+            progressValue > 0.85f -> ((1f - progressValue) / 0.15f).coerceIn(0f, 1f)
             else -> 1f
         }
 
@@ -1282,15 +1293,16 @@ private fun MorphingTextOverlay(
     title: String?,
     artist: String?,
     isExplicit: Boolean,
-    progress: Float,
+    progress: State<Float>,
     fromBounds: Rect?,
     toBounds: Rect?,
 ) {
-    if (progress !in 0.001f..0.999f || fromBounds == null || toBounds == null || fromBounds.width <= 0f || toBounds.width <= 0f || title.isNullOrBlank()) {
+    val progressValue = progress.value
+    if (progressValue !in 0.001f..0.999f || fromBounds == null || toBounds == null || fromBounds.width <= 0f || toBounds.width <= 0f || title.isNullOrBlank()) {
         return
     }
 
-    val safeProgress = progress.coerceIn(0f, 1f)
+    val safeProgress = progressValue.coerceIn(0f, 1f)
     val density = LocalDensity.current
     val currentLeft = lerp(fromBounds.left, toBounds.left, safeProgress)
     val currentTop = lerp(fromBounds.top, toBounds.top, safeProgress)
@@ -1307,8 +1319,8 @@ private fun MorphingTextOverlay(
     // Continuous symmetric cross-fade matching artwork overlay
     val alpha =
         when {
-            progress < 0.15f -> (progress / 0.15f).coerceIn(0f, 1f)
-            progress > 0.85f -> ((1f - progress) / 0.15f).coerceIn(0f, 1f)
+            progressValue < 0.15f -> (progressValue / 0.15f).coerceIn(0f, 1f)
+            progressValue > 0.85f -> ((1f - progressValue) / 0.15f).coerceIn(0f, 1f)
             else -> 1f
         }
 
@@ -1332,14 +1344,14 @@ private fun MorphingTextOverlay(
                 ExplicitBadge(
                     modifier =
                         Modifier
-                            .size(lerp(16f, 20f, progress).dp)
+                            .size(lerp(16f, 20f, progressValue).dp)
                             .padding(end = 4.dp),
                 )
             }
             Text(
                 text = artist ?: "",
                 style = typo().bodyMedium.copy(fontSize = currentArtistSize),
-                color = Color.White.copy(alpha = lerp(0.7f, 0.85f, progress)),
+                color = Color.White.copy(alpha = lerp(0.7f, 0.85f, progressValue)),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1347,6 +1359,8 @@ private fun MorphingTextOverlay(
     }
 }
 
+private fun nowPlayingContentAlpha(progress: Float): Float =
+    ((progress - 0.05f) / 0.95f).coerceIn(0f, 1f)
+
 private fun lerp(start: Float, stop: Float, fraction: Float): Float =
     start + (stop - start) * fraction
-

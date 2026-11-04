@@ -90,11 +90,6 @@ fun NowPlayingContentAmbientGlow(
     val artworkBoundsHolder = LocalNowPlayingArtworkBounds.current
     val textBoundsHolder = LocalNowPlayingTextBounds.current
 
-    val restingAlpha =
-        if (morphProgress < 0.85f) 0f
-        else if (morphProgress < 1f) ((morphProgress - 0.85f) / 0.15f).coerceIn(0f, 1f)
-        else 1f
-
     val startColor = state.startColor.value
     val endColor = state.endColor.value
 
@@ -191,7 +186,7 @@ fun NowPlayingContentAmbientGlow(
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(28.dp))
                         .border(1.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp))
-                        .alpha(restingAlpha)
+                        .graphicsLayer { alpha = restingNowPlayingAlpha(morphProgress.value) }
                         .onGloballyPositioned { coordinates ->
                             artworkBoundsHolder?.value = coordinates.boundsInRoot()
                         },
@@ -224,7 +219,7 @@ fun NowPlayingContentAmbientGlow(
                     modifier =
                         Modifier
                             .weight(1f)
-                            .alpha(restingAlpha)
+                            .graphicsLayer { alpha = restingNowPlayingAlpha(morphProgress.value) }
                             .onGloballyPositioned { coordinates ->
                                 textBoundsHolder?.value = coordinates.boundsInRoot()
                             },

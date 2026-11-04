@@ -84,13 +84,6 @@ fun NowPlayingContentVinyl(
     val artworkBoundsHolder = LocalNowPlayingArtworkBounds.current
     val textBoundsHolder = LocalNowPlayingTextBounds.current
 
-    val restingAlpha =
-        if (morphProgress < 0.85f) 0f
-        else if (morphProgress < 1f) ((morphProgress - 0.85f) / 0.15f).coerceIn(0f, 1f)
-        else 1f
-    val restingArtworkAlpha = restingAlpha
-    val restingTextAlpha = restingAlpha
-
     var vinylRotation by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(state.controllerState.isPlaying) {
         if (!state.controllerState.isPlaying) return@LaunchedEffect
@@ -242,7 +235,7 @@ fun NowPlayingContentVinyl(
                                 .fillMaxSize(0.42f)
                                 .aspectRatio(1f)
                                 .clip(CircleShape)
-                                .alpha(restingArtworkAlpha)
+                                .graphicsLayer { alpha = restingNowPlayingAlpha(morphProgress.value) }
                                 .onGloballyPositioned { coordinates ->
                                     artworkBoundsHolder?.value = coordinates.boundsInRoot()
                                 },
@@ -339,7 +332,7 @@ fun NowPlayingContentVinyl(
                     modifier =
                         Modifier
                             .weight(1f)
-                            .alpha(restingTextAlpha)
+                            .graphicsLayer { alpha = restingNowPlayingAlpha(morphProgress.value) }
                             .onGloballyPositioned { coordinates ->
                                 textBoundsHolder?.value = coordinates.boundsInRoot()
                             },

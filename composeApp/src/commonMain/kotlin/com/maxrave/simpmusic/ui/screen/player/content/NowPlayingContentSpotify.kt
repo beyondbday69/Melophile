@@ -92,6 +92,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -508,17 +509,14 @@ fun NowPlayingContentSpotify(
                             )
                             val morphProgress = LocalNowPlayingMorphProgress.current
                             val artworkBoundsHolder = LocalNowPlayingArtworkBounds.current
-                            val restingArtworkAlpha =
-                                if (pageHasCanvas) 0f
-                                else if (morphProgress < 0.85f) 0f
-                                else if (morphProgress < 1f) ((morphProgress - 0.85f) / 0.15f).coerceIn(0f, 1f)
-                                else 1f
                             Box(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 20.dp)
-                                        .alpha(restingArtworkAlpha)
+                                        .graphicsLayer {
+                                            alpha = if (pageHasCanvas) 0f else restingNowPlayingAlpha(morphProgress.value)
+                                        }
                                         .aspectRatio(1f)
                                         .onGloballyPositioned { coordinates ->
                                             if (isCurrentArtworkPage) {
@@ -1728,15 +1726,11 @@ internal fun NowPlayingTrackInfoRow(
 
         val morphProgress = LocalNowPlayingMorphProgress.current
         val textBoundsHolder = LocalNowPlayingTextBounds.current
-        val restingTextAlpha =
-            if (morphProgress < 0.85f) 0f
-            else if (morphProgress < 1f) ((morphProgress - 0.85f) / 0.15f).coerceIn(0f, 1f)
-            else 1f
         Column(
             modifier =
                 Modifier
                     .weight(1f)
-                    .alpha(restingTextAlpha)
+                    .graphicsLayer { alpha = restingNowPlayingAlpha(morphProgress.value) }
                     .onGloballyPositioned { coordinates ->
                         textBoundsHolder?.value = coordinates.boundsInRoot()
                     },

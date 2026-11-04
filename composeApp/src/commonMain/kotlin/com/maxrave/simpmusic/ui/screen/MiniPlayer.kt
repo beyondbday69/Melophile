@@ -409,7 +409,8 @@ fun MiniPlayer(
                         .graphicsLayer {
                             // Smooth continuous fade-out in portrait: 1.0 at rest, 0.0 at 0.15 progress.
                             // In landscape, visibility and motion are handled by AppMiniPlayer's AnimatedVisibility.
-                            alpha = if (isLandscape || morphProgress <= 0.001f) 1f else (1f - (morphProgress / 0.15f)).coerceIn(0f, 1f)
+                            val progress = morphProgress.value
+                            alpha = if (isLandscape || progress <= 0.001f) 1f else (1f - (progress / 0.15f)).coerceIn(0f, 1f)
                         },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(animatedSpacing),
@@ -983,7 +984,8 @@ fun MiniPlayer(
                                         onArtworkPositioned?.invoke(coordinates.boundsInRoot())
                                     }
                                     .graphicsLayer {
-                                        alpha = if (isLandscape || morphProgress <= 0.001f) 1f else (1f - (morphProgress / 0.15f)).coerceIn(0f, 1f)
+                                        val progress = morphProgress.value
+                                        alpha = if (isLandscape || progress <= 0.001f) 1f else (1f - (progress / 0.15f)).coerceIn(0f, 1f)
                                     },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -1045,7 +1047,8 @@ fun MiniPlayer(
                                 }
                                 .graphicsLayer {
                                     // Fade out resting text smoothly as the morph takes flight in portrait
-                                    alpha = if (isLandscape || morphProgress <= 0.001f) 1f else (1f - (morphProgress / 0.15f)).coerceIn(0f, 1f)
+                                    val progress = morphProgress.value
+                                    alpha = if (isLandscape || progress <= 0.001f) 1f else (1f - (progress / 0.15f)).coerceIn(0f, 1f)
                                 },
                         ) {
                             Text(
