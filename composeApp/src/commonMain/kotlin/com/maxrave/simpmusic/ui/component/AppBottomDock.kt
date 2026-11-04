@@ -24,10 +24,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -40,7 +40,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -49,6 +52,14 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
+import com.kyant.backdrop.shadow.Shadow
+import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
 import com.maxrave.simpmusic.ui.icon.Settings
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
@@ -57,6 +68,7 @@ import com.maxrave.simpmusic.ui.navigation.destination.home.SettingsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.MixForYouDestination
 import com.maxrave.simpmusic.ui.navigation.destination.search.SearchDestination
+import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
 import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.*
@@ -71,6 +83,8 @@ import kotlin.reflect.KClass
 fun AppBottomDock(
     startDestination: Any = HomeDestination,
     navController: NavController,
+    backdrop: PlatformBackdrop,
+    liquidGlassEnabled: Boolean = false,
     showAnalyticsTab: Boolean = false,
     showMixForYouTab: Boolean = false,
     reloadDestinationIfNeeded: (KClass<*>) -> Unit = { _ -> },
@@ -145,6 +159,11 @@ fun AppBottomDock(
     // Cache typo once per composition — avoids re-allocating Typography on every item in the loop
     val labelStyle = typo().labelMedium
     val motionScheme = MaterialTheme.motionScheme
+    val isDarkTheme = LocalIsDarkTheme.current
+    val glassContainerColor =
+        MaterialTheme.colorScheme.surface.copy(
+            alpha = if (isDarkTheme) 0.26f else 0.38f,
+        )
 
     // Uniform pill width across all tabs keeps the total dock width perfectly constant while switching
     val selectedItemWidth =
@@ -168,16 +187,22 @@ fun AppBottomDock(
                 bottomEnd = 16.dp,
             )
 
-        Surface(
-            shape = mainDockShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            shadowElevation = 0.dp,
-            tonalElevation = 0.dp,
+        Box(
             modifier =
                 Modifier
                     .wrapContentWidth()
                     .height(58.dp)
-                    .clip(mainDockShape),
+                    .wateryDockSurface(
+                        enabled = liquidGlassEnabled,
+                        backdrop = backdrop,
+                        shape = mainDockShape,
+                        surfaceColor =
+                            if (liquidGlassEnabled) {
+                                glassContainerColor
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            },
+                    ),
         ) {
             Row(
                 modifier = Modifier.padding(start = 8.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
@@ -191,6 +216,9 @@ fun AppBottomDock(
                         selected = selected,
                         selectedWidth = selectedItemWidth,
                         labelStyle = labelStyle,
+                        backdrop = backdrop,
+                        liquidGlassEnabled = liquidGlassEnabled,
+                        isDarkTheme = isDarkTheme,
                         onSelect = selectTab,
                     )
                 }
@@ -203,9 +231,19 @@ fun AppBottomDock(
         val isSettingsPressed by settingsInteractionSource.collectIsPressedAsState()
 
         val settingsPressScale by animateFloatAsState(
-            targetValue = if (isSettingsPressed) 0.90f else 1.0f,
+            targetValue =
+                when {
+                    !isSettingsPressed -> 1f
+                    liquidGlassEnabled -> 1.04f
+                    else -> 0.90f
+                },
             animationSpec = motionScheme.fastSpatialSpec(),
             label = "settingsPressScale",
+        )
+        val settingsPressProgress by animateFloatAsState(
+            targetValue = if (isSettingsPressed) 1f else 0f,
+            animationSpec = motionScheme.fastEffectsSpec(),
+            label = "settingsPressProgress",
         )
         val settingsContentColor by animateColorAsState(
             targetValue =
@@ -256,21 +294,32 @@ fun AppBottomDock(
             label = "settingsGearScale",
         )
 
-        Surface(
-            shape =
-                RoundedCornerShape(
-                    topStart = settingsCutCorner,
-                    bottomStart = settingsCutCorner,
-                    topEnd = 29.dp,
-                    bottomEnd = 29.dp,
-                ),
-            color = settingsSurfaceColor,
-            shadowElevation = 0.dp,
-            tonalElevation = 0.dp,
+        val settingsShape =
+            RoundedCornerShape(
+                topStart = settingsCutCorner,
+                bottomStart = settingsCutCorner,
+                topEnd = 29.dp,
+                bottomEnd = 29.dp,
+            )
+        Box(
             modifier =
                 Modifier
                     .height(58.dp)
-                    .width(settingsWidth),
+                    .width(settingsWidth)
+                    .wateryDockSurface(
+                        enabled = liquidGlassEnabled,
+                        backdrop = backdrop,
+                        shape = settingsShape,
+                        surfaceColor =
+                            if (liquidGlassEnabled) {
+                                settingsSurfaceColor.copy(alpha = if (isDarkTheme) 0.30f else 0.42f)
+                            } else {
+                                settingsSurfaceColor
+                            },
+                        compact = true,
+                        chromaticAberration = true,
+                        pressProgress = { settingsPressProgress },
+                    ),
         ) {
             Box(
                 modifier =
@@ -283,6 +332,7 @@ fun AppBottomDock(
                         .clickable(
                             interactionSource = settingsInteractionSource,
                             indication = null,
+                            role = Role.Button,
                         ) {
                             onItemClick()
                             if (isSettingsSelected) {
@@ -325,6 +375,9 @@ private fun AppBottomDockItem(
     selected: Boolean,
     selectedWidth: Dp,
     labelStyle: androidx.compose.ui.text.TextStyle,
+    backdrop: PlatformBackdrop,
+    liquidGlassEnabled: Boolean,
+    isDarkTheme: Boolean,
     onSelect: (BottomNavScreen) -> Unit,
 ) {
     val motionScheme = MaterialTheme.motionScheme
@@ -332,9 +385,19 @@ private fun AppBottomDockItem(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.92f else 1.0f,
+        targetValue =
+            when {
+                !isPressed -> 1f
+                liquidGlassEnabled -> 1.06f
+                else -> 0.92f
+            },
         animationSpec = motionScheme.fastSpatialSpec(),
         label = "dockPressScale",
+    )
+    val pressProgress by animateFloatAsState(
+        targetValue = if (isPressed) 1f else 0f,
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "dockPressProgress",
     )
     val contentColor by animateColorAsState(
         targetValue =
@@ -373,15 +436,29 @@ private fun AppBottomDockItem(
             Modifier
                 .height(44.dp)
                 .width(itemWidth)
-                .clip(CircleShape)
-                .background(pillBackgroundColor)
+                .wateryDockSurface(
+                    enabled = liquidGlassEnabled && selected,
+                    backdrop = backdrop,
+                    shape = CircleShape,
+                    surfaceColor =
+                        if (liquidGlassEnabled && selected) {
+                            pillColor.copy(alpha = if (isDarkTheme) 0.30f else 0.42f)
+                        } else {
+                            pillBackgroundColor
+                        },
+                    compact = true,
+                    chromaticAberration = true,
+                    pressProgress = { pressProgress },
+                )
                 .graphicsLayer {
                     scaleX = pressScale
                     scaleY = pressScale
                 }
-                .clickable(
+                .selectable(
+                    selected = selected,
                     interactionSource = interactionSource,
                     indication = null,
+                    role = Role.Tab,
                 ) { onSelect(screen) },
         contentAlignment = Alignment.Center,
     ) {
@@ -425,4 +502,53 @@ private fun AppBottomDockItem(
             }
         }
     }
+}
+
+private fun Modifier.wateryDockSurface(
+    enabled: Boolean,
+    backdrop: PlatformBackdrop,
+    shape: Shape,
+    surfaceColor: Color,
+    compact: Boolean = false,
+    chromaticAberration: Boolean = false,
+    pressProgress: () -> Float = { 0f },
+): Modifier {
+    if (!enabled) return clip(shape).background(surfaceColor)
+
+    return drawBackdrop(
+        backdrop = backdrop,
+        shape = { shape },
+        effects = {
+            val progress = pressProgress().coerceIn(0f, 1f)
+            val blurRadius = if (compact) 4f + 2f * progress else 6f + 3f * progress
+            val lensX = if (compact) 18f + 8f * progress else 30f + 10f * progress
+            val lensY = if (compact) 14f + 8f * progress else 24f + 8f * progress
+            vibrancy()
+            blur(blurRadius.dp.toPx())
+            lens(
+                lensX.dp.toPx(),
+                lensY.dp.toPx(),
+                chromaticAberration = chromaticAberration,
+            )
+        },
+        highlight = {
+            Highlight.Default.copy(alpha = 0.38f + 0.34f * pressProgress().coerceIn(0f, 1f))
+        },
+        shadow = {
+            Shadow(alpha = 0.18f + 0.18f * pressProgress().coerceIn(0f, 1f))
+        },
+        innerShadow = {
+            val progress = pressProgress().coerceIn(0f, 1f)
+            InnerShadow(
+                radius = (8f + 5f * progress).dp,
+                alpha = 0.30f + 0.32f * progress,
+            )
+        },
+        layerBlock = {
+            val scale = 1f + 0.018f * pressProgress().coerceIn(0f, 1f)
+            scaleX = scale
+            scaleY = scale
+        },
+        onDrawSurface = { drawRect(surfaceColor) },
+    )
 }

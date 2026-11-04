@@ -101,6 +101,7 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.toUri
+import com.kyant.backdrop.backdrops.layerBackdrop as kyantLayerBackdrop
 import com.maxrave.domain.data.player.GenericMediaItem
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
@@ -108,7 +109,6 @@ import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.expect.Orientation
 import com.maxrave.simpmusic.expect.currentOrientation
 import com.maxrave.simpmusic.expect.openUrl
-import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
 import com.maxrave.simpmusic.extension.copy
@@ -764,6 +764,8 @@ fun App(
                                 ) {
                                     AppBottomDock(
                                         navController = navController,
+                                        backdrop = backdrop,
+                                        liquidGlassEnabled = isLiquidGlassEnabled == TRUE,
                                         showAnalyticsTab = showAnalyticsTab,
                                         showMixForYouTab = showMixForYouTab,
                                         reloadDestinationIfNeeded = reloadDestination,
@@ -806,6 +808,8 @@ fun App(
                                     )
                                     AppBottomDock(
                                         navController = navController,
+                                        backdrop = backdrop,
+                                        liquidGlassEnabled = isLiquidGlassEnabled == TRUE,
                                         showAnalyticsTab = showAnalyticsTab,
                                         showMixForYouTab = showMixForYouTab,
                                         reloadDestinationIfNeeded = reloadDestination,
@@ -821,7 +825,7 @@ fun App(
                         .fillMaxSize()
                         .then(
                             if (isLiquidGlassEnabled == TRUE && !isTablet) {
-                                Modifier.layerBackdrop(backdrop)
+                                Modifier.kyantLayerBackdrop(backdrop)
                             } else {
                                 Modifier
                             },
@@ -868,7 +872,7 @@ fun App(
                                             isTablet &&
                                             !isInFullscreen
                                         ) {
-                                            Modifier.layerBackdrop(backdrop)
+                                            Modifier.kyantLayerBackdrop(backdrop)
                                         } else {
                                             Modifier
                                         },
