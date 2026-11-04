@@ -20,7 +20,7 @@ fun Modifier.layerBackdrop(backdrop: PlatformBackdrop): Modifier = this
 
 @Composable
 fun rememberBackdrop(color: Color): PlatformBackdrop =
-    rememberLayerBackdrop()
+    rememberLayerBackdrop { }
 
 fun Modifier.drawBackdropCustomShape(
     backdrop: PlatformBackdrop,
