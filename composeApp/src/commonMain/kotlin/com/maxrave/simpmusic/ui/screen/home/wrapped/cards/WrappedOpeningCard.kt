@@ -22,10 +22,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.maxrave.simpmusic.ui.component.expressive.rememberGoogleSansFlexDisplayFamily
 import com.maxrave.simpmusic.ui.screen.home.wrapped.WrappedTokens
 import com.maxrave.simpmusic.ui.screen.home.wrapped.formatCount
 import com.maxrave.simpmusic.viewModel.WrappedYear
@@ -98,16 +100,15 @@ fun WrappedOpeningCard(
  * This is the one place the card steps outside the type scale, and it has to: the scale tops out at
  * 25sp, which is a list heading, not the object an opening card is built around. So it takes
  * `titleLarge` and copies a size onto it — the app's own idiom for an oversized figure, live at
- * `ListenTogetherScreen.kt:482`. `titleLarge` and not `displayLarge` because `titleLarge` is
- * already Bold in the title colour, so a numeral this size needs neither a weight nor a colour
- * argument; `displayLarge` in this app is 20sp Normal in *body* colour, and copying a size onto it
- * would give a grey, light hero that has to be argued back to white by hand.
+ * `ListenTogetherScreen.kt:482`. `titleLarge` supplies the title colour while the display font
+ * deliberately overrides family and weight; `displayLarge` in this app uses body colour.
  *
  * It autosizes down because "2026" at this size is only barely inside a 390dp phone and a narrower
  * window would clip it — a hero figure shrinks, it never gets cut.
  */
 @Composable
 private fun YearFigure(year: Int) {
+    val displayFont = rememberGoogleSansFlexDisplayFamily(opticalSize = 112f, width = 115f)
     BasicText(
         text = year.toString(),
         maxLines = 1,
@@ -115,6 +116,8 @@ private fun YearFigure(year: Int) {
         style =
             MaterialTheme.typography.titleLarge.copy(
                 fontSize = YEAR_FIGURE_SIZE,
+                fontFamily = displayFont,
+                fontWeight = FontWeight.Black,
                 // In em, so a year that had to shrink keeps the same optical leading.
                 lineHeight = 0.80.em,
                 letterSpacing = (-0.055).em,

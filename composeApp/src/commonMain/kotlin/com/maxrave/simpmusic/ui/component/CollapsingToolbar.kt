@@ -72,6 +72,7 @@ import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.rgbFactor
 import com.maxrave.simpmusic.extension.smoothScrimBrush
 import com.maxrave.simpmusic.extension.toSquareThumbnailUrl
+import com.maxrave.simpmusic.ui.component.expressive.rememberGoogleSansFlexDisplayFamily
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import kotlinx.coroutines.flow.collectLatest
@@ -388,11 +389,13 @@ private fun Title(
 ) {
     var titleHeightPx by remember { mutableFloatStateOf(0f) }
     var titleWidthPx by remember { mutableFloatStateOf(0f) }
+    val displayFont = rememberGoogleSansFlexDisplayFamily(opticalSize = 30f, width = 105f)
 
     Text(
         text = title,
         fontSize = 30.sp, // Reduced from 48.sp — still bold and prominent, fits longer names
-        fontWeight = FontWeight.Bold,
+        fontFamily = displayFont,
+        fontWeight = FontWeight.Black,
         color = Color.White,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

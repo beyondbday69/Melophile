@@ -15,9 +15,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.maxrave.simpmusic.ui.component.expressive.rememberGoogleSansFlexDisplayFamily
 import com.maxrave.simpmusic.ui.screen.home.wrapped.WrappedTokens
 import com.maxrave.simpmusic.ui.screen.home.wrapped.formatCount
 import com.maxrave.simpmusic.ui.screen.home.wrapped.wholeDays
@@ -79,6 +81,7 @@ fun WrappedMinutesCard(
 @Composable
 private fun MinutesBand(wrapped: WrappedYear) {
     val ground = MaterialTheme.colorScheme.background
+    val displayFont = rememberGoogleSansFlexDisplayFamily(opticalSize = 106f, width = 115f)
     Box(Modifier.fillMaxWidth()) {
         WrappedArtwork(
             url = wrapped.topTracks.firstOrNull()?.song?.thumbnails,
@@ -102,12 +105,13 @@ private fun MinutesBand(wrapped: WrappedYear) {
                         minFontSize = MINUTES_FIGURE_MIN,
                         maxFontSize = MINUTES_FIGURE_SIZE,
                     ),
-                // `titleLarge` and not `displayLarge`: it is already Bold in the title colour, so
-                // the one thing this figure needs from the card is its size. See the same note on
-                // card 01's YearFigure.
+                // `titleLarge` supplies the title colour; the display family and weight are
+                // deliberately overridden for this hero figure. See card 01's YearFigure.
                 style =
                     MaterialTheme.typography.titleLarge.copy(
                         fontSize = MINUTES_FIGURE_SIZE,
+                        fontFamily = displayFont,
+                        fontWeight = FontWeight.Black,
                         lineHeight = MINUTES_FIGURE_LINE_HEIGHT,
                         letterSpacing = (-0.045).em,
                     ),

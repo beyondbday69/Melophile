@@ -51,10 +51,28 @@ import kotlin.math.roundToInt
 
 /**
  * Expected platform font-family builder with variable font settings.
- * On Android (API 26+), maps to variable font variationSettings (FontVariation.weight / width).
+ * On Android (API 26+), maps to variable font variationSettings.
  */
 @Composable
-expect fun rememberExpressiveFontFamily(weight: Int, width: Float? = null): FontFamily
+expect fun rememberExpressiveFontFamily(
+    weight: Int,
+    width: Float? = null,
+    slant: Float = 0f,
+    opticalSize: Float? = null,
+): FontFamily
+
+/** Google Sans Flex display cut used only for short, high-emphasis hero text. */
+@Composable
+fun rememberGoogleSansFlexDisplayFamily(
+    opticalSize: Float,
+    width: Float = 110f,
+): FontFamily =
+    rememberExpressiveFontFamily(
+        weight = 900,
+        width = width,
+        slant = -10f,
+        opticalSize = opticalSize,
+    )
 
 /**
  * Expected platform check for reduced motion / disabled animations.

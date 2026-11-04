@@ -100,6 +100,7 @@ import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.heartBurst
 import com.maxrave.simpmusic.ui.component.rememberHeartBurstState
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
+import com.maxrave.simpmusic.ui.component.expressive.rememberGoogleSansFlexDisplayFamily
 import com.maxrave.simpmusic.ui.icon.AddCircleOutline
 import com.maxrave.simpmusic.ui.icon.CheckCircle
 import com.maxrave.simpmusic.ui.icon.Favorite
@@ -678,6 +679,7 @@ internal fun ExpressiveTrackInfoRow(
     showCanvasThumbnail: Boolean = true,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val displayFont = rememberGoogleSansFlexDisplayFamily(opticalSize = 22f, width = 105f)
     Row(
         modifier =
             Modifier
@@ -729,7 +731,8 @@ internal fun ExpressiveTrackInfoRow(
                 style =
                     typo().titleLarge.copy(
                         fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontFamily = displayFont,
+                        fontWeight = FontWeight.Black,
                         letterSpacing = (-0.3f).sp,
                         lineHeight = 28.sp,
                     ),

@@ -125,6 +125,7 @@ import com.maxrave.simpmusic.ui.component.OfflineErrorState
 import com.maxrave.simpmusic.ui.component.QuickPicksItem
 import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.component.ShareSavedLyricsDialog
+import com.maxrave.simpmusic.ui.component.expressive.rememberGoogleSansFlexDisplayFamily
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.icon.Groups
 import com.maxrave.simpmusic.ui.icon.History
@@ -143,7 +144,6 @@ import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
 import com.maxrave.simpmusic.ui.theme.desktopPanelDark
-import com.maxrave.simpmusic.ui.theme.googleSansFlexFamily
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.HomeViewModel
 import com.maxrave.simpmusic.viewModel.ListState
@@ -736,7 +736,7 @@ fun HomeScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeTopAppBar(navController: NavController) {
-    val googleSans = googleSansFlexFamily()
+    val googleSansDisplay = rememberGoogleSansFlexDisplayFamily(opticalSize = 32f)
 
     Row(
         modifier =
@@ -755,8 +755,8 @@ fun HomeTopAppBar(navController: NavController) {
             text = stringResource(Res.string.home),
             style =
                 TextStyle(
-                    fontFamily = googleSans,
-                    fontWeight = FontWeight.Bold,
+                    fontFamily = googleSansDisplay,
+                    fontWeight = FontWeight.Black,
                     fontSize = 32.sp,
                     letterSpacing = (-0.8).sp,
                     color = MaterialTheme.colorScheme.onBackground,

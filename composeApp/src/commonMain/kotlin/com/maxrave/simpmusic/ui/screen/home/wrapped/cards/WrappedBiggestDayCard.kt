@@ -18,10 +18,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.maxrave.domain.data.entities.SongEntity
+import com.maxrave.simpmusic.ui.component.expressive.rememberGoogleSansFlexDisplayFamily
 import com.maxrave.simpmusic.ui.screen.home.analytics.monthShortName
 import com.maxrave.simpmusic.ui.screen.home.wrapped.WrappedTokens
 import com.maxrave.simpmusic.ui.screen.home.wrapped.formatCount
@@ -55,6 +57,7 @@ fun WrappedBiggestDayCard(
     // absent — but the parameter is the whole year, so the card answers for it rather than
     // assuming it away.
     val day = wrapped.biggestDay ?: return
+    val displayFont = rememberGoogleSansFlexDisplayFamily(opticalSize = 72f, width = 115f)
 
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Spacer(Modifier.height(CARD_TOP_GAP))
@@ -66,11 +69,13 @@ fun WrappedBiggestDayCard(
         Spacer(Modifier.weight(1.60f))
         Text(
             text = "${day.date.day}\n${monthShortName(day.date.month)}",
-            // The card's hero, and its one named size. `titleLarge` already carries Bold and the
-            // scale's title colour, so blowing it up needs no other argument.
+            // The card's hero, and its one named size. `titleLarge` supplies the title colour;
+            // the display family and weight are deliberately overridden.
             style =
                 MaterialTheme.typography.titleLarge.copy(
                     fontSize = DATE_FIGURE_SIZE,
+                    fontFamily = displayFont,
+                    fontWeight = FontWeight.Black,
                     lineHeight = DATE_FIGURE_LINE_HEIGHT,
                     letterSpacing = HERO_LETTER_SPACING,
                 ),
