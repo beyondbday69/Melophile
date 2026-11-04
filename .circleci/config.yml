@@ -29,13 +29,13 @@ jobs:
       - run:
           name: Configure build environment
           command: |
-            cat > local.properties <<EOF
-            sdk.dir=$ANDROID_HOME
-            SENTRY_DSN=""
-            SENTRY_AUTH_TOKEN=
-            LASTFM_API_KEY=
-            LASTFM_SECRET=
-            EOF
+            printf '%s\n' \
+              "sdk.dir=$ANDROID_HOME" \
+              'SENTRY_DSN=""' \
+              'SENTRY_AUTH_TOKEN=' \
+              'LASTFM_API_KEY=' \
+              'LASTFM_SECRET=' \
+              > local.properties
 
             BUILD_NUM="${CIRCLE_BUILD_NUM:-0}"
             TIMESTAMP="$(date -u +'%Y%m%d%H%M')"
