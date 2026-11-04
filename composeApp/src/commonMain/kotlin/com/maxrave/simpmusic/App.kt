@@ -765,7 +765,6 @@ fun App(
                                     AppBottomDock(
                                         navController = navController,
                                         showAnalyticsTab = showAnalyticsTab,
-                                        showMixForYouTab = showMixForYouTab,
                                         reloadDestinationIfNeeded = reloadDestination,
                                         onItemClick = { isShowNowPlaylistScreen = false },
                                     )
@@ -807,7 +806,6 @@ fun App(
                                     AppBottomDock(
                                         navController = navController,
                                         showAnalyticsTab = showAnalyticsTab,
-                                        showMixForYouTab = showMixForYouTab,
                                         reloadDestinationIfNeeded = reloadDestination,
                                         onItemClick = { isShowNowPlaylistScreen = false },
                                     )

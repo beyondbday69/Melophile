@@ -55,7 +55,6 @@ import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.SettingsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDestination
-import com.maxrave.simpmusic.ui.navigation.destination.library.MixForYouDestination
 import com.maxrave.simpmusic.ui.navigation.destination.search.SearchDestination
 import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
@@ -72,19 +71,17 @@ fun AppBottomDock(
     startDestination: Any = HomeDestination,
     navController: NavController,
     showAnalyticsTab: Boolean = false,
-    showMixForYouTab: Boolean = false,
     reloadDestinationIfNeeded: (KClass<*>) -> Unit = { _ -> },
     onItemClick: () -> Unit = {},
 ) {
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
 
     val bottomNavScreens =
-        remember(showAnalyticsTab, showMixForYouTab) {
+        remember(showAnalyticsTab) {
             listOfNotNull(
                 BottomNavScreen.Home,
                 BottomNavScreen.Search,
                 BottomNavScreen.Library,
-                BottomNavScreen.MixForYou.takeIf { showMixForYouTab },
                 BottomNavScreen.Analytics.takeIf { showAnalyticsTab },
             )
         }
@@ -99,7 +96,6 @@ fun AppBottomDock(
                 is SearchDestination -> BottomNavScreen.Search.ordinal
                 is LibraryDestination -> BottomNavScreen.Library.ordinal
                 is AnalyticsDestination -> BottomNavScreen.Analytics.ordinal
-                is MixForYouDestination -> BottomNavScreen.MixForYou.ordinal
                 else -> BottomNavScreen.Home.ordinal
             }
         )
