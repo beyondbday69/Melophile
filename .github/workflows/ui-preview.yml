@@ -112,13 +112,14 @@ jobs:
             --prerelease || true
 
       - name: Deploy Live In-Browser Preview (Appetize.io)
+        continue-on-error: true
         env:
           APPETIZE_TOKEN: ${{ secrets.APPETIZE_API_TOKEN }}
           APPETIZE_PUBLIC_KEY: "xlbp5fcq67yo5d2amk2rqqcasi"
         run: |
           if [ -z "$APPETIZE_TOKEN" ]; then
-            echo "::error::APPETIZE_API_TOKEN is not configured. Add a current Appetize API token in repository secrets."
-            exit 1
+            echo "::warning::APPETIZE_API_TOKEN is not configured; skipping browser preview deployment."
+            exit 0
           fi
 
           APK_FILE="${{ env.PRIMARY_APK }}"

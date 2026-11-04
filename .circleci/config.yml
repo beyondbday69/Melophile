@@ -1,0 +1,89 @@
+version: 2.1
+
+jobs:
+  build-apk:
+    docker:
+      - image: cimg/android:2026.10
+    resource_class: large
+    environment:
+      GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.workers.max=2
+    steps:
+      - checkout
+
+      - run:
+          name: Checkout core submodule
+          command: |
+            git submodule sync --recursive
+            git submodule update --init --recursive
+
+      - restore_cache:
+          keys:
+            - gradle-v2-{{ checksum "gradle/wrapper/gradle-wrapper.properties" }}-{{ checksum "gradle/libs.versions.toml" }}
+            - gradle-v2-{{ checksum "gradle/wrapper/gradle-wrapper.properties" }}-
+            - gradle-v2-
+
+      - run:
+          name: Install Android SDK 37
+          command: sdkmanager "platform-tools" "platforms;android-37"
+
+      - run:
+          name: Configure build environment
+          command: |
+            cat > local.properties <<EOF
+            sdk.dir=$ANDROID_HOME
+            SENTRY_DSN=""
+            SENTRY_AUTH_TOKEN=
+            LASTFM_API_KEY=
+            LASTFM_SECRET=
+            EOF
+
+            BUILD_NUM="${CIRCLE_BUILD_NUM:-0}"
+            TIMESTAMP="$(date -u +'%Y%m%d%H%M')"
+            echo "export APP_VERSION_CODE=$((69000 + BUILD_NUM))" >> "$BASH_ENV"
+            echo "export APP_VERSION_NAME=2.2.0-circle-b${BUILD_NUM}-${TIMESTAMP}" >> "$BASH_ENV"
+
+      - run:
+          name: Export library definitions
+          command: ./gradlew exportLibraryDefinitions --no-daemon
+
+      - run:
+          name: Assemble release APK
+          no_output_timeout: 30m
+          command: |
+            ./gradlew :androidApp:assembleRelease \
+              -PversionCode="$APP_VERSION_CODE" \
+              -PversionName="$APP_VERSION_NAME" \
+              -x lint -x test -x lintVitalRelease -x lintVitalAnalyzeRelease \
+              --no-daemon
+
+      - run:
+          name: Collect APK
+          command: |
+            mkdir -p circleci-apk
+            SRC_APK="$(find androidApp/build/outputs/apk/release -type f -name '*.apk' | sort | head -n 1)"
+            if [ -z "$SRC_APK" ]; then
+              echo "No release APK was produced" >&2
+              exit 1
+            fi
+            OUTPUT="circleci-apk/SimpMusic-${APP_VERSION_NAME}-arm64-v8a.apk"
+            cp "$SRC_APK" "$OUTPUT"
+            sha256sum "$OUTPUT" > "$OUTPUT.sha256"
+
+      - save_cache:
+          key: gradle-v2-{{ checksum "gradle/wrapper/gradle-wrapper.properties" }}-{{ checksum "gradle/libs.versions.toml" }}
+          paths:
+            - ~/.gradle/caches
+            - ~/.gradle/wrapper
+            - ~/.konan
+
+      - store_artifacts:
+          path: circleci-apk
+          destination: apk
+
+workflows:
+  build-main-apk:
+    jobs:
+      - build-apk:
+          filters:
+            branches:
+              only: main
