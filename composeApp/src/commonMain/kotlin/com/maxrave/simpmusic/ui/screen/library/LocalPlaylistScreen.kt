@@ -1,65 +1,39 @@
 package com.maxrave.simpmusic.ui.screen.library
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.ui.unit.IntOffset
-import com.maxrave.domain.repository.SongRepository
-import com.maxrave.domain.utils.connectArtists
-import com.maxrave.simpmusic.ui.component.AudioPlayingIndicator
-import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
-import com.maxrave.simpmusic.ui.icon.QueueMusic
-import kotlin.math.roundToInt
-import kotlinx.coroutines.flow.mapNotNull
-import simpmusic.composeapp.generated.resources.add_to_queue
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -80,34 +54,27 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import com.maxrave.simpmusic.ui.component.DownloadingIndicator
 import com.maxrave.simpmusic.ui.component.expressive.ExpressiveCoverColors
 import com.maxrave.simpmusic.ui.component.expressive.ExpressivePlaylistCover
 import com.maxrave.simpmusic.ui.component.expressive.MaterialShapePreset
 import com.maxrave.simpmusic.ui.component.expressive.PlaylistCoverCustomizerSheet
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderActions
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderDownloadButton
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderGroupButton
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderIconButton
 import com.maxrave.simpmusic.ui.component.expressive.rememberPlaylistBackgroundColor
 import com.maxrave.simpmusic.ui.icon.Album
 import com.maxrave.simpmusic.ui.icon.Check
 import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.DragHandle
 import com.maxrave.simpmusic.ui.icon.Search
-import com.maxrave.simpmusic.ui.icon.Sync
-import com.maxrave.simpmusic.ui.icon.Tune
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBar
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -115,6 +82,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -131,7 +99,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -139,21 +106,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -165,8 +124,6 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import coil3.toBitmap
-import com.kyant.backdrop.highlight.Highlight
 import com.kmpalette.rememberPaletteState
 import com.maxrave.common.LOCAL_PLAYLIST_ID
 import com.maxrave.domain.data.entities.DownloadState
@@ -178,14 +135,11 @@ import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.BackHandler
-import com.maxrave.simpmusic.expect.ui.layerBackdrop
-import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.expect.ui.toImageBitmap
 import com.maxrave.simpmusic.extension.artworkScrimBrush
 import com.maxrave.simpmusic.extension.displayNameRes
 import com.maxrave.simpmusic.extension.getColorFromPalette
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
-import com.maxrave.simpmusic.extension.toImmersiveBackground
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.SearchBarExit
 import com.maxrave.simpmusic.ui.component.SearchBarEnter
@@ -194,7 +148,6 @@ import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.rememberSurfaceDarkColors
 import com.maxrave.simpmusic.ui.component.DraggableItem
 import com.maxrave.simpmusic.ui.component.EndOfPage
-import com.maxrave.simpmusic.ui.component.LiquidGlassIconButton
 import com.maxrave.simpmusic.ui.component.LoadingDialog
 import com.maxrave.simpmusic.ui.component.LocalPlaylistBottomSheet
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
@@ -205,24 +158,13 @@ import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
 import com.maxrave.simpmusic.ui.component.selection.rememberSongSelectionState
 import com.maxrave.simpmusic.ui.component.SortPlaylistBottomSheet
 import com.maxrave.simpmusic.ui.component.SuggestItems
-import com.maxrave.simpmusic.ui.component.liquidGlass
-import com.maxrave.simpmusic.ui.component.painterPlaylistThumbnail
-import com.maxrave.simpmusic.ui.component.playlistTitleGradient
 import com.maxrave.simpmusic.ui.component.rememberDragDropState
 import com.maxrave.simpmusic.ui.icon.ArrowBack
 import com.maxrave.simpmusic.ui.icon.Delete
-import com.maxrave.simpmusic.ui.icon.DownloadForOffline
 import com.maxrave.simpmusic.ui.icon.MoreVert
-import com.maxrave.simpmusic.ui.icon.Pause
-import com.maxrave.simpmusic.ui.icon.PlayArrow
-import com.maxrave.simpmusic.ui.icon.Shuffle
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.Sort
 import com.maxrave.simpmusic.ui.icon.TipsAndUpdates
-import androidx.compose.foundation.LocalIndication
-import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
-import com.maxrave.simpmusic.ui.theme.appAccent
-import com.maxrave.simpmusic.ui.theme.appBlack
 import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.LocalPlaylistUIEvent
@@ -239,20 +181,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.format
-import kotlinx.datetime.format.MonthNames
-import kotlinx.datetime.format.char
 import org.jetbrains.compose.resources.getString
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
-import simpmusic.composeapp.generated.resources.album_length
-import simpmusic.composeapp.generated.resources.baseline_downloaded
 import simpmusic.composeapp.generated.resources.cancel
-import simpmusic.composeapp.generated.resources.created_at
 import simpmusic.composeapp.generated.resources.downloaded
 import simpmusic.composeapp.generated.resources.downloading
 import simpmusic.composeapp.generated.resources.no_results_found
@@ -262,11 +196,9 @@ import simpmusic.composeapp.generated.resources.remove_from_playlist
 import simpmusic.composeapp.generated.resources.sort_by
 import simpmusic.composeapp.generated.resources.suggest
 import simpmusic.composeapp.generated.resources.sync_playlist_warning
-import simpmusic.composeapp.generated.resources.synced_playlist_cannot_change_order
 import simpmusic.composeapp.generated.resources.unsync_playlist_warning
 import simpmusic.composeapp.generated.resources.warning
 import simpmusic.composeapp.generated.resources.yes
-import simpmusic.composeapp.generated.resources.your_playlist
 import simpmusic.composeapp.generated.resources.search
 import simpmusic.composeapp.generated.resources.search_min_characters
 import simpmusic.composeapp.generated.resources.search_songs_in_playlist
@@ -721,7 +653,7 @@ fun LocalPlaylistScreen(
                                             .windowInsetsPadding(WindowInsets.statusBars),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    ExpressiveTopBarIconButton(
+                                    PlaylistHeaderIconButton(
                                         imageVector = SimpIcons.ArrowBack,
                                         contentDescription = "Back",
                                         onClick = { navController.navigateUp() },
@@ -733,7 +665,7 @@ fun LocalPlaylistScreen(
                                     ) {
                                         // AI Suggestion button (when synced with YouTube)
                                         if (shouldShowSuggestButton) {
-                                            ExpressiveTopBarGroupButton(
+                                            PlaylistHeaderGroupButton(
                                                 contentDescription = "AI suggestions",
                                                 onClick = { shouldShowSuggestions = !shouldShowSuggestions },
                                                 isFirst = true,
@@ -762,7 +694,7 @@ fun LocalPlaylistScreen(
                                         }
 
                                         // Download in playlist
-                                        ExpressiveTopBarDownloadButton(
+                                        PlaylistHeaderDownloadButton(
                                             downloadState = downloadState,
                                             onClick = onDownloadClick,
                                             isFirst = !shouldShowSuggestButton,
@@ -770,7 +702,7 @@ fun LocalPlaylistScreen(
                                         )
 
                                         // Search in playlist
-                                        ExpressiveTopBarGroupButton(
+                                        PlaylistHeaderGroupButton(
                                             contentDescription = "Search in playlist",
                                             onClick = { showSearchBar = true },
                                             isFirst = false,
@@ -784,7 +716,7 @@ fun LocalPlaylistScreen(
                                         }
 
                                         // More options
-                                        ExpressiveTopBarGroupButton(
+                                        PlaylistHeaderGroupButton(
                                             contentDescription = "More",
                                             onClick = onPlaylistMoreClick,
                                             isFirst = false,
@@ -891,7 +823,7 @@ fun LocalPlaylistScreen(
                                             )
                                             Spacer(modifier = Modifier.height(20.dp))
                                             val isThisPlaying = isPlaying && playingPlaylistId == LOCAL_PLAYLIST_ID + uiState.id
-                                            LocalPlaylistHeaderActions(
+                                            PlaylistHeaderActions(
                                                 isThisPlaying = isThisPlaying,
                                                 onShuffle = { viewModel.onUIEvent(LocalPlaylistUIEvent.ShuffleClick) },
                                                 onPlay = {
@@ -905,12 +837,11 @@ fun LocalPlaylistScreen(
                                                     Modifier
                                                         .fillMaxWidth()
                                                         .padding(vertical = 8.dp),
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                                             )
                                         }
                                     }
                                 }
-                                ExpressiveTopBarIconButton(
+                                PlaylistHeaderIconButton(
                                     imageVector = SimpIcons.ArrowBack,
                                     contentDescription = "Back",
                                     onClick = { navController.navigateUp() },
@@ -930,7 +861,7 @@ fun LocalPlaylistScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     if (shouldShowSuggestButton) {
-                                        ExpressiveTopBarGroupButton(
+                                        PlaylistHeaderGroupButton(
                                             contentDescription = "AI suggestions",
                                             onClick = { shouldShowSuggestions = !shouldShowSuggestions },
                                             isFirst = true,
@@ -957,13 +888,13 @@ fun LocalPlaylistScreen(
                                             )
                                         }
                                     }
-                                    ExpressiveTopBarDownloadButton(
+                                    PlaylistHeaderDownloadButton(
                                         downloadState = downloadState,
                                         onClick = onDownloadClick,
                                         isFirst = !shouldShowSuggestButton,
                                         isLast = false,
                                     )
-                                    ExpressiveTopBarGroupButton(
+                                    PlaylistHeaderGroupButton(
                                         contentDescription = "Search in playlist",
                                         onClick = { showSearchBar = true },
                                         isFirst = false,
@@ -975,7 +906,7 @@ fun LocalPlaylistScreen(
                                             modifier = Modifier.size(22.dp),
                                         )
                                     }
-                                    ExpressiveTopBarGroupButton(
+                                    PlaylistHeaderGroupButton(
                                         contentDescription = "More",
                                         onClick = onPlaylistMoreClick,
                                         isFirst = false,
@@ -996,10 +927,10 @@ fun LocalPlaylistScreen(
                                     .fillMaxWidth()
                                     .wrapContentHeight(),
                         ) {
-                            Column(Modifier.padding(horizontal = 20.dp)) {
+                            Column(Modifier.padding(horizontal = 32.dp)) {
                                 if (isPortrait) {
                                     val isThisPlaying = isPlaying && playingPlaylistId == LOCAL_PLAYLIST_ID + uiState.id
-                                    LocalPlaylistHeaderActions(
+                                    PlaylistHeaderActions(
                                         isThisPlaying = isThisPlaying,
                                         onShuffle = { viewModel.onUIEvent(LocalPlaylistUIEvent.ShuffleClick) },
                                         onPlay = {
@@ -1013,7 +944,6 @@ fun LocalPlaylistScreen(
                                             Modifier
                                                 .fillMaxWidth()
                                                 .padding(vertical = 8.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                                     )
                                 }
 
@@ -1161,24 +1091,24 @@ fun LocalPlaylistScreen(
             if (item != null) {
                 val isThisSongPlaying = playingTrack?.videoId == item.videoId && isPlaying
                 val content = @Composable { mod: Modifier ->
-                    LocalPlaylistTrackItem(
-                        song = item,
-                        index = index,
+                    SongFullWidthItems(
+                        songEntity = item,
+                        forceDark = false,
                         isPlaying = isThisSongPlaying,
-                        isReordering = changingOrder,
+                        shouldShowDragHandle = changingOrder,
                         selectionMode = selectionState.isActive,
                         isSelected = selectionState.isSelected(item.videoId),
-                        onItemClick = {
+                        onClickListener = {
                             Logger.w("PlaylistScreen", "index: $index")
                             onPlaylistItemClick(it)
                         },
-                        onMoreClick = { onItemMoreClick(it) },
-                        onAddToQueue = {
+                        onMoreClickListener = if (changingOrder) null else ({ onItemMoreClick(it) }),
+                        onAddToQueue = if (changingOrder) null else ({
                             sharedViewModel.addListToQueue(
                                 arrayListOf(item.toTrack()),
                             )
-                        },
-                        onLongClick = if (changingOrder) null else ({ selectionState.start(it) }),
+                        }),
+                        onLongClick = if (changingOrder || selectionState.isActive) null else ({ selectionState.start(it) }),
                         onSelectToggle = { selectionState.toggle(it) },
                         modifier = mod,
                     )
@@ -1258,27 +1188,6 @@ fun LocalPlaylistScreen(
         item {
             EndOfPage()
         }
-    }
-    AnimatedVisibility(
-        visible = selectionState.isActive,
-        enter = fadeIn() + slideInVertically(),
-        exit = fadeOut() + slideOutVertically(),
-    ) {
-        SongSelectionTopAppBar(
-            state = selectionState,
-            onSelectAll = {
-                // peek() rather than get(): reading an item is what asks Paging to load its page,
-                // and select-all must not drag the whole playlist into memory.
-                selectionState.toggleSelectAll(
-                    (0 until trackPagingItems.itemCount).mapNotNull {
-                        trackPagingItems.peek(it)?.first?.videoId
-                    },
-                )
-            },
-            onOpenActions = { showSelectionSheet = true },
-            modifier =
-                Modifier.background(playlistBg),
-        )
     }
     if (showSelectionSheet) {
         val selectedIds = selectionState.selected.toList()
@@ -1442,17 +1351,6 @@ fun LocalPlaylistScreen(
         val searchFocusRequester = remember { FocusRequester() }
         val keyboardController = LocalSoftwareKeyboardController.current
         var searchSettled by remember { mutableStateOf(false) }
-        var searchFocused by remember { mutableStateOf(false) }
-        val searchBarColor by animateColorAsState(
-            targetValue =
-                if (searchFocused) {
-                    MaterialTheme.colorScheme.surfaceContainerHighest
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
-                },
-            animationSpec = tween(durationMillis = 180),
-            label = "playlistSearchBarColor",
-        )
 
         // The view model debounces queries by 250 ms. Wait a little longer before
         // declaring "no results" so the empty state never flashes mid-query.
@@ -1477,69 +1375,72 @@ fun LocalPlaylistScreen(
                     .background(playlistBg)
                     .imePadding(),
         ) {
-            // Material 3 full-screen search: the back action sits inside the
-            // field, so the bar uses the whole window width instead of being
-            // squeezed next to a separate button.
-            SearchBar(
-                inputField = {
-                    SearchBarDefaults.InputField(
-                        query = searchQuery,
-                        onQueryChange = { viewModel.setSearchQuery(it) },
-                        onSearch = { keyboardController?.hide() },
-                        expanded = false,
-                        onExpandedChange = {},
-                        placeholder = {
-                            Text(
-                                text = stringResource(Res.string.search),
-                                style = typo().bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        },
-                        leadingIcon = {
-                            IconButton(
-                                onClick = {
-                                    showSearchBar = false
-                                    viewModel.setSearchQuery("")
-                                    keyboardController?.hide()
-                                },
-                            ) {
-                                Icon(
-                                    imageVector = SimpIcons.ArrowBack,
-                                    contentDescription = "Close search",
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-                        },
-                        trailingIcon = {
-                            AnimatedVisibility(visible = searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { viewModel.setSearchQuery("") }) {
-                                    Icon(
-                                        imageVector = SimpIcons.Close,
-                                        contentDescription = "Clear search",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        },
-                    )
-                },
-                expanded = false,
-                onExpandedChange = {},
-                // No explicit height here: the collapsed M3 SearchBar is 64dp tall
-                // (a 56dp input field plus 8dp of internal top padding). Forcing
-                // 56dp clips the field.
+            Row(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.statusBars)
-                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 10.dp)
-                        .focusRequester(searchFocusRequester)
-                        .onFocusChanged { searchFocused = it.isFocused },
-                shape = RoundedCornerShape(28.dp),
-                colors = SearchBarDefaults.colors(containerColor = searchBarColor),
-                windowInsets = WindowInsets(0, 0, 0, 0),
-                content = {},
-            )
+                        .padding(16.dp)
+                        .windowInsetsPadding(WindowInsets.statusBars),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PlaylistHeaderIconButton(
+                    imageVector = SimpIcons.ArrowBack,
+                    contentDescription = "Back",
+                    onClick = {
+                        showSearchBar = false
+                        viewModel.setSearchQuery("")
+                        keyboardController?.hide()
+                    },
+                )
+                SearchBar(
+                    modifier =
+                        Modifier
+                            .padding(horizontal = 12.dp)
+                            .weight(1f)
+                            .focusRequester(searchFocusRequester),
+                    colors = SearchBarDefaults.colors().copy(containerColor = Color.Transparent),
+                    inputField = {
+                        CompositionLocalProvider(LocalTextStyle provides typo().bodySmall) {
+                            SearchBarDefaults.InputField(
+                                query = searchQuery,
+                                onQueryChange = { viewModel.setSearchQuery(it) },
+                                onSearch = { keyboardController?.hide() },
+                                expanded = false,
+                                onExpandedChange = {},
+                                placeholder = {
+                                    Text(
+                                        text = stringResource(Res.string.search),
+                                        style = typo().bodyMedium,
+                                    )
+                                },
+                                trailingIcon = {
+                                    if (searchQuery.isNotEmpty()) {
+                                        IconButton(onClick = { viewModel.setSearchQuery("") }) {
+                                            Icon(
+                                                imageVector = SimpIcons.Close,
+                                                contentDescription = "Clear search",
+                                            )
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    },
+                    expanded = false,
+                    onExpandedChange = {},
+                    windowInsets = WindowInsets(0, 0, 0, 0),
+                    content = {},
+                )
+                PlaylistHeaderIconButton(
+                    imageVector = SimpIcons.Close,
+                    contentDescription = "Close search",
+                    onClick = {
+                        showSearchBar = false
+                        viewModel.setSearchQuery("")
+                        keyboardController?.hide()
+                    },
+                )
+            }
 
             val trimmedQuery = searchQuery.trim()
             when {
@@ -1570,24 +1471,23 @@ fun LocalPlaylistScreen(
                                     ),
                             )
                         }
-                        itemsIndexed(
+                        items(
                             searchResults,
-                            key = { _, (song, pair) -> song.videoId + "_" + pair.position },
-                            contentType = { _, _ -> "search-song" },
-                        ) { index, (song, _) ->
+                            key = { (song, pair) -> song.videoId + "_" + pair.position },
+                            contentType = { "search-song" },
+                        ) { (song, _) ->
                             val isThisSongPlaying = playingTrack?.videoId == song.videoId && isPlaying
-                            LocalPlaylistTrackItem(
-                                song = song,
-                                index = index,
+                            SongFullWidthItems(
+                                songEntity = song,
+                                forceDark = false,
                                 isPlaying = isThisSongPlaying,
-                                isReordering = false,
                                 selectionMode = selectionState.isActive,
                                 isSelected = selectionState.isSelected(song.videoId),
-                                onItemClick = {
+                                onClickListener = {
                                     keyboardController?.hide()
                                     onPlaylistItemClick(it)
                                 },
-                                onMoreClick = {
+                                onMoreClickListener = {
                                     keyboardController?.hide()
                                     onItemMoreClick(it)
                                 },
@@ -1596,8 +1496,9 @@ fun LocalPlaylistScreen(
                                         arrayListOf(song.toTrack()),
                                     )
                                 },
-                                onLongClick = { selectionState.start(it) },
+                                onLongClick = if (selectionState.isActive) null else ({ selectionState.start(it) }),
                                 onSelectToggle = { selectionState.toggle(it) },
+                                modifier = Modifier,
                             )
                         }
                     }
@@ -1624,6 +1525,29 @@ fun LocalPlaylistScreen(
             }
         }
     }
+    AnimatedVisibility(
+        visible = selectionState.isActive,
+        enter = fadeIn() + slideInVertically(),
+        exit = fadeOut() + slideOutVertically(),
+    ) {
+        SongSelectionTopAppBar(
+            state = selectionState,
+            onSelectAll = {
+                // Search queries the database, while the main list selects only loaded pages.
+                selectionState.toggleSelectAll(
+                    if (showSearchBar) {
+                        searchResults.map { it.first.videoId }
+                    } else {
+                        (0 until trackPagingItems.itemCount).mapNotNull {
+                            trackPagingItems.peek(it)?.first?.videoId
+                        }
+                    },
+                )
+            },
+            onOpenActions = { showSelectionSheet = true },
+            modifier = Modifier.background(playlistBg),
+        )
+    }
     if (sortBottomSheetShow) {
         SortPlaylistBottomSheet(
             selectedState = uiState.filterState,
@@ -1635,7 +1559,7 @@ fun LocalPlaylistScreen(
         )
     }
     AnimatedVisibility(
-        visible = shouldHideTopBar && !selectionState.isActive,
+        visible = shouldHideTopBar && !showSearchBar && !selectionState.isActive,
         enter = fadeIn() + slideInVertically(),
         exit = fadeOut() + slideOutVertically(),
     ) {
@@ -1647,13 +1571,20 @@ fun LocalPlaylistScreen(
             title = {
                 Text(
                     text = uiState.title,
-                    style = typo().titleMedium.copy(fontWeight = FontWeight.Bold),
+                    style = typo().titleMedium,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .wrapContentHeight(align = Alignment.CenterVertically)
+                            .basicMarquee(
+                                iterations = Int.MAX_VALUE,
+                                animationMode = MarqueeAnimationMode.Immediately,
+                            ).focusable(),
                 )
             },
             navigationIcon = {
-                ExpressiveTopBarIconButton(
+                PlaylistHeaderIconButton(
                     imageVector = SimpIcons.ArrowBack,
                     contentDescription = "Back",
                     onClick = { navController.navigateUp() },
@@ -1661,16 +1592,10 @@ fun LocalPlaylistScreen(
                 )
             },
             actions = {
-                ExpressiveTopBarIconButton(
+                PlaylistHeaderIconButton(
                     imageVector = SimpIcons.Search,
                     contentDescription = "Search in playlist",
                     onClick = { showSearchBar = true },
-                    modifier = Modifier.padding(end = 6.dp),
-                )
-                ExpressiveTopBarIconButton(
-                    imageVector = SimpIcons.MoreVert,
-                    contentDescription = "More",
-                    onClick = onPlaylistMoreClick,
                     modifier = Modifier.padding(end = 12.dp),
                 )
             },
@@ -1702,118 +1627,6 @@ fun LocalPlaylistScreen(
         )
     }
     } // End of root Box
-}
-
-/**
- * Tonal squircle action used by the playlist header. The corner radius and scale
- * react to press, matching the expressive controls on the artist screen.
- */
-@Composable
-private fun ExpressiveTopBarIconButton(
-    imageVector: ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
-        label = "playlistTopBarBackScale",
-    )
-    Surface(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier =
-            modifier
-                .size(46.dp)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                },
-    ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = imageVector,
-                contentDescription = contentDescription,
-                modifier = Modifier.size(22.dp),
-            )
-        }
-    }
-}
-
-/**
- * One segment of the connected tonal action group. Outer segments keep a 20.dp
- * cap on their outer edge and an 8.dp inner corner; pressing morphs the segment
- * into a standalone 20.dp pill, matching [ExpressiveLibraryButtonGroup].
- */
-@Composable
-private fun ExpressiveTopBarGroupButton(
-    contentDescription: String,
-    onClick: () -> Unit,
-    isFirst: Boolean,
-    isLast: Boolean,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val restingStart = if (isFirst) 20.dp else 8.dp
-    val restingEnd = if (isLast) 20.dp else 8.dp
-    val startCorner by animateDpAsState(
-        targetValue = if (isPressed) 20.dp else restingStart,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-        label = "playlistTopBarStartCorner",
-    )
-    val endCorner by animateDpAsState(
-        targetValue = if (isPressed) 20.dp else restingEnd,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-        label = "playlistTopBarEndCorner",
-    )
-    val containerColor by animateColorAsState(
-        targetValue =
-            if (isPressed) {
-                MaterialTheme.colorScheme.surfaceContainerHighest
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            },
-        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
-        label = "playlistTopBarGroupColor",
-    )
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
-        label = "playlistTopBarGroupScale",
-    )
-    Surface(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        shape =
-            RoundedCornerShape(
-                topStart = startCorner,
-                bottomStart = startCorner,
-                topEnd = endCorner,
-                bottomEnd = endCorner,
-            ),
-        color = containerColor,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier =
-            modifier
-                .size(46.dp)
-                .semantics { this.contentDescription = contentDescription }
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                },
-    ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            content()
-        }
-    }
 }
 
 /**
@@ -1863,528 +1676,6 @@ private fun PlaylistSearchMessage(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.widthIn(max = 280.dp),
-                )
-            }
-        }
-    }
-}
-
-/**
- * Tonal connected action button for the local playlist top bar header download action.
- */
-@Composable
-private fun ExpressiveTopBarDownloadButton(
-    downloadState: Int,
-    onClick: () -> Unit,
-    isFirst: Boolean,
-    isLast: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    ExpressiveTopBarGroupButton(
-        contentDescription =
-            when (downloadState) {
-                DownloadState.STATE_DOWNLOADED -> "Downloaded"
-                DownloadState.STATE_DOWNLOADING -> "Downloading"
-                else -> "Download"
-            },
-        onClick = onClick,
-        isFirst = isFirst,
-        isLast = isLast,
-        modifier = modifier,
-    ) {
-        Crossfade(targetState = downloadState, label = "localPlaylistTopBarDownload") { state ->
-            when (state) {
-                DownloadState.STATE_DOWNLOADED ->
-                    Icon(
-                        painter = painterResource(Res.drawable.baseline_downloaded),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp),
-                    )
-
-                DownloadState.STATE_DOWNLOADING ->
-                    DownloadingIndicator(modifier = Modifier.size(24.dp))
-
-                else ->
-                    Icon(
-                        imageVector = SimpIcons.DownloadForOffline,
-                        contentDescription = null,
-                        modifier = Modifier.size(22.dp),
-                    )
-            }
-        }
-    }
-}
-
-/**
- * Expressive connected split action segment for local playlist hero:
- * outer caps at 25.dp, inner seam at 8.dp, morphing to 25.dp pill when pressed.
- */
-@Composable
-private fun LocalPlaylistActionSegment(
-    onClick: () -> Unit,
-    containerColor: Color,
-    contentColor: Color,
-    startCorner: Dp,
-    endCorner: Dp,
-    contentDescription: String,
-    modifier: Modifier = Modifier,
-    fixedWidth: Dp? = null,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
-    content: @Composable RowScope.() -> Unit,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val restingStart = startCorner
-    val restingEnd = endCorner
-    val start by animateDpAsState(
-        targetValue = if (isPressed) 25.dp else restingStart,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-        label = "localPlaylistActionStartCorner",
-    )
-    val end by animateDpAsState(
-        targetValue = if (isPressed) 25.dp else restingEnd,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-        label = "localPlaylistActionEndCorner",
-    )
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.95f else 1f,
-        animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
-        label = "localPlaylistActionScale",
-    )
-    Surface(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        shape =
-            RoundedCornerShape(
-                topStart = start,
-                bottomStart = start,
-                topEnd = end,
-                bottomEnd = end,
-            ),
-        color = containerColor,
-        contentColor = contentColor,
-        modifier =
-            modifier
-                .then(if (fixedWidth != null) Modifier.size(fixedWidth, 50.dp) else Modifier.height(50.dp))
-                .semantics { this.contentDescription = contentDescription }
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                },
-    ) {
-        Row(
-            modifier = Modifier.padding(contentPadding).animateContentSize(tween(200, easing = FastOutSlowInEasing)),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-            content = content,
-        )
-    }
-}
-
-/**
- * Material 3 Expressive track item for Local Playlist:
- * Featuring squircle cover (12.dp), playing soundwave overlay, tonal playing background,
- * marquee typography, download & explicit badges, swipe-to-queue, and reorder handle.
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun LocalPlaylistTrackItem(
-    song: SongEntity,
-    index: Int,
-    isPlaying: Boolean,
-    isReordering: Boolean,
-    selectionMode: Boolean,
-    isSelected: Boolean,
-    onItemClick: (videoId: String) -> Unit,
-    onMoreClick: (videoId: String) -> Unit,
-    onAddToQueue: (videoId: String) -> Unit,
-    onLongClick: ((videoId: String) -> Unit)?,
-    onSelectToggle: (videoId: String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val songRepository: SongRepository = koinInject()
-    val downloadState by songRepository
-        .getSongAsFlow(song.videoId)
-        .mapNotNull { it?.downloadState }
-        .collectAsStateWithLifecycle(initialValue = DownloadState.STATE_NOT_DOWNLOADED)
-
-    val maxOffset = 320f
-    val coroutineScope = rememberCoroutineScope()
-    val offsetX = remember { Animatable(0f) }
-
-    val containerColor by animateColorAsState(
-        targetValue = when {
-            isSelected -> appAccent.copy(alpha = 0.22f)
-            isPlaying -> MaterialTheme.colorScheme.surfaceContainerHigh
-            else -> Color.Transparent
-        },
-        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
-        label = "localPlaylistTrackBg",
-    )
-
-    val borderColor by animateColorAsState(
-        targetValue = when {
-            isSelected -> appAccent.copy(alpha = 0.65f)
-            isPlaying -> MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-            else -> Color.Transparent
-        },
-        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
-        label = "localPlaylistTrackBorder",
-    )
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 2.5.dp),
-    ) {
-        // Swipe to Queue Background Action
-        Crossfade(
-            targetState = offsetX.value >= maxOffset / 2,
-            label = "queueSwipeIcon",
-        ) { shouldShow ->
-            if (shouldShow) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f))
-                        .padding(start = 20.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    Icon(
-                        imageVector = SimpIcons.QueueMusic,
-                        contentDescription = stringResource(Res.string.add_to_queue),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
-        }
-
-        // Card Surface
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
-                .pointerInput(selectionMode, isPlaying) {
-                    if (!isPlaying && !selectionMode) {
-                        detectHorizontalDragGestures(
-                            onHorizontalDrag = { change, dragAmount ->
-                                if (offsetX.value + dragAmount > 0) {
-                                    change.consume()
-                                    coroutineScope.launch {
-                                        offsetX.snapTo(
-                                            (offsetX.value + dragAmount).coerceAtMost(maxOffset),
-                                        )
-                                    }
-                                }
-                            },
-                            onDragEnd = {
-                                if (offsetX.value >= maxOffset * 0.8f) {
-                                    onAddToQueue(song.videoId)
-                                }
-                                coroutineScope.launch {
-                                    offsetX.animateTo(0f, tween(200))
-                                }
-                            },
-                        )
-                    }
-                },
-            shape = RoundedCornerShape(16.dp),
-            color = containerColor,
-            border = if (borderColor != Color.Transparent) BorderStroke(1.dp, borderColor) else null,
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .combinedClickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = if (selectionMode) null else LocalIndication.current,
-                        onClick = {
-                            if (selectionMode) {
-                                onSelectToggle(song.videoId)
-                            } else {
-                                onItemClick(song.videoId)
-                            }
-                        },
-                        onLongClick = if (onLongClick != null && !selectionMode) {
-                            { onLongClick(song.videoId) }
-                        } else null,
-                    )
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // Multi-selection Checkbox (Material 3 Circular Indicator)
-                AnimatedVisibility(
-                    visible = selectionMode,
-                    enter = fadeIn() + expandHorizontally(),
-                    exit = fadeOut() + shrinkHorizontally(),
-                ) {
-                    val checkboxBg by animateColorAsState(
-                        targetValue = if (isSelected) appAccent else Color.Transparent,
-                        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-                        label = "checkboxBg",
-                    )
-                    val checkboxBorder by animateColorAsState(
-                        targetValue = if (isSelected) appAccent else MaterialTheme.colorScheme.outline.copy(alpha = 0.8f),
-                        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-                        label = "checkboxBorder",
-                    )
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(22.dp)
-                                .clip(CircleShape)
-                                .background(checkboxBg)
-                                .border(
-                                    width = 2.dp,
-                                    color = checkboxBorder,
-                                    shape = CircleShape,
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = SimpIcons.Check,
-                                    contentDescription = null,
-                                    tint = appBlack,
-                                    modifier = Modifier.size(13.dp),
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                    }
-                }
-
-                // Squircle 12.dp Thumbnail with Playing Indicator
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(LocalPlatformContext.current)
-                            .data(song.thumbnails)
-                            .diskCachePolicy(CachePolicy.ENABLED)
-                            .diskCacheKey(song.thumbnails)
-                            .build(),
-                        placeholder = rememberHolderPainter(),
-                        error = rememberHolderPainter(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-
-                    if (isPlaying) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color.Black.copy(alpha = 0.5f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            AudioPlayingIndicator(
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                // Title + Artist + Duration Metadata
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Text(
-                        text = song.title,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = if (isPlaying || isSelected) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 15.sp,
-                        ),
-                        color = when {
-                            isPlaying -> MaterialTheme.colorScheme.primary
-                            isSelected -> MaterialTheme.colorScheme.onSecondaryContainer
-                            else -> MaterialTheme.colorScheme.onSurface
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-                    )
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        if (downloadState == DownloadState.STATE_DOWNLOADED) {
-                            Icon(
-                                imageVector = SimpIcons.DownloadForOffline,
-                                contentDescription = "Downloaded",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-
-                        if (song.isExplicit) {
-                            ExplicitBadge(modifier = Modifier.size(16.dp))
-                        }
-
-                        val artistText = song.artistName?.connectArtists().orEmpty()
-                        val durationText = song.duration.takeIf { it.isNotBlank() }
-
-                        val meta = buildString {
-                            if (artistText.isNotBlank()) append(artistText)
-                            if (durationText != null) {
-                                if (isNotEmpty()) append(" • ")
-                                append(durationText)
-                            }
-                        }
-
-                        if (meta.isNotBlank()) {
-                            Text(
-                                text = meta,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-                            )
-                        }
-                    }
-                }
-
-                // Trailing Action: Reorder drag handle OR More options
-                if (isReordering) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = SimpIcons.DragHandle,
-                            contentDescription = "Reorder",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                } else if (!selectionMode) {
-                    IconButton(
-                        onClick = { onMoreClick(song.videoId) },
-                        modifier = Modifier.size(36.dp),
-                    ) {
-                        Icon(
-                            imageVector = SimpIcons.MoreVert,
-                            contentDescription = "More",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Material 3 Expressive action row for the Local Playlist header:
- * Connected Split Button: [ Play Pill ] + [ Shuffle ]
- */
-@Composable
-private fun LocalPlaylistHeaderActions(
-    isThisPlaying: Boolean,
-    onPlay: () -> Unit,
-    onShuffle: () -> Unit,
-    modifier: Modifier = Modifier,
-    horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = horizontalArrangement,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val playLabel = if (isThisPlaying) "Pause" else "Play"
-        LocalPlaylistActionSegment(
-            onClick = onPlay,
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            startCorner = 25.dp,
-            endCorner = 8.dp,
-            contentDescription = playLabel,
-            contentPadding = PaddingValues(horizontal = 24.dp),
-        ) {
-            AnimatedContent(
-                targetState = isThisPlaying,
-                transitionSpec = {
-                    (scaleIn(tween(180, easing = FastOutSlowInEasing), initialScale = 0.6f) + fadeIn(tween(150)))
-                        .togetherWith(scaleOut(tween(120, easing = FastOutSlowInEasing), targetScale = 0.6f) + fadeOut(tween(100)))
-                },
-                label = "localPlayPauseIconAnim",
-            ) { playing ->
-                Icon(
-                    imageVector = if (playing) SimpIcons.Pause else SimpIcons.PlayArrow,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            AnimatedContent(
-                targetState = playLabel,
-                transitionSpec = {
-                    (slideInVertically(tween(180, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(150)))
-                        .togetherWith(slideOutVertically(tween(120, easing = FastOutSlowInEasing)) { -it / 2 } + fadeOut(tween(100)))
-                },
-                label = "localPlayPauseTextAnim",
-            ) { label ->
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    maxLines = 1,
-                )
-            }
-        }
-
-        LocalPlaylistActionSegment(
-            onClick = onShuffle,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            startCorner = 8.dp,
-            endCorner = 25.dp,
-            contentDescription = "Shuffle",
-            fixedWidth = 56.dp,
-            contentPadding = PaddingValues(0.dp),
-        ) {
-            Icon(
-                imageVector = SimpIcons.Shuffle,
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
-            )
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun LocalPlaylistHeaderActionsPreview() {
-    MaterialTheme {
-        Surface(
-            color = MaterialTheme.colorScheme.background,
-            modifier = Modifier.padding(16.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                LocalPlaylistHeaderActions(
-                    isThisPlaying = false,
-                    onPlay = {},
-                    onShuffle = {},
-                )
-                LocalPlaylistHeaderActions(
-                    isThisPlaying = true,
-                    onPlay = {},
-                    onShuffle = {},
                 )
             }
         }

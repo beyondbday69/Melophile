@@ -1,38 +1,25 @@
 package com.maxrave.simpmusic.ui.screen.other
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,12 +29,10 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -78,16 +63,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -99,9 +78,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import coil3.toBitmap
 import com.kmpalette.rememberPaletteState
-import com.maxrave.simpmusic.ui.component.DownloadingIndicator
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.utils.toSongEntity
@@ -124,6 +101,8 @@ import com.maxrave.simpmusic.ui.component.PlaylistBottomSheet
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
 import com.maxrave.simpmusic.ui.component.heartBurst
 import com.maxrave.simpmusic.ui.component.rememberHeartBurstState
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderActions
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderDownloadButton
 import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderGroupButton
 import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderIconButton
 import com.maxrave.simpmusic.ui.component.expressive.rememberPlaylistBackgroundColor
@@ -132,11 +111,8 @@ import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
 import com.maxrave.simpmusic.ui.component.selection.rememberSongSelectionState
 import com.maxrave.simpmusic.ui.icon.ArrowBack
 import com.maxrave.simpmusic.ui.icon.Close
-import com.maxrave.simpmusic.ui.icon.DownloadForOffline
 import com.maxrave.simpmusic.ui.icon.FavoriteBorder
 import com.maxrave.simpmusic.ui.icon.MoreVert
-import com.maxrave.simpmusic.ui.icon.Pause
-import com.maxrave.simpmusic.ui.icon.PlayArrow
 import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.Shuffle
 import com.maxrave.simpmusic.ui.icon.SimpIcons
@@ -161,7 +137,6 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.album_length
-import simpmusic.composeapp.generated.resources.baseline_downloaded
 import simpmusic.composeapp.generated.resources.baseline_favorite_24
 import simpmusic.composeapp.generated.resources.downloaded
 import simpmusic.composeapp.generated.resources.downloading
@@ -772,7 +747,6 @@ fun PlaylistScreen(
                                                             Modifier
                                                                 .fillMaxWidth()
                                                                 .padding(vertical = 8.dp),
-                                                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                                                     )
                                                 }
                                                 val uriHandler = LocalUriHandler.current
@@ -968,7 +942,6 @@ fun PlaylistScreen(
                             SearchBar(
                                 modifier =
                                     Modifier
-                                        .height(50.dp)
                                         .padding(horizontal = 12.dp)
                                         .weight(1f),
                                 colors =
@@ -1211,202 +1184,6 @@ private fun PlaylistHeaderHeartButton(
                         colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurfaceVariant),
                     )
                 }
-            }
-        }
-    }
-}
-
-/**
- * Expressive connected split action segment: outer caps at 25.dp, inner seam at 8.dp,
- * morphing to a full 25.dp pill while pressed. Matches the segmented button groups
- * used in top bars and tabs.
- */
-@Composable
-private fun PlaylistActionSegment(
-    onClick: () -> Unit,
-    containerColor: Color,
-    contentColor: Color,
-    startCorner: Dp,
-    endCorner: Dp,
-    contentDescription: String,
-    modifier: Modifier = Modifier,
-    fixedWidth: Dp? = null,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
-    content: @Composable RowScope.() -> Unit,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val restingStart = startCorner
-    val restingEnd = endCorner
-    val start by animateDpAsState(
-        targetValue = if (isPressed) 25.dp else restingStart,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-        label = "playlistActionStartCorner",
-    )
-    val end by animateDpAsState(
-        targetValue = if (isPressed) 25.dp else restingEnd,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-        label = "playlistActionEndCorner",
-    )
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.95f else 1f,
-        animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
-        label = "playlistActionScale",
-    )
-    Surface(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        shape =
-            RoundedCornerShape(
-                topStart = start,
-                bottomStart = start,
-                topEnd = end,
-                bottomEnd = end,
-            ),
-        color = containerColor,
-        contentColor = contentColor,
-        modifier =
-            modifier
-                .then(if (fixedWidth != null) Modifier.size(fixedWidth, 50.dp) else Modifier.height(50.dp))
-                .semantics { this.contentDescription = contentDescription }
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                },
-    ) {
-        Row(
-            modifier = Modifier.padding(contentPadding).animateContentSize(tween(200, easing = FastOutSlowInEasing)),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-            content = content,
-        )
-    }
-}
-
-/**
- * Tonal connected action button for the playlist top bar header download action.
- */
-@Composable
-private fun PlaylistHeaderDownloadButton(
-    downloadState: Int,
-    onClick: () -> Unit,
-    isFirst: Boolean,
-    isLast: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    PlaylistHeaderGroupButton(
-        contentDescription =
-            when (downloadState) {
-                DownloadState.STATE_DOWNLOADED -> "Downloaded"
-                DownloadState.STATE_DOWNLOADING -> "Downloading"
-                else -> "Download"
-            },
-        onClick = onClick,
-        isFirst = isFirst,
-        isLast = isLast,
-        modifier = modifier,
-    ) {
-        Crossfade(targetState = downloadState, label = "playlistHeaderDownload") { state ->
-            when (state) {
-                DownloadState.STATE_DOWNLOADED ->
-                    Icon(
-                        painter = painterResource(Res.drawable.baseline_downloaded),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp),
-                    )
-
-                DownloadState.STATE_DOWNLOADING ->
-                    DownloadingIndicator(modifier = Modifier.size(24.dp))
-
-                else ->
-                    Icon(
-                        imageVector = SimpIcons.DownloadForOffline,
-                        contentDescription = null,
-                        modifier = Modifier.size(22.dp),
-                    )
-            }
-        }
-    }
-}
-
-/**
- * Material 3 Expressive connected split action group for the YouTube playlist header:
- * A connected Play + Shuffle split button (outer caps at 25dp, inner seam at 8dp,
- * morphing to standalone pill when pressed).
- */
-@Composable
-private fun PlaylistHeaderActions(
-    isRadio: Boolean,
-    isThisPlaying: Boolean,
-    onShuffle: () -> Unit,
-    onPlay: () -> Unit,
-    modifier: Modifier = Modifier,
-    horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(10.dp),
-) {
-    // Connected Split Button: [ Play Pill ] + [ Shuffle ]
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val playLabel = if (isThisPlaying) "Pause" else "Play"
-        PlaylistActionSegment(
-            onClick = onPlay,
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            startCorner = 25.dp,
-            endCorner = if (isRadio) 25.dp else 8.dp,
-            contentDescription = playLabel,
-            contentPadding = PaddingValues(horizontal = 22.dp),
-        ) {
-            AnimatedContent(
-                targetState = isThisPlaying,
-                transitionSpec = {
-                    (scaleIn(tween(180, easing = FastOutSlowInEasing), initialScale = 0.6f) + fadeIn(tween(150)))
-                        .togetherWith(scaleOut(tween(120, easing = FastOutSlowInEasing), targetScale = 0.6f) + fadeOut(tween(100)))
-                },
-                label = "playlistPlayPauseIconAnim",
-            ) { playing ->
-                Icon(
-                    imageVector = if (playing) SimpIcons.Pause else SimpIcons.PlayArrow,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            AnimatedContent(
-                targetState = playLabel,
-                transitionSpec = {
-                    (slideInVertically(tween(180, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(150)))
-                        .togetherWith(slideOutVertically(tween(120, easing = FastOutSlowInEasing)) { -it / 2 } + fadeOut(tween(100)))
-                },
-                label = "playlistPlayPauseTextAnim",
-            ) { label ->
-                Text(
-                    text = label,
-                    style = typo().titleSmall.copy(fontWeight = FontWeight.Bold),
-                    maxLines = 1,
-                )
-            }
-        }
-
-        if (!isRadio) {
-            PlaylistActionSegment(
-                onClick = onShuffle,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                startCorner = 8.dp,
-                endCorner = 25.dp,
-                contentDescription = "Shuffle",
-                fixedWidth = 52.dp,
-                contentPadding = PaddingValues(0.dp),
-            ) {
-                Icon(
-                    imageVector = SimpIcons.Shuffle,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                )
             }
         }
     }
