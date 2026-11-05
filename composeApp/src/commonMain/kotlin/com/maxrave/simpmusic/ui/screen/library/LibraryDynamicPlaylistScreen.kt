@@ -106,6 +106,8 @@ import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
 import com.maxrave.simpmusic.ui.component.expressive.ExpressivePlaylistCover
 import com.maxrave.simpmusic.ui.component.expressive.LobedShape
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderGroupButton
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderIconButton
 import com.maxrave.simpmusic.ui.component.expressive.ShapeIconContainer
 import com.maxrave.simpmusic.ui.component.expressive.ShapeTables
 import com.maxrave.simpmusic.ui.component.expressive.rememberPlaylistBackgroundColor
@@ -1060,29 +1062,27 @@ private fun FavoritesHeader(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(horizontal = 20.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = SimpIcons.ArrowBack,
-                    contentDescription = "Back",
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-            IconButton(onClick = onToggleSearch) {
-                Icon(
-                    imageVector = if (isSearchActive) SimpIcons.Close else SimpIcons.Search,
-                    contentDescription =
-                        if (isSearchActive) {
-                            "Close search"
-                        } else {
-                            stringResource(Res.string.search)
-                        },
-                    modifier = Modifier.size(24.dp),
-                )
-            }
+            PlaylistHeaderIconButton(
+                imageVector = SimpIcons.ArrowBack,
+                contentDescription = "Back",
+                onClick = onBack,
+                modifier = Modifier.size(48.dp),
+            )
+            PlaylistHeaderIconButton(
+                imageVector = if (isSearchActive) SimpIcons.Close else SimpIcons.Search,
+                contentDescription =
+                    if (isSearchActive) {
+                        "Close search"
+                    } else {
+                        stringResource(Res.string.search)
+                    },
+                onClick = onToggleSearch,
+                modifier = Modifier.size(48.dp),
+            )
         }
         if (isSearchActive) {
             FavoritesSearchField(
@@ -1409,6 +1409,65 @@ private fun FavoritesEmptyState(
     }
 }
 
+/** Connected controls shared by the collapsed Favorites and Downloads headers. */
+@Composable
+private fun DynamicPlaylistHeaderActions(
+    count: Int,
+    showSearchBar: Boolean,
+    searchContentDescription: String,
+    onPlayAll: () -> Unit,
+    onShuffle: () -> Unit,
+    onToggleSearch: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.padding(end = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (count > 0) {
+            PlaylistHeaderGroupButton(
+                contentDescription = "Play",
+                onClick = onPlayAll,
+                isFirst = true,
+                isLast = false,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = SimpIcons.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            PlaylistHeaderGroupButton(
+                contentDescription = "Shuffle",
+                onClick = onShuffle,
+                isFirst = false,
+                isLast = false,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = SimpIcons.Shuffle,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        PlaylistHeaderGroupButton(
+            contentDescription = searchContentDescription,
+            onClick = onToggleSearch,
+            isFirst = count == 0,
+            isLast = true,
+            modifier = Modifier.size(48.dp),
+        ) {
+            Icon(
+                imageVector = if (showSearchBar) SimpIcons.Close else SimpIcons.Search,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}
+
 @Composable
 private fun FavoritesCollapsedTopAppBar(
     count: Int,
@@ -1438,43 +1497,27 @@ private fun FavoritesCollapsedTopAppBar(
             }
         },
         navigationIcon = {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = SimpIcons.ArrowBack,
-                    contentDescription = "Back",
-                    modifier = Modifier.size(24.dp),
-                )
-            }
+            PlaylistHeaderIconButton(
+                imageVector = SimpIcons.ArrowBack,
+                contentDescription = "Back",
+                onClick = onBack,
+                modifier = Modifier.padding(start = 8.dp).size(48.dp),
+            )
         },
         actions = {
-            if (count > 0) {
-                IconButton(onClick = onPlayAll) {
-                    Icon(
-                        imageVector = SimpIcons.PlayArrow,
-                        contentDescription = "Play",
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-                IconButton(onClick = onShuffle) {
-                    Icon(
-                        imageVector = SimpIcons.Shuffle,
-                        contentDescription = "Shuffle",
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-            IconButton(onClick = onToggleSearch) {
-                Icon(
-                    imageVector = if (showSearchBar) SimpIcons.Close else SimpIcons.Search,
-                    contentDescription =
-                        if (showSearchBar) {
-                            "Close search"
-                        } else {
-                            stringResource(Res.string.search)
-                        },
-                    modifier = Modifier.size(24.dp),
-                )
-            }
+            DynamicPlaylistHeaderActions(
+                count = count,
+                showSearchBar = showSearchBar,
+                searchContentDescription =
+                    if (showSearchBar) {
+                        "Close search"
+                    } else {
+                        stringResource(Res.string.search)
+                    },
+                onPlayAll = onPlayAll,
+                onShuffle = onShuffle,
+                onToggleSearch = onToggleSearch,
+            )
         },
         colors =
             TopAppBarDefaults.topAppBarColors(
@@ -1516,29 +1559,27 @@ private fun DownloadedHeader(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(horizontal = 20.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = SimpIcons.ArrowBack,
-                    contentDescription = "Back",
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-            IconButton(onClick = onToggleSearch) {
-                Icon(
-                    imageVector = if (isSearchActive) SimpIcons.Close else SimpIcons.Search,
-                    contentDescription =
-                        if (isSearchActive) {
-                            "Close search"
-                        } else {
-                            stringResource(Res.string.search_downloaded_songs)
-                        },
-                    modifier = Modifier.size(24.dp),
-                )
-            }
+            PlaylistHeaderIconButton(
+                imageVector = SimpIcons.ArrowBack,
+                contentDescription = "Back",
+                onClick = onBack,
+                modifier = Modifier.size(48.dp),
+            )
+            PlaylistHeaderIconButton(
+                imageVector = if (isSearchActive) SimpIcons.Close else SimpIcons.Search,
+                contentDescription =
+                    if (isSearchActive) {
+                        "Close search"
+                    } else {
+                        stringResource(Res.string.search_downloaded_songs)
+                    },
+                onClick = onToggleSearch,
+                modifier = Modifier.size(48.dp),
+            )
         }
         if (isSearchActive) {
             DownloadedSearchField(
@@ -1963,43 +2004,27 @@ private fun DownloadedCollapsedTopAppBar(
             }
         },
         navigationIcon = {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = SimpIcons.ArrowBack,
-                    contentDescription = "Back",
-                    modifier = Modifier.size(24.dp),
-                )
-            }
+            PlaylistHeaderIconButton(
+                imageVector = SimpIcons.ArrowBack,
+                contentDescription = "Back",
+                onClick = onBack,
+                modifier = Modifier.padding(start = 8.dp).size(48.dp),
+            )
         },
         actions = {
-            if (count > 0) {
-                IconButton(onClick = onPlayAll) {
-                    Icon(
-                        imageVector = SimpIcons.PlayArrow,
-                        contentDescription = "Play",
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-                IconButton(onClick = onShuffle) {
-                    Icon(
-                        imageVector = SimpIcons.Shuffle,
-                        contentDescription = "Shuffle",
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-            IconButton(onClick = onToggleSearch) {
-                Icon(
-                    imageVector = if (showSearchBar) SimpIcons.Close else SimpIcons.Search,
-                    contentDescription =
-                        if (showSearchBar) {
-                            "Close search"
-                        } else {
-                            stringResource(Res.string.search_downloaded_songs)
-                        },
-                    modifier = Modifier.size(24.dp),
-                )
-            }
+            DynamicPlaylistHeaderActions(
+                count = count,
+                showSearchBar = showSearchBar,
+                searchContentDescription =
+                    if (showSearchBar) {
+                        "Close search"
+                    } else {
+                        stringResource(Res.string.search_downloaded_songs)
+                    },
+                onPlayAll = onPlayAll,
+                onShuffle = onShuffle,
+                onToggleSearch = onToggleSearch,
+            )
         },
         colors =
             TopAppBarDefaults.topAppBarColors(

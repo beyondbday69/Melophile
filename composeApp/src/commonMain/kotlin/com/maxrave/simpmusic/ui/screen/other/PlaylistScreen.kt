@@ -3,7 +3,6 @@ package com.maxrave.simpmusic.ui.screen.other
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -82,7 +81,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -126,6 +124,8 @@ import com.maxrave.simpmusic.ui.component.PlaylistBottomSheet
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
 import com.maxrave.simpmusic.ui.component.heartBurst
 import com.maxrave.simpmusic.ui.component.rememberHeartBurstState
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderGroupButton
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderIconButton
 import com.maxrave.simpmusic.ui.component.expressive.rememberPlaylistBackgroundColor
 import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
@@ -1166,130 +1166,6 @@ fun PlaylistScreen(
         }
     }
     } // End of root Box
-}
-
-/**
- * Tonal squircle action used by the YouTube playlist header, matching the Material 3
- * Expressive controls on the local playlist and artist screens. Press feedback is a short
- * tween — deliberately not a spring, so the button never overshoots or bounces.
- */
-@Composable
-private fun PlaylistHeaderIconButton(
-    imageVector: ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
-        label = "playlistHeaderIconScale",
-    )
-    val containerColor by animateColorAsState(
-        targetValue =
-            if (isPressed) {
-                MaterialTheme.colorScheme.surfaceContainerHighest
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            },
-        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
-        label = "playlistHeaderIconColor",
-    )
-    Surface(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        shape = RoundedCornerShape(20.dp),
-        color = containerColor,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier =
-            modifier
-                .size(46.dp)
-                .semantics { this.contentDescription = contentDescription }
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                },
-    ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = imageVector,
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
-            )
-        }
-    }
-}
-
-/**
- * One segment of the connected tonal action group. Outer segments keep a 20.dp cap on their
- * outer edge and an 8.dp inner corner; pressing morphs the segment into a standalone 20.dp
- * pill. All motion is tweened — no spring overshoot.
- */
-@Composable
-private fun PlaylistHeaderGroupButton(
-    contentDescription: String,
-    onClick: () -> Unit,
-    isFirst: Boolean,
-    isLast: Boolean,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val restingStart = if (isFirst) 20.dp else 8.dp
-    val restingEnd = if (isLast) 20.dp else 8.dp
-    val startCorner by animateDpAsState(
-        targetValue = if (isPressed) 20.dp else restingStart,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-        label = "playlistHeaderGroupStartCorner",
-    )
-    val endCorner by animateDpAsState(
-        targetValue = if (isPressed) 20.dp else restingEnd,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-        label = "playlistHeaderGroupEndCorner",
-    )
-    val containerColor by animateColorAsState(
-        targetValue =
-            if (isPressed) {
-                MaterialTheme.colorScheme.surfaceContainerHighest
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            },
-        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
-        label = "playlistHeaderGroupColor",
-    )
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
-        label = "playlistHeaderGroupScale",
-    )
-    Surface(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        shape =
-            RoundedCornerShape(
-                topStart = startCorner,
-                bottomStart = startCorner,
-                topEnd = endCorner,
-                bottomEnd = endCorner,
-            ),
-        color = containerColor,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier =
-            modifier
-                .size(46.dp)
-                .semantics { this.contentDescription = contentDescription }
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                },
-    ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            content()
-        }
-    }
 }
 
 /**
