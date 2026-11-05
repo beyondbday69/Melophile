@@ -79,6 +79,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -125,7 +128,6 @@ import com.maxrave.simpmusic.ui.component.OfflineErrorState
 import com.maxrave.simpmusic.ui.component.QuickPicksItem
 import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.component.ShareSavedLyricsDialog
-import com.maxrave.simpmusic.ui.component.expressive.rememberGoogleSansFlexDisplayFamily
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.icon.Groups
 import com.maxrave.simpmusic.ui.icon.History
@@ -153,6 +155,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.http.Url
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -168,6 +171,7 @@ import simpmusic.composeapp.generated.resources.energize
 import simpmusic.composeapp.generated.resources.feel_good
 import simpmusic.composeapp.generated.resources.focus
 import simpmusic.composeapp.generated.resources.go_to_log_in_page
+import simpmusic.composeapp.generated.resources.google_sans_flex_home_black_italic
 import simpmusic.composeapp.generated.resources.home
 import simpmusic.composeapp.generated.resources.let_s_pick_a_playlist_for_you
 import simpmusic.composeapp.generated.resources.let_s_start_with_a_radio
@@ -736,10 +740,14 @@ fun HomeScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeTopAppBar(navController: NavController) {
+    // Baked 900/-10 axes keep this title independent of runtime variable-font support.
     val googleSansDisplay =
-        rememberGoogleSansFlexDisplayFamily(
-            opticalSize = 144f,
-            width = 151f,
+        FontFamily(
+            Font(
+                resource = Res.font.google_sans_flex_home_black_italic,
+                weight = FontWeight.Black,
+                style = FontStyle.Italic,
+            ),
         )
 
     Row(
@@ -761,6 +769,8 @@ fun HomeTopAppBar(navController: NavController) {
                 TextStyle(
                     fontFamily = googleSansDisplay,
                     fontWeight = FontWeight.Black,
+                    fontStyle = FontStyle.Italic,
+                    fontSynthesis = FontSynthesis.None,
                     fontSize = 32.sp,
                     letterSpacing = (-0.8).sp,
                     color = MaterialTheme.colorScheme.onBackground,
