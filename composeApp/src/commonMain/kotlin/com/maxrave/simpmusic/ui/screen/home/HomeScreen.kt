@@ -111,6 +111,7 @@ import com.maxrave.simpmusic.expect.ui.HorizontalScrollBar
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.isScrollingUp
 import com.maxrave.simpmusic.extension.rgbFactor
+import com.maxrave.simpmusic.extension.smoothScrimBrush
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.CenterLoadingPullToRefreshIndicator
@@ -253,6 +254,13 @@ fun HomeScreen(
         val tint = HazeColorEffect.tint(pageBackground.copy(alpha = 0.2f))
         colorEffects(listOf(tint))
         fallbackColorEffect(tint)
+        mask(
+            smoothScrimBrush(
+                from = Color.Black,
+                to = Color.Black.copy(alpha = 0f),
+                startFraction = 0.7f,
+            ),
+        )
     }
     var topHeaderColor by remember {
         mutableStateOf(backgroundColor)

@@ -29,6 +29,11 @@ def check_home_header_blur():
     assert tint and 0 < float(tint.group(1)) < 1, "Tint must remain translucent in light and dark themes"
     assert "colorEffects(listOf(tint))" in style
     assert "fallbackColorEffect(tint)" in style, "Fallback must also remain translucent"
+    assert "mask(" in style and "smoothScrimBrush(" in style, "Blur needs a smooth bottom opacity mask"
+    assert "from = Color.Black" in style, "Keep the upper blur fully visible"
+    assert "to = Color.Black.copy(alpha = 0f)" in style, "The blur must disappear completely at its bottom edge"
+    assert "startFraction = 0.7f" in style, "Confine the smooth fade to the bottom 30%"
+    assert "mask(" not in header and "drawWithContent(" not in header, "Mask the blur, not the foreground controls"
     assert "HomeTopAppBar(navController)" in header and "ExpressiveHomeButtonGroup(" in header
     assert ".blur(" not in header, "Do not blur the foreground title or buttons"
 
