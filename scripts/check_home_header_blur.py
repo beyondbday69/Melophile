@@ -24,15 +24,23 @@ def check_home_header_blur():
     style = content.split("val headerBlurStyle = HazeBlurStyle {", 1)[1].split("\n    }", 1)[0]
     assert "blurEnabled(true)" in style, "Enable real blur, including supported older Android paths"
     radius = re.search(r"blurRadius\(([\d.]+)\.dp\)", style)
-    assert radius and float(radius.group(1)) > 0, "Backdrop needs a nonzero blur radius"
+    assert radius and float(radius.group(1)) == 24, "Preserve the 24dp backdrop blur"
     tint = re.search(r"HazeColorEffect.tint\(pageBackground.copy\(alpha = ([\d.]+)f\)\)", style)
-    assert tint and 0 < float(tint.group(1)) < 1, "Tint must remain translucent in light and dark themes"
+    assert tint and float(tint.group(1)) == 0.2, "Preserve the 20% translucent tint in light and dark themes"
     assert "colorEffects(listOf(tint))" in style
     assert "fallbackColorEffect(tint)" in style, "Fallback must also remain translucent"
-    assert "mask(" in style and "smoothScrimBrush(" in style, "Blur needs a smooth bottom opacity mask"
-    assert "from = Color.Black" in style, "Keep the upper blur fully visible"
-    assert "to = Color.Black.copy(alpha = 0f)" in style, "The blur must disappear completely at its bottom edge"
-    assert "startFraction = 0.7f" in style, "Confine the smooth fade to the bottom 30%"
+    assert "mask(" not in style, "Keep full blur behind the tabs; never fade within the measured header"
+    fade_style = content.split("val headerFadeBlurStyle = headerBlurStyle.then {", 1)[1].split("\n    }", 1)[0]
+    assert "mask(" in fade_style and "smoothScrimBrush(" in fade_style, "Reuse the header style with a smooth tail mask"
+    assert "from = Color.Black" in fade_style, "Start the below-tabs fade at full opacity"
+    assert "to = Color.Black.copy(alpha = 0f)" in fade_style, "Fade the tail completely to transparent"
+    assert "startFraction" not in fade_style and "endFraction" not in fade_style, "Fade across the tail, not a fraction of the header"
+    foreground, fade = header.split("\n                if (!target) {", 1)
+    assert re.search(r"ExpressiveHomeButtonGroup\([\s\S]*?\n\s*\)\n\s*\}\s*$", foreground), "Finish the controls column before adding the fade"
+    assert ".onGloballyPositioned" in foreground and "topAppBarHeightPx = coordinates.size.height" in foreground
+    assert ".onGloballyPositioned" not in fade and "topAppBarHeightPx" not in fade, "Do not include the fade in scrolling-content spacing"
+    assert re.search(r"Spacer\(\s*modifier = Modifier\s*\.fillMaxWidth\(\)\s*\.height\(12.dp\)\s*\.hazeBlur\(", fade), "Keep the fade in a short 12dp strip below the tabs"
+    assert "input = HazeInput.Sources(headerHazeState)" in fade and "style = headerFadeBlurStyle" in fade
     assert "mask(" not in header and "drawWithContent(" not in header, "Mask the blur, not the foreground controls"
     assert "HomeTopAppBar(navController)" in header and "ExpressiveHomeButtonGroup(" in header
     assert ".blur(" not in header, "Do not blur the foreground title or buttons"
@@ -44,5 +52,5 @@ if __name__ == "__main__":
     except AssertionError as error:
         print(f"VERDICT: FAIL -- {error}")
         raise SystemExit(1)
-    print("PASS: Home backdrop wiring and translucent blur style")
+    print("PASS: Home backdrop wiring, full tab blur and short below-tabs fade")
     print("VERDICT: PASS")

@@ -254,11 +254,12 @@ fun HomeScreen(
         val tint = HazeColorEffect.tint(pageBackground.copy(alpha = 0.2f))
         colorEffects(listOf(tint))
         fallbackColorEffect(tint)
+    }
+    val headerFadeBlurStyle = headerBlurStyle.then {
         mask(
             smoothScrimBrush(
                 from = Color.Black,
                 to = Color.Black.copy(alpha = 0f),
-                startFraction = 0.7f,
             ),
         )
     }
@@ -711,53 +712,66 @@ fun HomeScreen(
                 fadeIn(tween(300)).togetherWith(fadeOut(tween(300)))
             },
         ) { target ->
-            Column(
-                modifier =
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .then(
-                            if (target) {
-                                Modifier.background(Color.Transparent)
-                            } else {
-                                Modifier.hazeBlur(
-                                    input = HazeInput.Sources(headerHazeState),
-                                    style = headerBlurStyle,
-                                )
+            Column(modifier = Modifier.align(Alignment.TopCenter)) {
+                Column(
+                    modifier =
+                        Modifier
+                            .then(
+                                if (target) {
+                                    Modifier.background(Color.Transparent)
+                                } else {
+                                    Modifier.hazeBlur(
+                                        input = HazeInput.Sources(headerHazeState),
+                                        style = headerBlurStyle,
+                                    )
+                                },
+                            ).onGloballyPositioned { coordinates ->
+                                topAppBarHeightPx = coordinates.size.height
                             },
-                        ).onGloballyPositioned { coordinates ->
-                            topAppBarHeightPx = coordinates.size.height
+                ) {
+                    AnimatedVisibility(
+                        visible = isScrollingUp,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically(),
+                    ) {
+                        HomeTopAppBar(navController)
+                    }
+                    AnimatedVisibility(
+                        visible = !isScrollingUp,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically(),
+                    ) {
+                        Spacer(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .windowInsetsPadding(
+                                        WindowInsets.statusBars,
+                                    ),
+                        )
+                    }
+                    ExpressiveHomeButtonGroup(
+                        selectedParam = params,
+                        isLoading = loading,
+                        onSelectParam = { newParam ->
+                            viewModel.setParams(newParam)
                         },
-            ) {
-                AnimatedVisibility(
-                    visible = isScrollingUp,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
-                ) {
-                    HomeTopAppBar(navController)
-                }
-                AnimatedVisibility(
-                    visible = !isScrollingUp,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
-                ) {
-                    Spacer(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .windowInsetsPadding(
-                                    WindowInsets.statusBars,
-                                ),
+                        scrollState = chipRowState,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                ExpressiveHomeButtonGroup(
-                    selectedParam = params,
-                    isLoading = loading,
-                    onSelectParam = { newParam ->
-                        viewModel.setParams(newParam)
-                    },
-                    scrollState = chipRowState,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                if (!target) {
+                    // Keep this blur-only tail outside the measured header and below every tab.
+                    Spacer(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(12.dp)
+                            .hazeBlur(
+                                input = HazeInput.Sources(headerHazeState),
+                                style = headerFadeBlurStyle,
+                            ),
+                    )
+                }
             }
         }
     }
