@@ -177,6 +177,22 @@ cd Melophile
 
 **Stack:** Kotlin Multiplatform · Compose Multiplatform · Material 3 · Media3 · Room · Ktor · Koin
 
+## Repository layout
+
+| Path | Purpose |
+|:---|:---|
+| `androidApp/` | Android app entry point and configuration |
+| `desktopApp/` | Desktop app entry point and packaging |
+| `composeApp/` | Shared UI and platform-specific implementations |
+| `core/` | Data, domain, media, and services (git submodule) |
+| `docs/design/` | Design guides and Material 3 reference documentation |
+| `scripts/` | Build, signing, and packaging helpers |
+| `asset/` | Screenshots and project artwork |
+
+Design references: [Material 3 guide](docs/design/MATERIAL_DESIGN_3_GUIDE.md) · [Expressive slider guide](docs/design/CUSTOM_M3_EXPRESSIVE_SLIDER_GUIDE.md) · [Material 3 knowledge base](docs/design/m3_material_design/README.md).
+
+Run the [APK signing helper](scripts/build_and_sign_apk.sh) from the repository root with the required signing credentials set: `bash scripts/build_and_sign_apk.sh`.
+
 ## Community & support
 
 <p align="center">
