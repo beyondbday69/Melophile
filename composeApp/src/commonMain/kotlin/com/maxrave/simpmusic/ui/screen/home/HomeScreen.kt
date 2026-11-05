@@ -151,6 +151,12 @@ import com.maxrave.simpmusic.viewModel.HomeViewModel
 import com.maxrave.simpmusic.viewModel.ListState
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.http.Url
@@ -201,6 +207,7 @@ fun HomeScreen(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val scrollState = rememberLazyListState()
+    val headerHazeState = rememberHazeState()
     val isScrollingUp by scrollState.isScrollingUp()
     val accountInfo by viewModel.accountInfo.collectAsStateWithLifecycle()
     val homeData by viewModel.homeItemList.collectAsStateWithLifecycle()
@@ -239,6 +246,14 @@ fun HomeScreen(
         } else {
             backgroundColor
         }
+    val headerBlurStyle = HazeBlurStyle {
+        blurEnabled(true)
+        blurRadius(24.dp)
+        backgroundColor(pageBackground)
+        val tint = HazeColorEffect.tint(pageBackground.copy(alpha = 0.2f))
+        colorEffects(listOf(tint))
+        fallbackColorEffect(tint)
+    }
     var topHeaderColor by remember {
         mutableStateOf(backgroundColor)
     }
@@ -424,7 +439,7 @@ fun HomeScreen(
 
     Box {
         PullToRefreshBox(
-            modifier = Modifier,
+            modifier = Modifier.hazeSource(headerHazeState),
             state = pullToRefreshState,
             onRefresh = onRefresh,
             isRefreshing = isRefreshing,
@@ -696,7 +711,10 @@ fun HomeScreen(
                             if (target) {
                                 Modifier.background(Color.Transparent)
                             } else {
-                                Modifier.background(pageBackground)
+                                Modifier.hazeBlur(
+                                    input = HazeInput.Sources(headerHazeState),
+                                    style = headerBlurStyle,
+                                )
                             },
                         ).onGloballyPositioned { coordinates ->
                             topAppBarHeightPx = coordinates.size.height
