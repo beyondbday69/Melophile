@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Check Home/Library's baked Google Sans Flex faces, not app/compiler output.
+"""Check matching Home/Library title fonts, not app/compiler output.
 
-Both are full fontTools 4.60.1 instances of google_sans_flex.ttf, with GRAD=ROND=0:
-Home: wght=900, slnt=-10, wdth=151, opsz=144.
-Library: wght=800, slnt=-5, wdth=100, opsz=23 (the existing headline size).
-All glyphs/license records are retained; names and bold/italic metadata identify cuts.
+Both reuse the full fontTools 4.60.1 instance of google_sans_flex.ttf, with
+wght=900, slnt=-10, wdth=151, opsz=144, GRAD=ROND=0. All glyphs/license records
+are retained; names and bold/italic metadata identify the cut.
 """
+import re
 import struct
 from pathlib import Path
 
@@ -13,7 +13,6 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/screen/home/HomeScreen.kt"
 FONT = ROOT / "composeApp/src/commonMain/composeResources/font/google_sans_flex_home_black_italic.ttf"
 LIBRARY_SOURCE = ROOT / "composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/screen/library/LibraryScreen.kt"
-LIBRARY_FONT = ROOT / "composeApp/src/commonMain/composeResources/font/google_sans_flex_library_extra_bold_italic.ttf"
 
 
 def check_home_title():
@@ -34,31 +33,42 @@ def check_home_title():
 
 def check_library_title():
     source = LIBRARY_SOURCE.read_text()
+    header = source.split("// 1. Header", 1)[1].split("var isCommunityPressed", 1)[0]
+    assert ".heightIn(min = 56.dp)" in header, "Library header must grow for larger font settings"
+    assert ".height(56.dp)" not in header, "A fixed header can clip the scaled title"
     title = source.split("text = stringResource(Res.string.library),", 1)[1].split(
-        "color = MaterialTheme.colorScheme.onSurface,", 1
+        "var isCommunityPressed", 1
     )[0]
+    home = SOURCE.read_text().split("text = stringResource(Res.string.home),", 1)[1].split(
+        "        Row(", 1
+    )[0]
+    for field in ("fontSize", "fontWeight", "fontStyle", "fontSynthesis", "letterSpacing"):
+        pattern = rf"{field}\s*=\s*([^,\n]+)"
+        expected = re.search(pattern, home)
+        actual = re.search(pattern, title)
+        assert expected and actual and actual.group(1) == expected.group(1), f"Library {field} must match Home"
     for expected in (
+        "style = TextStyle(",
         "fontFamily = libraryDisplay",
-        "fontWeight = FontWeight.ExtraBold",
-        "fontStyle = FontStyle.Italic",
-        "fontSynthesis = FontSynthesis.None",
+        "modifier = Modifier.padding(vertical = 4.dp)",
     ):
         assert expected in title, f"Library title must use {expected}"
-    assert source.count("Res.font.google_sans_flex_library_extra_bold_italic") == 1
+    assert source.count("Res.font.google_sans_flex_home_black_italic") == 1
+    assert "google_sans_flex_library_extra_bold_italic" not in source
+    assert "weight = FontWeight.Black" in source
     assert "style = FontStyle.Italic" in source
-    assert "fontSize =" not in title, "Preserve Library's existing headline size"
 
 
-def check_font_face(path, weight, slant):
-    data = path.read_bytes()
+def check_font_face():
+    data = FONT.read_bytes()
     count = struct.unpack_from(">H", data, 4)[0]
     tables = {}
     for index in range(count):
         tag, _, offset, length = struct.unpack_from(">4sIII", data, 12 + 16 * index)
         tables[tag] = data[offset:offset + length]
     assert b"fvar" not in tables and b"gvar" not in tables, "Expected a fully instanced font"
-    assert struct.unpack_from(">H", tables[b"OS/2"], 4)[0] == weight, f"Expected weight {weight}"
-    assert struct.unpack_from(">i", tables[b"post"], 4)[0] / 65536 == slant, f"Expected slant {slant}"
+    assert struct.unpack_from(">H", tables[b"OS/2"], 4)[0] == 900, "Expected Black weight 900"
+    assert struct.unpack_from(">i", tables[b"post"], 4)[0] / 65536 == -10, "Expected slant -10"
     assert struct.unpack_from(">H", tables[b"OS/2"], 62)[0] & 1, "Font must declare its italic style"
     names = tables[b"name"]
     _, count, strings = struct.unpack_from(">3H", names)
@@ -71,10 +81,7 @@ def check_font_face(path, weight, slant):
 
 
 if __name__ == "__main__":
-    for check in (check_home_title, check_library_title):
+    for check in (check_home_title, check_library_title, check_font_face):
         check()
         print(f"PASS: {check.__name__}")
-    for path, weight, slant in ((FONT, 900, -10), (LIBRARY_FONT, 800, -5)):
-        check_font_face(path, weight, slant)
-        print(f"PASS: {path.name} weight={weight}, slant={slant}")
     print("VERDICT: PASS")

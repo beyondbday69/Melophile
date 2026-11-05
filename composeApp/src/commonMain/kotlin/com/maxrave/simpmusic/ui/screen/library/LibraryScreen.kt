@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -123,7 +124,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.all
 import simpmusic.composeapp.generated.resources.create
-import simpmusic.composeapp.generated.resources.google_sans_flex_library_extra_bold_italic
+import simpmusic.composeapp.generated.resources.google_sans_flex_home_black_italic
 import simpmusic.composeapp.generated.resources.library
 import simpmusic.composeapp.generated.resources.listen_together
 import simpmusic.composeapp.generated.resources.playlist_name
@@ -323,32 +324,35 @@ fun LibraryScreen(
                 )
             }
 
-            // 1. Header (height 56dp, padding horizontal 16dp)
+            // 1. Header (minimum height 56dp, padding horizontal 16dp)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .heightIn(min = 56.dp)
                     .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Baked 800/-5 axes give Library a softer, normal-width display cut.
+                // Reuse Home's baked 900/-10 display cut and matching title size.
                 val libraryDisplay = FontFamily(
                     Font(
-                        resource = Res.font.google_sans_flex_library_extra_bold_italic,
-                        weight = FontWeight.ExtraBold,
+                        resource = Res.font.google_sans_flex_home_black_italic,
+                        weight = FontWeight.Black,
                         style = FontStyle.Italic,
                     ),
                 )
                 Text(
                     text = stringResource(Res.string.library),
-                    style = MaterialTheme.typography.headlineLarge.copy(
+                    style = TextStyle(
                         fontFamily = libraryDisplay,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Black,
                         fontStyle = FontStyle.Italic,
                         fontSynthesis = FontSynthesis.None,
+                        fontSize = 32.sp,
+                        letterSpacing = (-0.8).sp,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(vertical = 4.dp),
                 )
 
                 var isCommunityPressed by remember { mutableStateOf(false) }
