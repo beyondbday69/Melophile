@@ -1,36 +1,52 @@
 package com.maxrave.simpmusic.ui.screen.other
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -38,14 +54,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,17 +78,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -125,9 +134,7 @@ import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionState
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
 import com.maxrave.simpmusic.ui.component.selection.rememberSongSelectionState
-import com.maxrave.simpmusic.ui.component.expressive.isReducedMotionEnabled
-import com.maxrave.simpmusic.ui.component.expressive.rememberGoogleSansFlexDisplayFamily
-import com.maxrave.simpmusic.ui.icon.ArrowBack
+import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.Check
 import com.maxrave.simpmusic.ui.icon.IosShare
 import com.maxrave.simpmusic.ui.icon.Movie
@@ -147,7 +154,9 @@ import com.maxrave.simpmusic.viewModel.ArtistScreenState
 import com.maxrave.simpmusic.viewModel.ArtistViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.SongSelectionViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
@@ -161,9 +170,6 @@ import simpmusic.composeapp.generated.resources.baseline_favorite_24
 import simpmusic.composeapp.generated.resources.description
 import simpmusic.composeapp.generated.resources.error
 import simpmusic.composeapp.generated.resources.featured_inArtist
-import simpmusic.composeapp.generated.resources.follow
-import simpmusic.composeapp.generated.resources.followed
-import simpmusic.composeapp.generated.resources.hide
 import simpmusic.composeapp.generated.resources.liked_songs
 import simpmusic.composeapp.generated.resources.liked_songs_by
 import simpmusic.composeapp.generated.resources.liked_songs_count
@@ -173,7 +179,6 @@ import simpmusic.composeapp.generated.resources.popular
 import simpmusic.composeapp.generated.resources.radio
 import simpmusic.composeapp.generated.resources.related_artists
 import simpmusic.composeapp.generated.resources.share
-import simpmusic.composeapp.generated.resources.show
 import simpmusic.composeapp.generated.resources.shuffle
 import simpmusic.composeapp.generated.resources.singles
 import simpmusic.composeapp.generated.resources.unknown
@@ -220,20 +225,13 @@ fun ArtistScreen(
         }
     }
 
-    // Keep the artwork immersive without making a tablet-width image a full-screen wall.
-    // This is a minimum rather than a fixed height, so long names and large text can grow.
+    // Apple Music-inspired immersive treatment. The header adapts to the window's aspect ratio
+    // alone, not to the platform: a portrait window keeps the square artwork frame, a landscape
+    // one (including every desktop window) uses a half-viewport-tall frame instead.
     val screenInfo = getScreenSizeInfo()
     val isPortrait = screenInfo.wDP < screenInfo.hDP
-    val heroHeight =
-        if (isPortrait) {
-            (screenInfo.wDP * 1.05f).coerceIn(320f, 460f).dp
-        } else {
-            (screenInfo.hDP * 0.60f).coerceIn(220f, 360f).dp
-        }
-    val displayFamily = rememberGoogleSansFlexDisplayFamily(opticalSize = 144f)
-    val reducedMotion = isReducedMotionEnabled()
 
-    // Decode the artwork for the immersive page palette, even when a canvas is playing.
+    // Palette extraction from the artist artwork (portrait Apple-style only).
     val paletteState = com.kmpalette.rememberPaletteState()
     var bitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     var paletteGeneratedFor by remember { mutableStateOf<String?>(null) }
@@ -249,7 +247,7 @@ fun ArtistScreen(
 
     // Apple Music-style page background from the artwork's dominant tone (see UIExt.toImmersiveBackground).
     val mutedPaletteBg = paletteState.palette.toImmersiveBackground()
-    // Description tint remains in the same artwork-derived palette.
+    // Tint for the description card, matching the non-portrait CollapsingToolbar color.
     val sectionTint = paletteState.palette.getColorFromPalette()
 
     // Accent color for the action buttons, sourced from the artist name-logo image's dominant
@@ -262,14 +260,18 @@ fun ArtistScreen(
     // arrives after the screen has already opened, and a hard swap reads as a flicker.
     val artistAccent by animateColorAsState(
         targetValue = accentSeed,
-        animationSpec = tween(durationMillis = if (reducedMotion) 0 else 600, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
         label = "artistAccent",
     )
     // Cast session state, so the row's Cast slot tints to signal an active route.
     val castState by sharedViewModel.castState.collectAsStateWithLifecycle()
     val lazyState = rememberLazyListState()
-    val shouldHideTopBar by remember {
-        derivedStateOf { lazyState.firstVisibleItemIndex > 0 }
+    val firstItemVisible by remember {
+        derivedStateOf { lazyState.firstVisibleItemIndex == 0 }
+    }
+    var shouldHideTopBar by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(firstItemVisible) {
+        shouldHideTopBar = !firstItemVisible
     }
 
     Crossfade(artistScreenState) { state ->
@@ -284,21 +286,31 @@ fun ArtistScreen(
             }
 
             is ArtistScreenState.Success -> {
+                // ---- Apple Music style (mobile portrait only) ----
                 Box(Modifier.fillMaxSize()) {
                     LazyColumn(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                 .background(mutedPaletteBg),
+                                .background(mutedPaletteBg)
+                                ,
                         state = lazyState,
                     ) {
-                        item(key = "artist_header", contentType = "header") {
-                            Column {
+                        item(contentType = "header") {
+                            Column(
+                                // Negative spacing pulls the action row up into the header AND
+                                // shrinks the layout, so there's no leftover gap before "Popular"
+                                // (unlike Modifier.offset, which only moves pixels, not layout).
+                                verticalArrangement = Arrangement.spacedBy((-36).dp),
+                            ) {
                                 // Edge-to-edge artwork (canvas plays on top of it when available).
                                 // Glass back button MUST be a sibling of the backdrop source
                                 // (not a child) to avoid render feedback loop / RuntimeShader crash.
                                 val artworkBackdrop = rememberBackdrop(Color.Black)
-                                // Portrait uses the square source; wide windows retain the banner.
+                                // Portrait fills a SQUARE frame, so the URL is clamped to a square
+                                // size there (logic from commit 5e596c5b). Landscape keeps YouTube's
+                                // own wide banner (e.g. w2880-h1200) instead: squaring the source
+                                // first would make the Crop below throw away most of its height.
                                 val headerImageUrl =
                                     state.data.imageUrl?.let {
                                         if (isPortrait) it.toSquareThumbnailUrl() else it
@@ -307,11 +319,22 @@ fun ArtistScreen(
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
-                                            .heightIn(min = heroHeight),
+                                            .then(
+                                                if (isPortrait) {
+                                                    Modifier.aspectRatio(1f)
+                                                } else {
+                                                    // The banner's own shape, so it is shown whole instead of
+                                                    // cropped into a fixed hDP/2 strip. 2.4:1 (YouTube's
+                                                    // w2880-h1200) until it decodes; a square bitmap left over
+                                                    // from portrait is ignored so the frame never goes square.
+                                                    Modifier.aspectRatio(
+                                                        bitmap?.takeIf { it.width > it.height }?.let { it.width.toFloat() / it.height } ?: 2.4f,
+                                                    )
+                                                },
+                                            ),
                                 ) {
-                                    // Only media and scrims feed the backdrop; controls stay siblings.
-                                    // matchParentSize lets the identity determine height at large font scales.
-                                    Box(modifier = Modifier.matchParentSize().clipToBounds().layerBackdrop(artworkBackdrop)) {
+                                    // Inner Box — backdrop SOURCE (artwork + canvas + overlays, NO glass)
+                                    Box(modifier = Modifier.fillMaxSize().clipToBounds().layerBackdrop(artworkBackdrop)) {
                                         // Media layer (artwork + canvas).
                                         Box(modifier = Modifier.fillMaxSize()) {
                                             AsyncImage(
@@ -328,7 +351,8 @@ fun ArtistScreen(
                                                 placeholder = rememberHolderPainter(),
                                                 error = rememberHolderPainter(),
                                                 contentDescription = null,
-                                                // Cover the adaptive header without stretching the media.
+                                                // Crop properly fills the frame in both portrait (1:1 square)
+                                                // and landscape/tablet modes without letterboxing or empty bands.
                                                 contentScale = ContentScale.Crop,
                                                 // Always decoded so the page background color can be extracted
                                                 // from the artwork palette, even when a canvas is playing.
@@ -363,82 +387,71 @@ fun ArtistScreen(
                                                     .fillMaxSize()
                                                     .background(Color.Black.copy(alpha = 0.05f)),
                                         )
-                                         // Blend the artwork into the page; identity contrast is protected separately.
+                                        // Color scrim: smoothly fades into the page background (mutedPaletteBg)
+                                        // over the bottom 40% of the header, keeping the artist title and
+                                        // controls legible while leaving the artist picture clear and unblocked.
                                         Box(
                                             modifier =
                                                 Modifier
                                                     .fillMaxWidth()
-                                                    .fillMaxHeight(0.70f)
+                                                    .fillMaxHeight(0.40f)
                                                     .align(Alignment.BottomCenter)
                                                     .background(artworkScrimBrush(mutedPaletteBg)),
                                         )
-                                    }
-                                    Column(
-                                        modifier =
-                                            Modifier
-                                                .align(Alignment.BottomStart)
-                                                 .fillMaxWidth()
-                                                 .windowInsetsPadding(WindowInsets.statusBars)
-                                                 .padding(top = 88.dp)
-                                                 .drawWithCache {
-                                                     // Fixed 24dp fades stay in the padding, so every title line
-                                                     // and metadata row has a dark floor as the identity grows.
-                                                     val fadeFraction = (24.dp.toPx() / size.height).coerceIn(0f, 0.5f)
-                                                     val identityScrim =
-                                                         Brush.verticalGradient(
-                                                             0f to Color.Transparent,
-                                                             fadeFraction to Color.Black.copy(alpha = 0.72f),
-                                                             (1f - fadeFraction) to Color.Black.copy(alpha = 0.72f),
-                                                             1f to mutedPaletteBg,
-                                                             endY = size.height,
-                                                         )
-                                                     onDrawBehind { drawRect(identityScrim) }
-                                                 }
-                                                 .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 24.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
-                                        val logo = artistLogo
-                                        if (logo != null) {
-                                            AsyncImage(
-                                                model = logo.logoUrl,
-                                                contentDescription = state.data.title,
-                                                contentScale = ContentScale.Fit,
-                                                alignment = Alignment.CenterStart,
-                                                modifier =
-                                                    Modifier
-                                                        .fillMaxWidth(0.8f)
-                                                        .heightIn(max = 96.dp)
-                                                        .semantics { heading() },
-                                            )
-                                        } else {
-                                            Text(
-                                                text = state.data.title ?: stringResource(Res.string.unknown),
-                                                style =
-                                                    MaterialTheme.typography.displaySmall.copy(
-                                                        fontFamily = displayFamily,
-                                                        fontWeight = FontWeight.Black,
-                                                    ),
-                                                color = Color.White,
-                                                modifier = Modifier.semantics { heading() },
-                                            )
-                                        }
-                                        val meta =
-                                            listOfNotNull(
-                                                state.data.subscribers?.takeIf { it.isNotBlank() },
-                                                state.data.playCount?.takeIf { it.isNotBlank() },
-                                            ).joinToString(" · ")
-                                        if (meta.isNotBlank()) {
-                                            Text(
-                                                text = meta,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = Color.White.copy(alpha = 0.80f),
-                                            )
+                                        // Artist name (TEXT for now — logo image is roadmap) + subscriber · view
+                                        Column(
+                                            modifier =
+                                                Modifier
+                                                    .align(Alignment.BottomCenter)
+                                                    // Lift the name + subtitle together with the action row.
+                                                    .offset(y = (-36).dp)
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 20.dp)
+                                                    .padding(bottom = 16.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                        ) {
+                                            val logo = artistLogo
+                                            if (logo != null) {
+                                                // Artist name rendered as a logo image (hidden catalog),
+                                                // in place of the plain-text title.
+                                                AsyncImage(
+                                                    model = logo.logoUrl,
+                                                    contentDescription = state.data.title,
+                                                    contentScale = ContentScale.Fit,
+                                                    modifier =
+                                                        Modifier
+                                                            .fillMaxWidth(0.7f)
+                                                            .heightIn(max = 84.dp),
+                                                )
+                                            } else {
+                                                Text(
+                                                    text = state.data.title ?: stringResource(Res.string.unknown),
+                                                    style = typo().titleLarge,
+                                                    color = Color.White,
+                                                    maxLines = 2,
+                                                    textAlign = TextAlign.Center,
+                                                )
+                                            }
+                                            val meta =
+                                                listOfNotNull(
+                                                    state.data.subscribers?.takeIf { it.isNotBlank() },
+                                                    state.data.playCount?.takeIf { it.isNotBlank() },
+                                                ).joinToString(" · ")
+                                            if (meta.isNotBlank()) {
+                                                Spacer(modifier = Modifier.height(4.dp))
+                                                Text(
+                                                    text = meta,
+                                                    style = typo().bodyMedium,
+                                                    color = Color(0xC4FFFFFF),
+                                                    textAlign = TextAlign.Center,
+                                                )
+                                            }
                                         }
                                     }
                                     // Back button — liquid glass, sibling of the backdrop source.
                                     LiquidGlassIconButton(
                                         backdrop = artworkBackdrop,
-                                        imageVector = SimpIcons.ArrowBack,
+                                        imageVector = SimpIcons.ArrowBackIosNew,
                                         shape = RoundedCornerShape(24.dp),
                                         // Matching the other three headers: the pill-style directional rim, thickened
                                         // from the 0.5.dp default so it stays visible around a 48dp circle.
@@ -448,8 +461,7 @@ fun ArtistScreen(
                                                 .align(Alignment.TopStart)
                                                 .padding(12.dp)
                                                 .windowInsetsPadding(WindowInsets.statusBars)
-                                                .size(48.dp)
-                                                .semantics { contentDescription = "Back" },
+                                                .size(48.dp),
                                     ) {
                                         navController.navigateUp()
                                     }
@@ -470,8 +482,7 @@ fun ArtistScreen(
                                             IconButton(onClick = { showCanvasVideo = !showCanvasVideo }) {
                                                 Icon(
                                                     imageVector = if (showCanvasVideo) SimpIcons.MovieOff else SimpIcons.Movie,
-                                                    contentDescription =
-                                                        "${stringResource(if (showCanvasVideo) Res.string.hide else Res.string.show)} ${stringResource(Res.string.videos)}",
+                                                    contentDescription = null,
                                                     tint = Color.White,
                                                 )
                                             }
@@ -484,16 +495,19 @@ fun ArtistScreen(
                                     }
                                 }
 
+                                // Material 3 Expressive action row: [Radio][Cast][Shuffle Pill CTA][Follow]
+                                // Built with tactile spring physics, morphing shapes, and ease-in-out transitions.
                                 ArtistActionRow(
                                     state = state,
                                     artistAccent = artistAccent,
+                                    mutedPaletteBg = mutedPaletteBg,
                                     isFollowed = isFollowed,
                                     castState = castState,
                                     viewModel = viewModel,
                                 )
                             }
                         }
-                        item(key = "artist_sections", contentType = "sections") {
+                        item(contentType = "sections") {
                             ArtistSections(
                                 channelId = channelId,
                                 state = state,
@@ -511,7 +525,7 @@ fun ArtistScreen(
                         }
                     }
 
-                    // A compact, readable identity replaces the hero after it scrolls away.
+                    // Haze top bar appears once the header scrolls away.
                     AnimatedVisibility(
                         visible = shouldHideTopBar && !selectionState.isActive,
                         enter = fadeIn() + slideInVertically(),
@@ -523,14 +537,21 @@ fun ArtistScreen(
                                     text = state.data.title ?: "",
                                     style = typo().titleMedium,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .wrapContentHeight(align = Alignment.CenterVertically)
+                                            .basicMarquee(
+                                                iterations = Int.MAX_VALUE,
+                                                animationMode = MarqueeAnimationMode.Immediately,
+                                            ).focusable(),
                                 )
                             },
                             navigationIcon = {
                                 Box(Modifier.padding(horizontal = 5.dp)) {
                                     IconButton(onClick = { navController.navigateUp() }) {
                                         Icon(
-                                            imageVector = SimpIcons.ArrowBack,
+                                            imageVector = SimpIcons.ArrowBackIosNew,
                                             contentDescription = "Back",
                                             tint = Color.White,
                                             modifier = Modifier.size(20.dp),
@@ -627,159 +648,316 @@ fun ArtistScreen(
     }
 }
 
-/** Primary listening actions reflow before secondary controls; Cast keeps its native tap owner. */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Material 3 Expressive Action Row: [Radio][Cast][Shuffle Pill CTA][Follow].
+ *
+ * Implements M3 Expressive motion physics:
+ * - Tactile bouncy spring physics on press (dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow).
+ * - Staggered spring entrance: each button pops in 70ms apart, scale 0 → 1 with a bouncy
+ *   spring, so the row assembles itself when the artist page opens.
+ * - Smooth ease-in-out shape morphing (26dp pill ↔ 16dp squircle) with FastOutSlowInEasing.
+ * - Dynamic color transitions with FastOutSlowInEasing.
+ * - Bouncy icon scale and ease-in-out fade transitions for the Follow toggle state.
+ *
+ * The Cast slot renders only where Cast exists; [CastSlot] owns that gate, so the surrounding
+ * container disappears with the button instead of leaving an empty slot in the row.
+ */
 @Composable
 private fun ArtistActionRow(
     state: ArtistScreenState.Success,
     artistAccent: Color,
+    mutedPaletteBg: Color,
     isFollowed: Boolean,
     castState: GenericCastState,
     viewModel: ArtistViewModel,
     modifier: Modifier = Modifier,
 ) {
-    val compactActions = getScreenSizeInfo().wDP < 360f || LocalDensity.current.fontScale >= 1.3f
-    val actionColor = artistAccent.copy(alpha = 1f)
-    // Pick a contrasting foreground even when a catalog logo supplies a very dark accent.
-    val onActionColor = if (actionColor.luminance() > 0.179f) Color.Black else Color.White
-    val actionShape = RoundedCornerShape(20.dp)
-    val secondaryColor = Color.White.copy(alpha = 0.08f)
+    // === Entrance: staggered spring pop-in, one button per 70ms ===
+    val radioAppearance = remember { Animatable(0f) }
+    val shuffleAppearance = remember { Animatable(0f) }
+    val followAppearance = remember { Animatable(0f) }
+    LaunchedEffect(state.data.channelId) {
+        // Re-run whenever the artist changes.
+        radioAppearance.snapTo(0f)
+        shuffleAppearance.snapTo(0f)
+        followAppearance.snapTo(0f)
+        val appearanceSpring = spring<Float>(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        )
+        // Cast rides the Radio step: it is adjacent to it in the row, so the two land together
+        // and the row never appears to grow a slot after it has already assembled.
+        launch {
+            radioAppearance.animateTo(1f, appearanceSpring)
+        }
+        launch {
+            delay(ENTRANCE_STAGGER_STEP_MS)
+            shuffleAppearance.animateTo(1f, appearanceSpring)
+        }
+        launch {
+            delay(ENTRANCE_STAGGER_STEP_MS * 2)
+            followAppearance.animateTo(1f, appearanceSpring)
+        }
+    }
 
-    Column(
+    val radioInteraction = remember { MutableInteractionSource() }
+    val isRadioPressed by radioInteraction.collectIsPressedAsState()
+    val radioScale by animateFloatAsState(
+        targetValue = if (isRadioPressed) 0.88f else 1.0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "artistRadioScale",
+    )
+    val radioCorner by animateDpAsState(
+        targetValue = if (isRadioPressed) 16.dp else 26.dp,
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        label = "artistRadioCorner",
+    )
+    val radioContainerColor by animateColorAsState(
+        targetValue = artistAccent.copy(alpha = if (isRadioPressed) 0.22f else 0.10f),
+        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+        label = "artistRadioContainer",
+    )
+    val radioBorderColor by animateColorAsState(
+        targetValue = artistAccent.copy(alpha = if (isRadioPressed) 0.85f else 0.40f),
+        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+        label = "artistRadioBorder",
+    )
+
+    // Cast shares the Radio button's container language — same squircle in the same row — but
+    // its colour and border also react to an active route, so the session state is legible
+    // without the glyph alone.
+    val isCastRemote = castState.isRemote
+    val castCorner by animateDpAsState(
+        targetValue = if (isCastRemote) 16.dp else 26.dp,
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        label = "artistCastCorner",
+    )
+    val castContainerColor by animateColorAsState(
+        targetValue = if (isCastRemote) artistAccent.copy(alpha = 0.28f) else artistAccent.copy(alpha = 0.10f),
+        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+        label = "artistCastContainer",
+    )
+    val castBorderColor by animateColorAsState(
+        targetValue = if (isCastRemote) artistAccent.copy(alpha = 0.85f) else artistAccent.copy(alpha = 0.40f),
+        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+        label = "artistCastBorder",
+    )
+
+    val shuffleInteraction = remember { MutableInteractionSource() }
+    val isShufflePressed by shuffleInteraction.collectIsPressedAsState()
+    val shuffleScale by animateFloatAsState(
+        targetValue = if (isShufflePressed) 0.92f else 1.0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "artistShuffleScale",
+    )
+    val shuffleCorner by animateDpAsState(
+        targetValue = if (isShufflePressed) 16.dp else 26.dp,
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        label = "artistShuffleCorner",
+    )
+
+    val followInteraction = remember { MutableInteractionSource() }
+    val isFollowPressed by followInteraction.collectIsPressedAsState()
+    val followScale by animateFloatAsState(
+        targetValue = if (isFollowPressed) 0.88f else 1.0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "artistFollowScale",
+    )
+    val followCorner by animateDpAsState(
+        targetValue = if (isFollowPressed) 16.dp else 26.dp,
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        label = "artistFollowCorner",
+    )
+    val followContainerColor by animateColorAsState(
+        targetValue = if (isFollowed) artistAccent else artistAccent.copy(alpha = if (isFollowPressed) 0.22f else 0.10f),
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        label = "artistFollowContainer",
+    )
+    val followBorderColor by animateColorAsState(
+        targetValue = if (isFollowed) Color.Transparent else artistAccent.copy(alpha = if (isFollowPressed) 0.85f else 0.40f),
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        label = "artistFollowBorder",
+    )
+    val followContentColor by animateColorAsState(
+        targetValue = if (isFollowed) mutedPaletteBg else artistAccent,
+        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+        label = "artistFollowContent",
+    )
+
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
-            .padding(bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            maxItemsInEachRow = if (compactActions) 1 else 2,
-        ) {
-            Button(
-                onClick = {
-                    val param = state.data.shuffleParam
-                    if (param != null) {
-                        viewModel.onShuffleClick(param)
-                    } else {
-                        viewModel.makeToast(runBlocking { getString(Res.string.error) })
-                    }
+        // Radio / Stations Button
+        Surface(
+            onClick = {
+                val param = state.data.radioParam
+                if (param != null) {
+                    viewModel.onRadioClick(param)
+                } else {
+                    viewModel.makeToast(runBlocking { getString(Res.string.error) })
+                }
+            },
+            shape = RoundedCornerShape(radioCorner),
+            color = radioContainerColor,
+            border = BorderStroke(1.5.dp, radioBorderColor),
+            interactionSource = radioInteraction,
+            modifier = Modifier
+                .size(52.dp)
+                .graphicsLayer {
+                    scaleX = radioScale * radioAppearance.value
+                    scaleY = radioScale * radioAppearance.value
+                    alpha = radioAppearance.value
                 },
-                modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                shape = actionShape,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = actionColor, contentColor = onActionColor),
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                Icon(
+                    imageVector = SimpIcons.Sensors,
+                    contentDescription = stringResource(Res.string.radio),
+                    tint = artistAccent,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+
+        // Cast Button — hosted in a non-clickable CastSlot so the platform button (a real
+        // MediaRouteButton through AndroidView) still receives its own taps, and so the slot
+        // disappears entirely where Cast is unavailable instead of leaving an empty container in
+        // the row. Tint signals an active session.
+        CastSlot(
+            tint = if (isCastRemote) artistAccent else artistAccent.copy(alpha = 0.85f),
+            shape = RoundedCornerShape(castCorner),
+            color = castContainerColor,
+            border = BorderStroke(1.5.dp, castBorderColor),
+            iconSize = 24.dp,
+            modifier = Modifier
+                .size(52.dp)
+                .graphicsLayer {
+                    scaleX = radioAppearance.value
+                    scaleY = radioAppearance.value
+                    alpha = radioAppearance.value
+                },
+        )
+
+        // Shuffle Primary Hero CTA Pill Button
+        Surface(
+            onClick = {
+                val param = state.data.shuffleParam
+                if (param != null) {
+                    viewModel.onShuffleClick(param)
+                } else {
+                    viewModel.makeToast(runBlocking { getString(Res.string.error) })
+                }
+            },
+            shape = RoundedCornerShape(shuffleCorner),
+            color = artistAccent,
+            contentColor = mutedPaletteBg,
+            interactionSource = shuffleInteraction,
+            modifier = Modifier
+                .height(52.dp)
+                .graphicsLayer {
+                    scaleX = shuffleScale * shuffleAppearance.value
+                    scaleY = shuffleScale * shuffleAppearance.value
+                    alpha = shuffleAppearance.value
+                },
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
             ) {
                 Icon(
                     imageVector = SimpIcons.Shuffle,
-                    contentDescription = null,
+                    contentDescription = stringResource(Res.string.shuffle),
                     modifier = Modifier.size(24.dp),
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = stringResource(Res.string.shuffle),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = onActionColor,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            OutlinedButton(
-                onClick = {
-                    state.data.channelId?.let { chId ->
-                        viewModel.updateFollowed(
-                            if (isFollowed) 0 else 1,
-                            chId,
-                        )
-                    }
-                },
-                modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                shape = actionShape,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = if (isFollowed) 0.5f else 0.3f)),
-                colors =
-                    ButtonDefaults.outlinedButtonColors(
-                        containerColor = if (isFollowed) secondaryColor else Color.Transparent,
-                        contentColor = Color.White,
-                    ),
-            ) {
-                Icon(
-                    imageVector = if (isFollowed) SimpIcons.Check else SimpIcons.PersonAdd,
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = stringResource(if (isFollowed) Res.string.followed else Res.string.follow),
-                    style = MaterialTheme.typography.titleSmall,
-                    textAlign = TextAlign.Center,
+                    style = typo().labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
                 )
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+
+        // Follow Toggle Button with Bouncy Icon Scale & Morphing
+        Surface(
+            onClick = {
+                state.data.channelId?.let { chId ->
+                    viewModel.updateFollowed(
+                        if (isFollowed) 0 else 1,
+                        chId,
+                    )
+                }
+            },
+            shape = RoundedCornerShape(followCorner),
+            color = followContainerColor,
+            border = if (!isFollowed) BorderStroke(1.5.dp, followBorderColor) else null,
+            interactionSource = followInteraction,
+            modifier = Modifier
+                .size(52.dp)
+                .graphicsLayer {
+                    scaleX = followScale * followAppearance.value
+                    scaleY = followScale * followAppearance.value
+                    alpha = followAppearance.value
+                },
         ) {
-            Button(
-                onClick = {
-                    val param = state.data.radioParam
-                    if (param != null) {
-                        viewModel.onRadioClick(param)
-                    } else {
-                        viewModel.makeToast(runBlocking { getString(Res.string.error) })
-                    }
-                },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = secondaryColor, contentColor = Color.White),
-            ) {
-                Icon(SimpIcons.Sensors, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(text = stringResource(Res.string.radio), style = MaterialTheme.typography.labelLarge)
-            }
-            CastSlot(
-                tint = if (castState.isRemote) onActionColor else Color.White,
-                shape = RoundedCornerShape(16.dp),
-                color = if (castState.isRemote) actionColor else secondaryColor,
-                // CastSlot's iconSize is the native button's touch size as well as its glyph.
-                iconSize = 48.dp,
-                modifier = Modifier.size(48.dp),
-            )
-        }
-    }
-}
-
-/** One heading rhythm for songs, releases, and artist context. */
-@Composable
-private fun ArtistSectionHeading(
-    title: String,
-    onMoreClick: (() -> Unit)? = null,
-) {
-    Row(
-        modifier = Modifier.padding(start = 24.dp, end = 16.dp, top = 24.dp, bottom = 8.dp).heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-        if (onMoreClick != null) {
-            TextButton(
-                onClick = onMoreClick,
-                colors = ButtonDefaults.textButtonColors(contentColor = Color.White.copy(alpha = 0.80f)),
-            ) {
-                Text(text = stringResource(Res.string.more), style = MaterialTheme.typography.labelLarge)
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                AnimatedContent(
+                    targetState = isFollowed,
+                    transitionSpec = {
+                        (fadeIn(
+                            animationSpec = tween(220, delayMillis = 30, easing = FastOutSlowInEasing),
+                        ) + scaleIn(
+                            initialScale = 0.65f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                        )).togetherWith(
+                            fadeOut(
+                                animationSpec = tween(150, easing = FastOutSlowInEasing),
+                            ) + scaleOut(
+                                targetScale = 0.65f,
+                                animationSpec = tween(150, easing = FastOutSlowInEasing),
+                            ),
+                        )
+                    },
+                    label = "artistFollowIconMorph",
+                ) { followed ->
+                    Icon(
+                        imageVector = if (followed) SimpIcons.Check else SimpIcons.PersonAdd,
+                        contentDescription = if (followed) "Followed" else "Follow",
+                        tint = followContentColor,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
             }
         }
     }
 }
 
-/** Artist catalog and context; playback, queue, selection, and routes remain unchanged. */
+/** Per-button step of [ArtistActionRow]'s staggered entrance. */
+private const val ENTRANCE_STAGGER_STEP_MS = 70L
+
+/**
+ * Shared artist body (Popular → Description). Used by both the portrait Apple-Music layout
+ * and the existing CollapsingToolbar layout, so the sections themselves stay untouched.
+ */
 @Composable
 private fun ArtistSections(
     channelId: String,
@@ -815,21 +993,38 @@ private fun ArtistSections(
         // Popular Songs
         AnimatedVisibility(state.data.popularSongs.isNotEmpty()) {
             Column {
-                ArtistSectionHeading(
-                    title = stringResource(Res.string.popular),
-                    onMoreClick = {
-                        val id = state.data.listSongParam
-                        if (id != null) {
-                            navController.navigate(PlaylistDestination(id))
-                        } else {
-                            viewModel.makeToast(runBlocking { getString(Res.string.error) })
-                        }
-                    },
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.popular),
+                        style = typo().labelMedium,
+                        color = Color.White,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = {
+                            val id = state.data.listSongParam
+                            if (id != null) {
+                                navController.navigate(PlaylistDestination(id))
+                            } else {
+                                viewModel.makeToast(runBlocking { getString(Res.string.error) })
+                            }
+                        },
+                        colors =
+                            ButtonDefaults
+                                .textButtonColors()
+                                .copy(
+                                    contentColor = Color.White,
+                                ),
+                    ) {
+                        Text(stringResource(Res.string.more), style = typo().bodySmall)
+                    }
+                }
                 state.data.popularSongs.forEach { song ->
                     SongFullWidthItems(
-                        forceDark = true,
-                        track = song,
+                        forceDark = true,                        track = song,
                         isPlaying = song.videoId == playingTrack,
                         modifier = Modifier.fillMaxWidth(),
                         onMoreClickListener = {
@@ -874,31 +1069,49 @@ private fun ArtistSections(
                     .isNotEmpty(),
         ) {
             Column {
-                ArtistSectionHeading(
-                    title = stringResource(Res.string.singles),
-                    onMoreClick = {
-                        if (state.data.channelId != null) {
-                            val id = "MPAD${state.data.channelId}"
-                            navController.navigate(
-                                MoreAlbumsDestination(
-                                    id = id,
-                                    type = MoreAlbumsDestination.SINGLE_TYPE,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.singles),
+                        style = typo().labelMedium,
+                        color = Color.White,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = {
+                            if (state.data.channelId != null) {
+                                val id = "MPAD${state.data.channelId}"
+                                navController.navigate(
+                                    MoreAlbumsDestination(
+                                        id = id,
+                                        type = MoreAlbumsDestination.SINGLE_TYPE,
+                                    ),
+                                )
+                            } else {
+                                viewModel.makeToast(getStringBlocking(Res.string.error))
+                            }
+                        },
+                        colors =
+                            ButtonDefaults
+                                .textButtonColors()
+                                .copy(
+                                    contentColor = Color.White,
                                 ),
-                            )
-                        } else {
-                            viewModel.makeToast(getStringBlocking(Res.string.error))
-                        }
-                    },
-                )
+                    ) {
+                        Text(stringResource(Res.string.more), style = typo().bodySmall)
+                    }
+                }
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    items(state.data.singles?.results ?: emptyList(), key = { it.browseId }) { single ->
+                    item {
+                        Spacer(Modifier.size(10.dp))
+                    }
+                    items(state.data.singles?.results ?: emptyList()) { single ->
                         HomeItemContentPlaylist(
-                            forceDark = true,
-                            onClick = {
+                            forceDark = true,                            onClick = {
                                 navController.navigate(
                                     AlbumDestination(
                                         single.browseId,
@@ -906,8 +1119,11 @@ private fun ArtistSections(
                                 )
                             },
                             data = single,
-                            thumbSize = 200.dp,
+                            thumbSize = 180.dp,
                         )
+                    }
+                    item {
+                        Spacer(Modifier.size(10.dp))
                     }
                 }
             }
@@ -921,31 +1137,49 @@ private fun ArtistSections(
                     .isNotEmpty(),
         ) {
             Column {
-                ArtistSectionHeading(
-                    title = stringResource(Res.string.albums),
-                    onMoreClick = {
-                        if (state.data.channelId != null) {
-                            val id = "MPAD${state.data.channelId}"
-                            navController.navigate(
-                                MoreAlbumsDestination(
-                                    id = id,
-                                    type = MoreAlbumsDestination.ALBUM_TYPE,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.albums),
+                        style = typo().labelMedium,
+                        color = Color.White,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = {
+                            if (state.data.channelId != null) {
+                                val id = "MPAD${state.data.channelId}"
+                                navController.navigate(
+                                    MoreAlbumsDestination(
+                                        id = id,
+                                        type = MoreAlbumsDestination.ALBUM_TYPE,
+                                    ),
+                                )
+                            } else {
+                                viewModel.makeToast(getStringBlocking(Res.string.error))
+                            }
+                        },
+                        colors =
+                            ButtonDefaults
+                                .textButtonColors()
+                                .copy(
+                                    contentColor = Color.White,
                                 ),
-                            )
-                        } else {
-                            viewModel.makeToast(getStringBlocking(Res.string.error))
-                        }
-                    },
-                )
+                    ) {
+                        Text(stringResource(Res.string.more), style = typo().bodySmall)
+                    }
+                }
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    items(state.data.albums?.results ?: emptyList(), key = { it.browseId }) { album ->
+                    item {
+                        Spacer(Modifier.size(10.dp))
+                    }
+                    items(state.data.albums?.results ?: emptyList()) { album ->
                         HomeItemContentPlaylist(
-                            forceDark = true,
-                            onClick = {
+                            forceDark = true,                            onClick = {
                                 navController.navigate(
                                     AlbumDestination(
                                         browseId = album.browseId,
@@ -953,8 +1187,11 @@ private fun ArtistSections(
                                 )
                             },
                             data = album,
-                            thumbSize = 200.dp,
+                            thumbSize = 180.dp,
                         )
+                    }
+                    item {
+                        Spacer(Modifier.size(10.dp))
                     }
                 }
             }
@@ -968,30 +1205,48 @@ private fun ArtistSections(
                     .isNotEmpty(),
         ) {
             Column {
-                ArtistSectionHeading(
-                    title = stringResource(Res.string.videos),
-                    onMoreClick = {
-                        val videoListParam = state.data.video?.videoListParam
-                        if (videoListParam != null) {
-                            navController.navigate(
-                                PlaylistDestination(
-                                    videoListParam,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.videos),
+                        style = typo().labelMedium,
+                        color = Color.White,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = {
+                            val videoListParam = state.data.video?.videoListParam
+                            if (videoListParam != null) {
+                                navController.navigate(
+                                    PlaylistDestination(
+                                        videoListParam,
+                                    ),
+                                )
+                            } else {
+                                viewModel.makeToast(getStringBlocking(Res.string.error))
+                            }
+                        },
+                        colors =
+                            ButtonDefaults
+                                .textButtonColors()
+                                .copy(
+                                    contentColor = Color.White,
                                 ),
-                            )
-                        } else {
-                            viewModel.makeToast(getStringBlocking(Res.string.error))
-                        }
-                    },
-                )
+                    ) {
+                        Text(stringResource(Res.string.more), style = typo().bodySmall)
+                    }
+                }
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    items(state.data.video?.video ?: emptyList(), key = { it.videoId }) { video ->
+                    item {
+                        Spacer(Modifier.size(10.dp))
+                    }
+                    items(state.data.video?.video ?: emptyList()) { video ->
                         HomeItemVideo(
-                            forceDark = true,
-                            onClick = {
+                            forceDark = true,                            onClick = {
                                 val firstQueue: Track = video
                                 viewModel.setQueueData(
                                     QueueData.Data(
@@ -1026,6 +1281,9 @@ private fun ArtistSections(
                                 ),
                         )
                     }
+                    item {
+                        Spacer(Modifier.size(10.dp))
+                    }
                 }
             }
         }
@@ -1033,16 +1291,29 @@ private fun ArtistSections(
         // Feature on
         AnimatedVisibility(state.data.featuredOn.isNotEmpty()) {
             Column {
-                ArtistSectionHeading(title = stringResource(Res.string.featured_inArtist))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.featured_inArtist),
+                        style = typo().labelMedium,
+                        color = Color.White,
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .padding(vertical = 10.dp),
+                    )
+                }
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    items(state.data.featuredOn, key = { it.id }) { feature ->
+                    item {
+                        Spacer(Modifier.size(10.dp))
+                    }
+                    items(state.data.featuredOn) { feature ->
                         HomeItemContentPlaylist(
-                            forceDark = true,
-                            onClick = {
+                            forceDark = true,                            onClick = {
                                 navController.navigate(
                                     PlaylistDestination(
                                         feature.id,
@@ -1050,8 +1321,11 @@ private fun ArtistSections(
                                 )
                             },
                             data = feature,
-                            thumbSize = 200.dp,
+                            thumbSize = 180.dp,
                         )
+                    }
+                    item {
+                        Spacer(Modifier.size(10.dp))
                     }
                 }
             }
@@ -1065,16 +1339,29 @@ private fun ArtistSections(
                     .isNotEmpty(),
         ) {
             Column {
-                ArtistSectionHeading(title = stringResource(Res.string.related_artists))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.related_artists),
+                        style = typo().labelMedium,
+                        color = Color.White,
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .padding(vertical = 10.dp),
+                    )
+                }
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    items(state.data.related?.results ?: emptyList(), key = { it.browseId }) { related ->
+                    item {
+                        Spacer(Modifier.size(10.dp))
+                    }
+                    items(state.data.related?.results ?: emptyList()) { related ->
                         HomeItemArtist(
-                            forceDark = true,
-                            onClick = {
+                            forceDark = true,                            onClick = {
                                 navController.navigate(
                                     ArtistDestination(
                                         channelId = related.browseId,
@@ -1104,21 +1391,38 @@ private fun ArtistSections(
                                 ),
                         )
                     }
+                    item {
+                        Spacer(Modifier.size(10.dp))
+                    }
                 }
             }
         }
-        ArtistSectionHeading(title = stringResource(Res.string.description))
+        Spacer(Modifier.height(10.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 20.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.description),
+                style = typo().labelMedium,
+                color = Color.White,
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .padding(vertical = 12.dp),
+            )
+        }
         val urlHandler = LocalUriHandler.current
         Card(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.padding(horizontal = 20.dp),
+            shape = RoundedCornerShape(8.dp),
             colors =
                 CardDefaults.elevatedCardColors().copy(
                     containerColor = descriptionTint.rgbFactor(0.5f),
                 ),
         ) {
             DescriptionView(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.padding(16.dp),
                 text = state.data.description ?: stringResource(Res.string.no_description),
                 limitLine = 5,
                 onTimeClicked = {},
@@ -1145,53 +1449,55 @@ private fun LikedSongsSection(
     onClick: () -> Unit,
 ) {
     Column {
-        ArtistSectionHeading(title = stringResource(Res.string.liked_songs))
-        Surface(
-            onClick = onClick,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-            shape = RoundedCornerShape(20.dp),
-            color = Color.White.copy(alpha = 0.08f),
-            contentColor = Color.White,
+        // No "More" button beside it, so the padding stands in for the height the TextButton gives
+        // the Popular and Singles headings.
+        Text(
+            text = stringResource(Res.string.liked_songs),
+            style = typo().labelMedium,
+            color = Color.White,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onClick)
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
         ) {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(modifier = Modifier.size(48.dp)) {
-                    AsyncImage(
-                        model = imageUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().clip(CircleShape),
-                    )
-                    Image(
-                        painter = painterResource(Res.drawable.baseline_favorite_24),
-                        contentDescription = null,
-                        modifier =
-                            Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(20.dp)
-                                .clip(CircleShape)
-                                .background(Color.Black)
-                                .padding(3.dp),
-                    )
-                }
-                Column(modifier = Modifier.weight(1f).padding(start = 16.dp)) {
-                    Text(
-                        text = pluralStringResource(Res.plurals.liked_songs_count, count, count),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = Color.White,
-                        overflow = TextOverflow.Ellipsis,
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = stringResource(Res.string.liked_songs_by, artistName),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xC4FFFFFF),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            Box(modifier = Modifier.size(48.dp)) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().clip(CircleShape),
+                )
+                Image(
+                    painter = painterResource(Res.drawable.baseline_favorite_24),
+                    contentDescription = null,
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black)
+                            .padding(3.dp),
+                )
+            }
+            Column(modifier = Modifier.padding(start = 12.dp)) {
+                Text(
+                    text = pluralStringResource(Res.plurals.liked_songs_count, count, count),
+                    style = typo().titleSmall,
+                    color = Color.White,
+                    maxLines = 1,
+                )
+                Text(
+                    text = stringResource(Res.string.liked_songs_by, artistName),
+                    style = typo().bodySmall,
+                    color = Color(0xC4FFFFFF),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

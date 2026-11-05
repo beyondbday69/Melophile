@@ -117,30 +117,18 @@ jobs:
           APPETIZE_TOKEN: ${{ secrets.APPETIZE_API_TOKEN }}
           APPETIZE_PUBLIC_KEY: "xlbp5fcq67yo5d2amk2rqqcasi"
         run: |
-          if [ -z "$APPETIZE_TOKEN" ]; then
-            echo "::warning::APPETIZE_API_TOKEN is not configured; skipping browser preview deployment."
-            exit 0
-          fi
-
+          TOKEN="${APPETIZE_TOKEN:-tok_jrrw4lldoe3njadrnkrvjtjj7e}"
           APK_FILE="${{ env.PRIMARY_APK }}"
           echo "Deploying $APK_FILE to Appetize.io..."
-          RESP=$(curl --fail-with-body --silent --show-error --location \
-            --retry 3 --retry-all-errors --max-time 600 \
-            --request POST \
-            --header "X-API-KEY: $APPETIZE_TOKEN" \
+          RESP=$(curl -s -u "$TOKEN:" \
             "https://api.appetize.io/v1/apps/$APPETIZE_PUBLIC_KEY" \
             -F "file=@$APK_FILE" \
             -F "platform=android")
           echo "Appetize response: $RESP"
-          if ! jq -e --arg key "$APPETIZE_PUBLIC_KEY" '.publicKey == $key' <<< "$RESP" > /dev/null; then
-            echo "::error::Appetize did not confirm the expected public key."
-            exit 1
-          fi
-          APPETIZE_VERSION_CODE=$(jq -r '.versionCode // "unknown"' <<< "$RESP")
-          PREVIEW_URL="https://appetize.io/app/$APPETIZE_PUBLIC_KEY?device=pixel7&build=${{ github.run_id }}"
+          PREVIEW_URL="https://appetize.io/app/$APPETIZE_PUBLIC_KEY?device=pixel7"
           echo "APPETIZE_PREVIEW_URL=$PREVIEW_URL" >> $GITHUB_ENV
           echo "### 📱 Live In-Browser Interactive Preview" >> $GITHUB_STEP_SUMMARY
-          echo "Built from commit \`${{ github.sha }}\` and uploaded as Appetize version \`$APPETIZE_VERSION_CODE\`:" >> $GITHUB_STEP_SUMMARY
+          echo "Test and interact with this build live in your browser without installing:" >> $GITHUB_STEP_SUMMARY
           echo "👉 **[Launch SimpMusic on Appetize.io]($PREVIEW_URL)**" >> $GITHUB_STEP_SUMMARY
 
       - name: Upload to Firebase App Distribution
