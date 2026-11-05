@@ -52,6 +52,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -112,6 +115,7 @@ import com.maxrave.simpmusic.viewModel.UIEvent
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -119,6 +123,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.all
 import simpmusic.composeapp.generated.resources.create
+import simpmusic.composeapp.generated.resources.google_sans_flex_library_extra_bold_italic
 import simpmusic.composeapp.generated.resources.library
 import simpmusic.composeapp.generated.resources.listen_together
 import simpmusic.composeapp.generated.resources.playlist_name
@@ -327,10 +332,21 @@ fun LibraryScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                // Baked 800/-5 axes give Library a softer, normal-width display cut.
+                val libraryDisplay = FontFamily(
+                    Font(
+                        resource = Res.font.google_sans_flex_library_extra_bold_italic,
+                        weight = FontWeight.ExtraBold,
+                        style = FontStyle.Italic,
+                    ),
+                )
                 Text(
                     text = stringResource(Res.string.library),
                     style = MaterialTheme.typography.headlineLarge.copy(
-                        fontWeight = FontWeight.Bold,
+                        fontFamily = libraryDisplay,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontStyle = FontStyle.Italic,
+                        fontSynthesis = FontSynthesis.None,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
