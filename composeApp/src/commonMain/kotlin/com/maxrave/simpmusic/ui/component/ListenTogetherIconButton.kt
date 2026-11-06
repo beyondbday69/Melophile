@@ -2,9 +2,11 @@ package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maxrave.domain.repository.ListenTogetherRepository
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderGroupButton
 import com.maxrave.simpmusic.ui.icon.Groups
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import org.koin.compose.koinInject
@@ -28,35 +31,48 @@ import org.koin.compose.koinInject
  * screen that shows the icon, and the only thing needed is one boolean off a StateFlow.
  */
 @Composable
-fun ListenTogetherIconButton(onClick: () -> Unit) {
+fun ListenTogetherIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isFirst: Boolean = false,
+    isLast: Boolean = false,
+) {
     val repository = koinInject<ListenTogetherRepository>()
     val room by repository.room.collectAsStateWithLifecycle()
 
-    Box {
-        RippleIconButton(
-            imageVector = SimpIcons.Groups,
-            tint = MaterialTheme.colorScheme.onBackground,
-            onClick = onClick,
-        )
-        if (room.inRoom) {
-            // A ring of page colour around the dot: without it the dot merges into the icon's own
-            // dark shapes and stops reading as a badge.
-            Box(
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 8.dp, bottom = 8.dp)
-                        .size(11.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.background),
-                contentAlignment = Alignment.Center,
-            ) {
+    PlaylistHeaderGroupButton(
+        contentDescription = "Listen Together",
+        onClick = onClick,
+        isFirst = isFirst,
+        isLast = isLast,
+        modifier = modifier,
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = SimpIcons.Groups,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+            )
+            if (room.inRoom) {
+                // A ring of page colour around the dot: without it the dot merges into the icon's own
+                // dark shapes and stops reading as a badge.
                 Box(
-                    Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.error),
-                )
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 8.dp, bottom = 8.dp)
+                            .size(11.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.background),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.error),
+                    )
+                }
             }
         }
     }

@@ -44,9 +44,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -86,6 +88,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -130,8 +133,8 @@ import com.maxrave.simpmusic.ui.component.MoodMomentAndGenreHomeItem
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.OfflineErrorState
 import com.maxrave.simpmusic.ui.component.QuickPicksItem
-import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.component.ShareSavedLyricsDialog
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderGroupButton
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.icon.Groups
 import com.maxrave.simpmusic.ui.icon.History
@@ -817,45 +820,62 @@ fun HomeTopAppBar(navController: NavController) {
                     letterSpacing = (-0.8).sp,
                     color = MaterialTheme.colorScheme.onBackground,
                 ),
-            modifier = Modifier.padding(vertical = 4.dp),
+            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 32.sp),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip,
+            modifier = Modifier.weight(1f, fill = false).padding(vertical = 4.dp),
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
-                modifier = Modifier.size(38.dp),
-            ) {
-                RippleIconButton(imageVector = SimpIcons.Notifications, tint = MaterialTheme.colorScheme.onBackground) {
+            PlaylistHeaderGroupButton(
+                contentDescription = "Notifications",
+                onClick = {
                     navController.navigate(NotificationDestination)
-                }
-            }
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
-                modifier = Modifier.size(38.dp),
+                },
+                isFirst = true,
+                isLast = false,
             ) {
-                RippleIconButton(imageVector = SimpIcons.History, tint = MaterialTheme.colorScheme.onBackground) {
+                Icon(
+                    imageVector = SimpIcons.Notifications,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            PlaylistHeaderGroupButton(
+                contentDescription = "History",
+                onClick = {
                     navController.navigate(RecentlySongsDestination)
-                }
-            }
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
-                modifier = Modifier.size(38.dp),
+                },
+                isFirst = false,
+                isLast = false,
             ) {
-                ListenTogetherIconButton { navController.navigate(ListenTogetherDestination) }
+                Icon(
+                    imageVector = SimpIcons.History,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                )
             }
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
-                modifier = Modifier.size(38.dp),
-            ) {
-                RippleIconButton(imageVector = SimpIcons.Settings, tint = MaterialTheme.colorScheme.onBackground) {
+            ListenTogetherIconButton(
+                onClick = { navController.navigate(ListenTogetherDestination) },
+                isFirst = false,
+                isLast = false,
+            )
+            PlaylistHeaderGroupButton(
+                contentDescription = "Settings",
+                onClick = {
                     navController.navigate(SettingsDestination)
-                }
+                },
+                isFirst = false,
+                isLast = true,
+            ) {
+                Icon(
+                    imageVector = SimpIcons.Settings,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                )
             }
         }
     }
