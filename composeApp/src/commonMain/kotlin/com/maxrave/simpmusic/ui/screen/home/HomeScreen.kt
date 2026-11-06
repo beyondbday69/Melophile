@@ -71,8 +71,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Shader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
@@ -153,6 +157,7 @@ import com.maxrave.simpmusic.viewModel.ListState
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 
 import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
@@ -247,6 +252,22 @@ fun HomeScreen(
         } else {
             backgroundColor
         }
+    val headerFadeHeight = 32.dp
+    val headerFadeHeightPx = with(LocalDensity.current) { headerFadeHeight.roundToPx().toFloat() }
+    val headerBlurMask = remember(headerFadeHeightPx) {
+        object : ShaderBrush() {
+            override fun createShader(size: Size): Shader {
+                val paint = Paint()
+                smoothScrimBrush(
+                    from = Color.Black,
+                    to = Color.Black.copy(alpha = 0f),
+                    startY = (size.height - headerFadeHeightPx).coerceAtLeast(0f),
+                    endY = size.height,
+                ).applyTo(size, paint, 1f)
+                return requireNotNull(paint.shader)
+            }
+        }
+    }
     val headerBlurStyle = HazeBlurStyle {
         blurEnabled(true)
         blurRadius(24.dp)
@@ -254,14 +275,7 @@ fun HomeScreen(
         val tint = HazeColorEffect.tint(pageBackground.copy(alpha = 0.2f))
         colorEffects(listOf(tint))
         fallbackColorEffect(tint)
-    }
-    val headerFadeBlurStyle = headerBlurStyle.then {
-        mask(
-            smoothScrimBrush(
-                from = Color.Black,
-                to = Color.Black.copy(alpha = 0f),
-            ),
-        )
+        mask(headerBlurMask)
     }
     var topHeaderColor by remember {
         mutableStateOf(backgroundColor)
@@ -712,22 +726,26 @@ fun HomeScreen(
                 fadeIn(tween(300)).togetherWith(fadeOut(tween(300)))
             },
         ) { target ->
-            Column(modifier = Modifier.align(Alignment.TopCenter)) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .then(
+                        if (target) {
+                            Modifier.background(Color.Transparent)
+                        } else {
+                            Modifier.hazeBlur(
+                                input = HazeInput.Sources(headerHazeState),
+                                style = headerBlurStyle,
+                                // The mask uses real pixels; adaptive downsampling would shorten its tail.
+                                performanceMode = HazePerformanceMode.Quality,
+                            )
+                        },
+                    ),
+            ) {
                 Column(
-                    modifier =
-                        Modifier
-                            .then(
-                                if (target) {
-                                    Modifier.background(Color.Transparent)
-                                } else {
-                                    Modifier.hazeBlur(
-                                        input = HazeInput.Sources(headerHazeState),
-                                        style = headerBlurStyle,
-                                    )
-                                },
-                            ).onGloballyPositioned { coordinates ->
-                                topAppBarHeightPx = coordinates.size.height
-                            },
+                    modifier = Modifier.onGloballyPositioned { coordinates ->
+                        topAppBarHeightPx = coordinates.size.height
+                    },
                 ) {
                     AnimatedVisibility(
                         visible = isScrollingUp,
@@ -761,15 +779,11 @@ fun HomeScreen(
                     )
                 }
                 if (!target) {
-                    // Keep this blur-only tail outside the measured header and below every tab.
+                    // Extend the same backdrop without changing scrolling-content spacing.
                     Spacer(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(12.dp)
-                            .hazeBlur(
-                                input = HazeInput.Sources(headerHazeState),
-                                style = headerFadeBlurStyle,
-                            ),
+                            .height(headerFadeHeight),
                     )
                 }
             }

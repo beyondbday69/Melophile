@@ -20,6 +20,8 @@ def check_home_header_blur():
     assert re.search(r"else\s*\{\s*Modifier.hazeBlur\(", header), "Blur only the scrolled header"
     assert "input = HazeInput.Sources(headerHazeState)" in header
     assert "style = headerBlurStyle" in header
+    assert header.count(".hazeBlur(") == 1, "Use one continuous blur surface, not separately clipped header and tail renderers"
+    assert "performanceMode = HazePerformanceMode.Quality" in header, "Keep draw-time mask pixels aligned with the full-resolution backdrop"
 
     style = content.split("val headerBlurStyle = HazeBlurStyle {", 1)[1].split("\n    }", 1)[0]
     assert "blurEnabled(true)" in style, "Enable real blur, including supported older Android paths"
@@ -29,18 +31,22 @@ def check_home_header_blur():
     assert tint and float(tint.group(1)) == 0.2, "Preserve the 20% translucent tint in light and dark themes"
     assert "colorEffects(listOf(tint))" in style
     assert "fallbackColorEffect(tint)" in style, "Fallback must also remain translucent"
-    assert "mask(" not in style, "Keep full blur behind the tabs; never fade within the measured header"
-    fade_style = content.split("val headerFadeBlurStyle = headerBlurStyle.then {", 1)[1].split("\n    }", 1)[0]
-    assert "mask(" in fade_style and "smoothScrimBrush(" in fade_style, "Reuse the header style with a smooth tail mask"
-    assert "from = Color.Black" in fade_style, "Start the below-tabs fade at full opacity"
-    assert "to = Color.Black.copy(alpha = 0f)" in fade_style, "Fade the tail completely to transparent"
-    assert "startFraction" not in fade_style and "endFraction" not in fade_style, "Fade across the tail, not a fraction of the header"
+    assert "mask(headerBlurMask)" in style, "Fade the complete continuous backdrop, not the foreground controls"
+    assert "val headerFadeHeight = 32.dp" in content, "Give the below-tabs gradient a full 32dp transition"
+    assert "headerFadeHeight.roundToPx().toFloat()" in content, "Match the mask length to the measured decorative tail at every density"
+    mask = content.split("val headerBlurMask = remember(headerFadeHeightPx) {", 1)[1].split("val headerBlurStyle = HazeBlurStyle {", 1)[0]
+    assert "object : ShaderBrush()" in mask and "override fun createShader(size: Size): Shader" in mask, "Derive the gradient from actual draw-time bounds"
+    assert "smoothScrimBrush(" in mask and "from = Color.Black" in mask, "Keep full opacity through the tabs using the existing smooth gradient"
+    assert "to = Color.Black.copy(alpha = 0f)" in mask, "Fade the backdrop completely to transparent"
+    assert "startY = (size.height - headerFadeHeightPx).coerceAtLeast(0f)" in mask and "endY = size.height" in mask, "Start the fade at the tab strip's bottom, not inside the header"
+    assert "topAppBarHeightPx" not in mask and "startFraction" not in mask, "Do not let stale layout state or a fixed fraction move the fade into animated tabs"
     foreground, fade = header.split("\n                if (!target) {", 1)
+    assert re.search(r"Column\(\s*modifier = Modifier\s*\.align\(Alignment.TopCenter\)\s*\.then\(", foreground), "Blur the outer backdrop spanning both the controls and tail"
     assert re.search(r"ExpressiveHomeButtonGroup\([\s\S]*?\n\s*\)\n\s*\}\s*$", foreground), "Finish the controls column before adding the fade"
     assert ".onGloballyPositioned" in foreground and "topAppBarHeightPx = coordinates.size.height" in foreground
     assert ".onGloballyPositioned" not in fade and "topAppBarHeightPx" not in fade, "Do not include the fade in scrolling-content spacing"
-    assert re.search(r"Spacer\(\s*modifier = Modifier\s*\.fillMaxWidth\(\)\s*\.height\(12.dp\)\s*\.hazeBlur\(", fade), "Keep the fade in a short 12dp strip below the tabs"
-    assert "input = HazeInput.Sources(headerHazeState)" in fade and "style = headerFadeBlurStyle" in fade
+    assert re.search(r"Spacer\(\s*modifier = Modifier\s*\.fillMaxWidth\(\)\s*\.height\(headerFadeHeight\)", fade), "Extend the single backdrop below the tabs by the gradient height"
+    assert "hazeBlur(" not in fade, "The decorative tail must not create a second renderer boundary"
     assert "mask(" not in header and "drawWithContent(" not in header, "Mask the blur, not the foreground controls"
     assert "HomeTopAppBar(navController)" in header and "ExpressiveHomeButtonGroup(" in header
     assert ".blur(" not in header, "Do not blur the foreground title or buttons"
@@ -52,5 +58,5 @@ if __name__ == "__main__":
     except AssertionError as error:
         print(f"VERDICT: FAIL -- {error}")
         raise SystemExit(1)
-    print("PASS: Home backdrop wiring, full tab blur and short below-tabs fade")
+    print("PASS: Home uses one continuous blur with a draw-time 32dp gradient below the tabs")
     print("VERDICT: PASS")
