@@ -21,14 +21,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -67,7 +71,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Shader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -93,6 +101,7 @@ import com.maxrave.domain.utils.LocalResource
 import com.maxrave.domain.utils.toArrayListTrack
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.simpmusic.expect.BackHandler
+import com.maxrave.simpmusic.extension.smoothScrimBrush
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.maxrave.simpmusic.ui.component.SearchBarExit
@@ -137,6 +146,14 @@ import com.maxrave.simpmusic.viewModel.SongSelectionViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.ui.screen.home.analytics.formatNumericSpan
 import com.maxrave.simpmusic.ui.screen.home.analytics.labelRes
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazePerformanceMode
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
@@ -233,6 +250,7 @@ fun LibraryDynamicPlaylistScreen(
             else -> MaterialTheme.colorScheme.background
         }
     val lazyState = rememberLazyListState()
+    val favoriteHazeState = rememberHazeState()
     val coroutineScope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
     val collapseThreshold = with(LocalDensity.current) { 48.dp.roundToPx() }
@@ -373,6 +391,7 @@ fun LibraryDynamicPlaylistScreen(
         modifier =
             Modifier
                 .fillMaxSize()
+                .then(if (isFavorite) Modifier.hazeSource(favoriteHazeState) else Modifier)
                 .background(pageBg),
         state = lazyState,
         contentPadding = innerPadding,
@@ -773,6 +792,14 @@ fun LibraryDynamicPlaylistScreen(
             song = chosenSong ?: return,
         )
     }
+    // Keep the Favorites backdrop outside the toolbar's visibility/slide animation.
+    if (isFavorite) {
+        FavoritesHeaderBackdrop(
+            hazeState = favoriteHazeState,
+            visible = showCollapsedBar,
+            containerColor = pageBg,
+        )
+    }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -1003,7 +1030,7 @@ fun LibraryDynamicPlaylistScreen(
                                 onPlayAll = { viewModel.playAll(playlistType) },
                                 onShuffle = { viewModel.shuffle(playlistType) },
                                 onToggleSearch = toggleSearch,
-                                containerColor = pageBg,
+                                containerColor = Color.Transparent,
                             )
 
                         isFollowed ->
@@ -1466,6 +1493,58 @@ private fun DynamicPlaylistHeaderActions(
             )
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FavoritesHeaderBackdrop(
+    hazeState: HazeState,
+    visible: Boolean,
+    containerColor: Color,
+) {
+    val headerBlurAlpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(300),
+        label = "Favorites header blur",
+    )
+    val headerFadeHeight = 32.dp
+    val headerFadeHeightPx = with(LocalDensity.current) { headerFadeHeight.roundToPx().toFloat() }
+    val headerBlurMask = remember(headerFadeHeightPx) {
+        object : ShaderBrush() {
+            override fun createShader(size: Size): Shader {
+                val paint = Paint()
+                smoothScrimBrush(
+                    from = Color.Black,
+                    to = Color.Black.copy(alpha = 0f),
+                    startY = (size.height - headerFadeHeightPx).coerceAtLeast(0f),
+                    endY = size.height,
+                ).applyTo(size, paint, 1f)
+                return requireNotNull(paint.shader)
+            }
+        }
+    }
+    val headerBlurStyle = HazeBlurStyle {
+        blurEnabled(true)
+        blurRadius(24.dp)
+        backgroundColor(containerColor)
+        val tint = HazeColorEffect.tint(containerColor.copy(alpha = 0.2f))
+        colorEffects(listOf(tint))
+        fallbackColorEffect(tint)
+        mask(headerBlurMask)
+        alpha(headerBlurAlpha)
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .hazeBlur(
+                input = HazeInput.Sources(hazeState),
+                style = headerBlurStyle,
+                performanceMode = HazePerformanceMode.Quality,
+            )
+            // Fixed bounds include the status bar and decorative tail, not the animated controls.
+            .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top))
+            .height(TopAppBarDefaults.TopAppBarExpandedHeight + headerFadeHeight),
+    )
 }
 
 @Composable
