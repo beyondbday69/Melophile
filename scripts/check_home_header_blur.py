@@ -27,7 +27,10 @@ def check_home_header_blur():
     assert header.count(".hazeBlur(") == 1, "Use one continuous blur surface, not separately clipped header and tail renderers"
     assert "performanceMode = HazePerformanceMode.Quality" in header, "Keep draw-time mask pixels aligned with the full-resolution backdrop"
 
-    style = content.split("val headerBlurStyle = HazeBlurStyle {", 1)[1].split("\n    }", 1)[0]
+    remembered_style = "val headerBlurStyle = remember(pageBackground, headerBlurMask) {"
+    assert remembered_style in content, "Keep stable style identity across animation frames"
+    style = content.split(remembered_style, 1)[1].split("\n    }", 1)[0]
+    assert "HazeBlurStyle {" in style, "Reuse the style while its renderer observes changing opacity"
     assert "blurEnabled(true)" in style, "Enable real blur, including supported older Android paths"
     radius = re.search(r"blurRadius\(([\d.]+)\.dp\)", style)
     assert radius and float(radius.group(1)) == 24, "Preserve the 24dp backdrop blur"
@@ -36,10 +39,11 @@ def check_home_header_blur():
     assert "colorEffects(listOf(tint))" in style
     assert "fallbackColorEffect(tint)" in style, "Fallback must also remain translucent"
     assert "mask(headerBlurMask)" in style, "Fade the complete continuous backdrop, not the foreground controls"
-    assert "alpha(headerBlurAlpha)" in style, "Animate only blur opacity, leaving foreground controls sharp"
+    assert "alpha(headerBlurAlpha.value)" in style, "Read animated opacity inside the remembered style, not the composition"
+    assert "val headerBlurAlpha = animateFloatAsState(" in content, "Retain the animation State for draw-time observation"
     assert "val headerFadeHeight = 32.dp" in content, "Give the below-tabs gradient a full 32dp transition"
     assert "headerFadeHeight.roundToPx().toFloat()" in content, "Match the mask length to the measured decorative tail at every density"
-    mask = content.split("val headerBlurMask = remember(headerFadeHeightPx) {", 1)[1].split("val headerBlurStyle = HazeBlurStyle {", 1)[0]
+    mask = content.split("val headerBlurMask = remember(headerFadeHeightPx) {", 1)[1].split("val headerBlurStyle = remember(", 1)[0]
     assert "object : ShaderBrush()" in mask and "override fun createShader(size: Size): Shader" in mask, "Derive the gradient from actual draw-time bounds"
     assert "smoothScrimBrush(" in mask and "from = Color.Black" in mask, "Keep full opacity through the tabs using the existing smooth gradient"
     assert "to = Color.Black.copy(alpha = 0f)" in mask, "Fade the backdrop completely to transparent"

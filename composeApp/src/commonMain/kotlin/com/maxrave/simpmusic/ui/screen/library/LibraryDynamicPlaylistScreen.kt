@@ -1502,7 +1502,7 @@ private fun FavoritesHeaderBackdrop(
     visible: Boolean,
     containerColor: Color,
 ) {
-    val headerBlurAlpha by animateFloatAsState(
+    val headerBlurAlpha = animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
         animationSpec = tween(300),
         label = "Favorites header blur",
@@ -1523,15 +1523,18 @@ private fun FavoritesHeaderBackdrop(
             }
         }
     }
-    val headerBlurStyle = HazeBlurStyle {
-        blurEnabled(true)
-        blurRadius(24.dp)
-        backgroundColor(containerColor)
-        val tint = HazeColorEffect.tint(containerColor.copy(alpha = 0.2f))
-        colorEffects(listOf(tint))
-        fallbackColorEffect(tint)
-        mask(headerBlurMask)
-        alpha(headerBlurAlpha)
+    // Keep renderer configuration stable while Haze observes the opacity animation.
+    val headerBlurStyle = remember(containerColor, headerBlurMask) {
+        HazeBlurStyle {
+            blurEnabled(true)
+            blurRadius(24.dp)
+            backgroundColor(containerColor)
+            val tint = HazeColorEffect.tint(containerColor.copy(alpha = 0.2f))
+            colorEffects(listOf(tint))
+            fallbackColorEffect(tint)
+            mask(headerBlurMask)
+            alpha(headerBlurAlpha.value)
+        }
     }
     Box(
         modifier = Modifier

@@ -33,6 +33,8 @@ def check_favorites_header_blur():
     for expected in (
         "targetValue = if (visible) 1f else 0f",
         "animationSpec = tween(300)",
+        "val headerBlurAlpha = animateFloatAsState(",
+        "val headerBlurStyle = remember(containerColor, headerBlurMask) {",
         "val headerFadeHeight = 32.dp",
         "headerFadeHeight.roundToPx().toFloat()",
         "object : ShaderBrush()",
@@ -49,7 +51,7 @@ def check_favorites_header_blur():
         "colorEffects(listOf(tint))",
         "fallbackColorEffect(tint)",
         "mask(headerBlurMask)",
-        "alpha(headerBlurAlpha)",
+        "alpha(headerBlurAlpha.value)",
         "input = HazeInput.Sources(hazeState)",
         "performanceMode = HazePerformanceMode.Quality",
         ".windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top))",

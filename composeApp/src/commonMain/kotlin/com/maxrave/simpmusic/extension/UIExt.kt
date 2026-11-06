@@ -711,8 +711,8 @@ fun Palette?.toImmersiveBackground(): Color {
  * with that colour again at [tintAlpha]. Blur is forced on, so Android 8–11 takes haze's
  * RenderScript path instead of a flat scrim.
  *
- * A plain function, not remembered: `HazeBlurStyle { }` records its writes into a list and compares
- * by them, so an unchanged tint recomposes into an equal Style and leaves the node alone.
+ * Haze 2.1 styles use identity semantics; composition callers should remember the returned style
+ * with their tint inputs as keys rather than recreating it on every recomposition.
  */
 fun barBlurStyle(
     tint: Color,

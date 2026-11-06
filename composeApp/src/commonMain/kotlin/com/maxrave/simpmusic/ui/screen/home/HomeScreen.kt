@@ -219,7 +219,7 @@ fun HomeScreen(
             scrollState.firstVisibleItemIndex != 0 || scrollState.firstVisibleItemScrollOffset != 0
         }
     }
-    val headerBlurAlpha by animateFloatAsState(
+    val headerBlurAlpha = animateFloatAsState(
         targetValue = if (isHeaderScrolled) 1f else 0f,
         animationSpec = tween(300),
         label = "Home header blur",
@@ -277,15 +277,18 @@ fun HomeScreen(
             }
         }
     }
-    val headerBlurStyle = HazeBlurStyle {
-        blurEnabled(true)
-        blurRadius(24.dp)
-        backgroundColor(pageBackground)
-        val tint = HazeColorEffect.tint(pageBackground.copy(alpha = 0.2f))
-        colorEffects(listOf(tint))
-        fallbackColorEffect(tint)
-        mask(headerBlurMask)
-        alpha(headerBlurAlpha)
+    // Haze observes opacity without rebuilding the screen/style on every animation frame.
+    val headerBlurStyle = remember(pageBackground, headerBlurMask) {
+        HazeBlurStyle {
+            blurEnabled(true)
+            blurRadius(24.dp)
+            backgroundColor(pageBackground)
+            val tint = HazeColorEffect.tint(pageBackground.copy(alpha = 0.2f))
+            colorEffects(listOf(tint))
+            fallbackColorEffect(tint)
+            mask(headerBlurMask)
+            alpha(headerBlurAlpha.value)
+        }
     }
     var topHeaderColor by remember {
         mutableStateOf(backgroundColor)
@@ -737,7 +740,7 @@ fun HomeScreen(
                 .hazeBlur(
                     input = HazeInput.Sources(headerHazeState),
                     style = headerBlurStyle,
-                    // The mask uses real pixels; adaptive downsampling would shorten its tail.
+                    // Keep sampling fixed; changing resolution can worsen Android blur shimmer.
                     performanceMode = HazePerformanceMode.Quality,
                 ),
         ) {
