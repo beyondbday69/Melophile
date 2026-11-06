@@ -60,8 +60,6 @@ import androidx.compose.ui.unit.dp
 import com.kmpalette.palette.graphics.Palette
 import com.maxrave.domain.data.model.ui.ScreenSizeInfo
 import com.maxrave.simpmusic.ui.theme.LocalAppColors
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.HazeColorEffect
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -705,25 +703,6 @@ fun Palette?.toImmersiveBackground(): Color {
     val darkenFactor = 0.40f + 0.45f * luminance
     return androidx.compose.ui.graphics.lerp(signature, Color.Black, darkenFactor)
 }
-
-/**
- * The frosted top bar of the immersive screens: their own page colour behind a 24dp blur, washed
- * with that colour again at [tintAlpha]. Blur is forced on, so Android 8–11 takes haze's
- * RenderScript path instead of a flat scrim.
- *
- * Haze 2.1 styles use identity semantics; composition callers should remember the returned style
- * with their tint inputs as keys rather than recreating it on every recomposition.
- */
-fun barBlurStyle(
-    tint: Color,
-    tintAlpha: Float,
-): HazeBlurStyle =
-    HazeBlurStyle {
-        blurEnabled(false)
-        blurRadius(0.dp)
-        backgroundColor(tint)
-        colorEffects(listOf(HazeColorEffect.tint(tint)))
-    }
 
 /**
  * Vertical scrim from [from] to [to] that fades without showing an edge.
