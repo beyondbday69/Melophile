@@ -139,7 +139,7 @@ fun HomeItem(
     Column {
         Row(
             modifier =
-                if (channelId != null) {
+                (if (channelId != null) {
                     Modifier
                         .focusable(true)
                         .clip(RoundedCornerShape(8.dp))
@@ -158,37 +158,38 @@ fun HomeItem(
                         .clickable { navController.navigateToMoreEndpoint(moreEndpoint, data.title) }
                 } else {
                     Modifier
-                },
+                }).fillMaxWidth().padding(bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AnimatedVisibility(
                 visible = (data.thumbnail?.lastOrNull() != null),
                 modifier = Modifier.align(Alignment.CenterVertically),
             ) {
-                AsyncImage(
-                    model =
-                        ImageRequest
-                            .Builder(LocalPlatformContext.current)
-                            .data(data.thumbnail?.lastOrNull()?.url)
-                            .diskCachePolicy(CachePolicy.ENABLED)
-                            .diskCacheKey(data.thumbnail?.lastOrNull()?.url)
-                            
-                            .build(),
-                    contentDescription = "",
-                    placeholder = rememberHolderPainter(),
-                    error = rememberHolderPainter(),
-                    modifier =
-                        Modifier
-                            .size(36.dp)
-                            .clip(
-                                CircleShape,
-                            ),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AsyncImage(
+                        model =
+                            ImageRequest
+                                .Builder(LocalPlatformContext.current)
+                                .data(data.thumbnail?.lastOrNull()?.url)
+                                .diskCachePolicy(CachePolicy.ENABLED)
+                                .diskCacheKey(data.thumbnail?.lastOrNull()?.url)
+                                .build(),
+                        contentDescription = "",
+                        placeholder = rememberHolderPainter(),
+                        error = rememberHolderPainter(),
+                        modifier =
+                            Modifier
+                                .size(36.dp)
+                                .clip(
+                                    CircleShape,
+                                ),
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                }
             }
             Column(
                 Modifier
-                    .weight(1f)
-                    .padding(start = 10.dp),
+                    .weight(1f),
             ) {
                 AnimatedVisibility(visible = (data.subtitle != null && data.subtitle != "")) {
                     Text(
@@ -198,7 +199,7 @@ fun HomeItem(
                 }
                 Text(
                     text = data.title,
-                    style = typo().headlineMedium,
+                    style = typo().titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     modifier = Modifier.fillMaxWidth(),
