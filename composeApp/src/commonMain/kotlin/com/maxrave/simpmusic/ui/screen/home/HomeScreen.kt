@@ -1,15 +1,14 @@
 package com.maxrave.simpmusic.ui.screen.home
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -215,6 +214,16 @@ fun HomeScreen(
     val scrollState = rememberLazyListState()
     val headerHazeState = rememberHazeState()
     val isScrollingUp by scrollState.isScrollingUp()
+    val isHeaderScrolled by remember(scrollState) {
+        derivedStateOf {
+            scrollState.firstVisibleItemIndex != 0 || scrollState.firstVisibleItemScrollOffset != 0
+        }
+    }
+    val headerBlurAlpha by animateFloatAsState(
+        targetValue = if (isHeaderScrolled) 1f else 0f,
+        animationSpec = tween(300),
+        label = "Home header blur",
+    )
     val accountInfo by viewModel.accountInfo.collectAsStateWithLifecycle()
     val homeData by viewModel.homeItemList.collectAsStateWithLifecycle()
     val newRelease by viewModel.newRelease.collectAsStateWithLifecycle()
@@ -276,6 +285,7 @@ fun HomeScreen(
         colorEffects(listOf(tint))
         fallbackColorEffect(tint)
         mask(headerBlurMask)
+        alpha(headerBlurAlpha)
     }
     var topHeaderColor by remember {
         mutableStateOf(backgroundColor)
@@ -720,73 +730,48 @@ fun HomeScreen(
                 }
             }
         }
-        AnimatedContent(
-            targetState = scrollState.firstVisibleItemIndex == 0 && scrollState.firstVisibleItemScrollOffset == 0,
-            transitionSpec = {
-                fadeIn(tween(300)).togetherWith(fadeOut(tween(300)))
-            },
-        ) { target ->
+        // Persistent header backdrop: animate its opacity, never replace the controls or blur node.
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .hazeBlur(
+                    input = HazeInput.Sources(headerHazeState),
+                    style = headerBlurStyle,
+                    // The mask uses real pixels; adaptive downsampling would shorten its tail.
+                    performanceMode = HazePerformanceMode.Quality,
+                ),
+        ) {
             Column(
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .then(
-                        if (target) {
-                            Modifier.background(Color.Transparent)
-                        } else {
-                            Modifier.hazeBlur(
-                                input = HazeInput.Sources(headerHazeState),
-                                style = headerBlurStyle,
-                                // The mask uses real pixels; adaptive downsampling would shorten its tail.
-                                performanceMode = HazePerformanceMode.Quality,
-                            )
-                        },
-                    ),
-            ) {
-                Column(
-                    modifier = Modifier.onGloballyPositioned { coordinates ->
+                    .onGloballyPositioned { coordinates ->
                         topAppBarHeightPx = coordinates.size.height
-                    },
+                    }
+                    // The status-bar region must not shrink/fade with the title row.
+                    .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)),
+            ) {
+                AnimatedVisibility(
+                    visible = isScrollingUp,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
                 ) {
-                    AnimatedVisibility(
-                        visible = isScrollingUp,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically(),
-                    ) {
-                        HomeTopAppBar(navController)
-                    }
-                    AnimatedVisibility(
-                        visible = !isScrollingUp,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically(),
-                    ) {
-                        Spacer(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .windowInsetsPadding(
-                                        WindowInsets.statusBars,
-                                    ),
-                        )
-                    }
-                    ExpressiveHomeButtonGroup(
-                        selectedParam = params,
-                        isLoading = loading,
-                        onSelectParam = { newParam ->
-                            viewModel.setParams(newParam)
-                        },
-                        scrollState = chipRowState,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    HomeTopAppBar(navController)
                 }
-                if (!target) {
-                    // Extend the same backdrop without changing scrolling-content spacing.
-                    Spacer(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(headerFadeHeight),
-                    )
-                }
+                ExpressiveHomeButtonGroup(
+                    selectedParam = params,
+                    isLoading = loading,
+                    onSelectParam = { newParam ->
+                        viewModel.setParams(newParam)
+                    },
+                    scrollState = chipRowState,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
+            // Extend the same backdrop without changing scrolling-content spacing.
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(headerFadeHeight),
+            )
         }
     }
 }
