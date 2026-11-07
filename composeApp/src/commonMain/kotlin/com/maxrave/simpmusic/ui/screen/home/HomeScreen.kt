@@ -13,12 +13,13 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
-import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -41,6 +42,8 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,11 +52,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -72,6 +74,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -114,7 +117,6 @@ import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.ui.HorizontalScrollBar
-import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.isScrollingUp
 import com.maxrave.simpmusic.extension.rgbFactor
 import com.maxrave.simpmusic.extension.smoothScrimBrush
@@ -138,6 +140,7 @@ import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderGroupButton
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.icon.Groups
 import com.maxrave.simpmusic.ui.icon.History
+import com.maxrave.simpmusic.ui.icon.ArrowForwardIos
 import com.maxrave.simpmusic.ui.icon.Notifications
 import com.maxrave.simpmusic.ui.icon.Settings
 import com.maxrave.simpmusic.ui.icon.SimpIcons
@@ -187,8 +190,8 @@ import simpmusic.composeapp.generated.resources.focus
 import simpmusic.composeapp.generated.resources.go_to_log_in_page
 import simpmusic.composeapp.generated.resources.google_sans_flex_home_black_italic
 import simpmusic.composeapp.generated.resources.home
-import simpmusic.composeapp.generated.resources.let_s_pick_a_playlist_for_you
-import simpmusic.composeapp.generated.resources.let_s_start_with_a_radio
+import simpmusic.composeapp.generated.resources.home_next_quick_picks
+import simpmusic.composeapp.generated.resources.home_previous_quick_picks
 import simpmusic.composeapp.generated.resources.log_in_warning
 import simpmusic.composeapp.generated.resources.party
 import simpmusic.composeapp.generated.resources.quick_picks
@@ -198,7 +201,7 @@ import simpmusic.composeapp.generated.resources.sad
 import simpmusic.composeapp.generated.resources.sleep
 import simpmusic.composeapp.generated.resources.top_artists
 import simpmusic.composeapp.generated.resources.warning
-import simpmusic.composeapp.generated.resources.what_is_best_choice_today
+import simpmusic.composeapp.generated.resources.welcome_back
 import simpmusic.composeapp.generated.resources.workout
 import simpmusic.composeapp.generated.resources.you
 
@@ -514,166 +517,75 @@ fun HomeScreen(
                         )
                         return@Crossfade
                     }
+                    val quickPicksTitle = stringResource(Res.string.quick_picks)
+                    val quickPicksShelves = homeData.filter { it.title == quickPicksTitle }
+                    val quickPicks = quickPicksShelves.firstOrNull()?.copy(
+                        contents = quickPicksShelves.flatMap { it.contents },
+                    )
+                    val recommendations = homeData.filter { it.title != quickPicksTitle }
                     LazyColumn(
                         state = scrollState,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(24.dp),
                     ) {
-                        itemsIndexed(homeData, key = { index, item ->
-                            "${item.title}_${item.channelId ?: ""}_$index"
-                        }, contentType = { _, _ -> "home_shelf" }) { index, item ->
-                            Box {
-                                if (index == 0) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .matchParentSize()
-                                                .background(
-                                                    Brush.verticalGradient(
-                                                        colors =
-                                                            listOf(
-                                                                animatedColor.copy(alpha = 0.45f),
-                                                                pageBackground,
-                                                            ),
-                                                    ),
-                                                ),
-                                    )
-                                }
+                        item(key = "home_intro") {
+                            Box(
+                                Modifier.background(
+                                    Brush.verticalGradient(
+                                        listOf(animatedColor.copy(alpha = 0.45f), pageBackground),
+                                    ),
+                                ),
+                            ) {
                                 Column(
-                                    modifier =
-                                        Modifier
-                                            .padding(horizontal = 15.dp),
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    if (index == 0) {
-                                        Spacer(
-                                            Modifier.height(
-                                                with(LocalDensity.current) { topAppBarHeightPx.toDp() },
-                                            ),
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    if (index == 0 && accountInfo != null && accountShow) {
+                                    Spacer(
+                                        Modifier.height(with(LocalDensity.current) { topAppBarHeightPx.toDp() }),
+                                    )
+                                    if (accountInfo != null && accountShow) {
                                         AccountLayout(
                                             accountName = accountInfo?.first ?: "",
                                             url = accountInfo?.second ?: "",
                                         )
-                                        Spacer(Modifier.height(8.dp))
                                     }
-                                    if (item.title == stringResource(Res.string.quick_picks)) {
-                                        AnimatedVisibility(
-                                            visible =
-                                                homeData.find {
-                                                    it.title ==
-                                                        stringResource(
-                                                            Res.string.quick_picks,
-                                                        )
-                                                } != null,
-                                        ) {
-                                            QuickPicks(
-                                                homeItem =
-                                                    (
-                                                        homeData.find {
-                                                            it.title ==
-                                                                stringResource(
-                                                                    Res.string.quick_picks,
-                                                                )
-                                                        } ?: return@AnimatedVisibility
-                                                    ).let { content ->
-                                                        content.copy(
-                                                            contents =
-                                                                content.contents.mapNotNull { ct ->
-                                                                    ct?.copy(
-                                                                        artists =
-                                                                            ct.artists?.let { art ->
-                                                                                if (art.size > 1) {
-                                                                                    art.dropLast(1)
-                                                                                } else {
-                                                                                    art
-                                                                                }
-                                                                            },
-                                                                    )
-                                                                },
-                                                        )
-                                                    },
-                                                navController = navController,
-                                                viewModel = viewModel,
-                                            )
-                                        }
-                                    } else {
-                                        HomeItem(
+                                    quickPicks?.let {
+                                        QuickPicks(
+                                            homeItem = it,
                                             navController = navController,
-                                            data = item,
+                                            viewModel = viewModel,
                                         )
                                     }
                                 }
                             }
                         }
-                        item {
-                            AnimatedVisibility(
-                                homeListState == ListState.PAGINATING,
-                                enter = expandVertically() + expandVertically(),
-                                exit = fadeOut() + shrinkVertically(),
-                            ) {
-                                CenterLoadingBox(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .height(200.dp),
-                                )
+                        itemsIndexed(
+                            recommendations.take(3),
+                            key = { index, item -> "home_${item.title}_${item.channelId}_$index" },
+                            contentType = { _, _ -> "home_shelf" },
+                        ) { _, item ->
+                            HomeItem(homeViewModel = viewModel, navController = navController, data = item)
+                        }
+                        // Discovery stays reachable even when YouTube has more recommendation pages.
+                        itemsIndexed(newRelease, key = { index, item -> "release_${item.title}_${item.channelId}_$index" }) { _, item ->
+                            HomeItem(homeViewModel = viewModel, navController = navController, data = item)
+                        }
+                        if (moodMomentAndGenre?.sections?.any { it.items.isNotEmpty() } == true) {
+                            item(key = "home_moods") {
+                                moodMomentAndGenre?.let {
+                                    MoodMomentAndGenre(mood = it, navController = navController)
+                                }
                             }
                         }
-                        if (homeListState == ListState.PAGINATION_EXHAUST) {
-                            itemsIndexed(newRelease, key = { index, it -> "${it.title}_${it.channelId ?: ""}_$index" }) { _, it ->
-                                AnimatedVisibility(
-                                    visible = newRelease.isNotEmpty(),
-                                ) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .padding(horizontal = 15.dp),
-                                    ) {
-                                        HomeItem(
-                                            navController = navController,
-                                            data = it,
-                                        )
-                                    }
-                                }
-                            }
-                            item {
-                                AnimatedVisibility(
-                                    visible = moodMomentAndGenre != null,
-                                ) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .padding(horizontal = 15.dp),
-                                    ) {
-                                        moodMomentAndGenre?.let {
-                                            MoodMomentAndGenre(
-                                                mood = it,
-                                                navController = navController,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            item {
-                                Surface(
-                                    shape = RoundedCornerShape(24.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 15.dp, vertical = 6.dp),
-                                ) {
-                                    Column(
-                                        Modifier
-                                            .padding(horizontal = 14.dp, vertical = 14.dp),
-                                        verticalArrangement = Arrangement.SpaceBetween,
+                        if (regionChart != null || chart != null || chartLoading) {
+                            item(key = "home_charts") {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    FlowRow(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         ChartTitle()
-                                        Spacer(modifier = Modifier.height(8.dp))
                                         Crossfade(targetState = regionChart) {
-                                            Logger.w("HomeScreen", "regionChart: $it")
                                             if (it != null) {
                                                 DropdownButton(
                                                     items = CHART_SUPPORTED_COUNTRY.itemsData.toList(),
@@ -693,32 +605,36 @@ fun HomeScreen(
                                                 }
                                             }
                                         }
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Crossfade(
-                                            targetState = chartLoading,
-                                            label = "Chart",
-                                        ) { loading ->
-                                            if (!loading) {
-                                                chart?.let {
-                                                    ChartData(
-                                                        chart = it,
-                                                        navController = navController,
-                                                    )
-                                                }
-                                            } else {
-                                                CenterLoadingBox(
-                                                    modifier =
-                                                        Modifier
-                                                            .fillMaxWidth()
-                                                            .height(400.dp),
-                                                )
+                                    }
+                                    Crossfade(targetState = chartLoading, label = "Chart") { loading ->
+                                        if (!loading) {
+                                            chart?.let {
+                                                ChartData(chart = it, navController = navController)
                                             }
+                                        } else {
+                                            CenterLoadingBox(Modifier.fillMaxWidth().height(240.dp))
                                         }
                                     }
                                 }
                             }
                         }
-                        item {
+                        itemsIndexed(
+                            recommendations.drop(3),
+                            key = { index, item -> "home_${item.title}_${item.channelId}_${index + 3}" },
+                            contentType = { _, _ -> "home_shelf" },
+                        ) { _, item ->
+                            HomeItem(homeViewModel = viewModel, navController = navController, data = item)
+                        }
+                        item(key = "home_pagination") {
+                            AnimatedVisibility(
+                                homeListState == ListState.PAGINATING,
+                                enter = fadeIn() + expandVertically(),
+                                exit = fadeOut() + shrinkVertically(),
+                            ) {
+                                CenterLoadingBox(Modifier.fillMaxWidth().height(160.dp))
+                            }
+                        }
+                        item(key = "home_end") {
                             EndOfPage()
                         }
                     }
@@ -886,59 +802,44 @@ fun AccountLayout(
     accountName: String,
     url: String,
 ) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+        AsyncImage(
+            model =
+                ImageRequest
+                    .Builder(LocalPlatformContext.current)
+                    .data(url)
+                    .diskCachePolicy(CachePolicy.ENABLED)
+                    .diskCacheKey(url)
+                    .build(),
+            placeholder = rememberHolderPainter(),
+            error = rememberHolderPainter(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(40.dp).clip(CircleShape),
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.Center,
         ) {
-            AsyncImage(
-                model =
-                    ImageRequest
-                        .Builder(LocalPlatformContext.current)
-                        .data(url)
-                        .diskCachePolicy(CachePolicy.ENABLED)
-                        .diskCacheKey(url)
-                        .build(),
-                placeholder = rememberHolderPainter(),
-                error = rememberHolderPainter(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier =
-                    Modifier
-                        .size(44.dp)
-                        .clip(CircleShape),
+            Text(
+                text = stringResource(Res.string.welcome_back),
+                style = typo().bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    text = accountName,
-                    style =
-                        typo().titleMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                )
-                Text(
-                    text = stringResource(Res.string.you),
-                    style = typo().bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Text(
+                text = accountName,
+                style = typo().titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
-
-// Portrait fills the width with one column (the next one peeking in). On a landscape window that one
-// column stretched across the whole screen, so every row there is capped instead.
-private val LandscapeGridItemMaxWidth = 400.dp
 
 @ExperimentalFoundationApi
 @Composable
@@ -947,13 +848,9 @@ fun QuickPicks(
     navController: NavController,
     viewModel: HomeViewModel = koinViewModel(),
 ) {
-    val lazyListState = rememberLazyGridState()
-    val snapperFlingBehavior = rememberSnapFlingBehavior(SnapLayoutInfoProvider(lazyGridState = lazyListState, snapPosition = SnapPosition.Start))
-    val isPortrait = getScreenSizeInfo().let { it.wDP < it.hDP }
-    val density = LocalDensity.current
-    var widthDp by remember {
-        mutableStateOf(0.dp)
-    }
+    val picks = remember(homeItem.contents) { homeItem.contents.filterNotNull() }
+    if (picks.isEmpty()) return
+    val coroutineScope = rememberCoroutineScope()
     var bottomSheetShow by remember { mutableStateOf(false) }
     var track by remember { mutableStateOf<Track?>(null) }
 
@@ -965,95 +862,89 @@ fun QuickPicks(
         )
     }
 
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp),
-    ) {
-        Column(
-            Modifier
-                .padding(horizontal = 14.dp, vertical = 14.dp)
-                .onGloballyPositioned { coordinates ->
-                    with(density) {
-                        widthDp = (coordinates.size.width).toDp()
-                    }
-                },
-        ) {
-            Text(
-                text = stringResource(Res.string.let_s_start_with_a_radio).uppercase(),
-                style =
-                    typo().labelMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 1.sp,
-                    ),
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(bottom = 2.dp),
-            )
-            Text(
-                text = stringResource(Res.string.quick_picks),
-                style =
-                    typo().headlineMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.5).sp,
-                    ),
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 6.dp),
-            )
-            LazyHorizontalGrid(
-                rows = GridCells.Fixed(4),
-                modifier = Modifier.height(256.dp),
-                state = lazyListState,
-                flingBehavior = snapperFlingBehavior,
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = if (maxWidth >= 600.dp) 4 else 2
+        val pages = remember(picks, columns) { picks.chunked(columns * 4) }
+        val pagerState = rememberPagerState(pageCount = { pages.size })
+        val tileWidth = (maxWidth - 8.dp * (columns - 1)) / columns
+        val tileHeight = 72.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val rows = minOf(4, (picks.size + columns - 1) / columns)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                items(
-                    count = homeItem.contents.size,
-                    key = { index ->
-                        val itemContent = homeItem.contents.getOrNull(index)
-                        "${itemContent?.title}_${itemContent?.browseId}_${itemContent?.videoId}_$index"
-                    },
-                ) { index ->
-                    val it = homeItem.contents.getOrNull(index)
-                    if (it != null) {
-                        QuickPicksItem(
-                            onClick = {
-                                val firstQueue: Track = it.toTrack()
-                                viewModel.setQueueData(
-                                    QueueData.Data(
-                                        listTracks = arrayListOf(firstQueue),
-                                        firstPlayedTrack = firstQueue,
-                                        playlistId = "RDAMVM${it.videoId}",
-                                        playlistName = "\"${it.title}\" Radio",
-                                        playlistType = PlaylistType.RADIO,
-                                        continuation = null,
-                                    ),
-                                )
-                                viewModel.loadMediaItem(
-                                    firstQueue,
-                                    type = Config.SONG_CLICK,
-                                )
-                            },
-                            onLongClick = {
-                                track = it.toTrack()
-                                bottomSheetShow = true
-                            },
-                            data = it,
-                            widthDp = if (isPortrait) widthDp else minOf(widthDp, LandscapeGridItemMaxWidth + 30.dp),
+                Text(
+                    text = stringResource(Res.string.quick_picks),
+                    style = typo().headlineMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                if (pages.size > 1) {
+                    IconButton(
+                        enabled = pagerState.currentPage > 0,
+                        onClick = {
+                            coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
+                        },
+                    ) {
+                        Icon(
+                            SimpIcons.ArrowForwardIos,
+                            stringResource(Res.string.home_previous_quick_picks),
+                            modifier = Modifier.rotate(180f),
                         )
+                    }
+                    Text(
+                        text = "${pagerState.currentPage + 1}/${pages.size}",
+                        style = typo().labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    IconButton(
+                        enabled = pagerState.currentPage < pages.lastIndex,
+                        onClick = {
+                            coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                        },
+                    ) {
+                        Icon(SimpIcons.ArrowForwardIos, stringResource(Res.string.home_next_quick_picks))
                     }
                 }
             }
-            HorizontalScrollBar(
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                scrollState = lazyListState,
-                flingBehavior = snapperFlingBehavior,
-            )
+            HorizontalPager(
+                state = pagerState,
+                pageSpacing = 16.dp,
+                verticalAlignment = Alignment.Top,
+                modifier = Modifier.fillMaxWidth().height(tileHeight * rows + 8.dp * (rows - 1)),
+            ) { page ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pages[page].chunked(columns).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { it ->
+                                QuickPicksItem(
+                                    onClick = {
+                                        val firstQueue: Track = it.toTrack()
+                                        viewModel.setQueueData(
+                                            QueueData.Data(
+                                                listTracks = arrayListOf(firstQueue),
+                                                firstPlayedTrack = firstQueue,
+                                                playlistId = "RDAMVM${it.videoId}",
+                                                playlistName = "\"${it.title}\" Radio",
+                                                playlistType = PlaylistType.RADIO,
+                                                continuation = null,
+                                            ),
+                                        )
+                                        viewModel.loadMediaItem(firstQueue, type = Config.SONG_CLICK)
+                                    },
+                                    onLongClick = {
+                                        track = it.toTrack()
+                                        bottomSheetShow = true
+                                    },
+                                    data = it,
+                                    widthDp = tileWidth,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -1064,100 +955,69 @@ fun MoodMomentAndGenre(
     navController: NavController,
 ) {
     Column(
-        Modifier
-            .padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Text(
-            text = stringResource(Res.string.let_s_pick_a_playlist_for_you).uppercase(),
-            style =
-                typo().labelMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 1.sp,
-                ),
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(bottom = 2.dp),
-        )
         // One block per section YouTube returned, headed by ITS OWN title. Hard-coding
         // "Moods & moment" / "Genre" here (and reading mood.moodsMoments / mood.genres by
         // index) mislabelled every row as soon as a signed-in account got an extra
         // "For you" section, and hid the real Genres section altogether.
         mood.sections.forEach { section ->
+            if (section.items.isEmpty()) return@forEach
             val gridState = rememberLazyGridState()
             val flingBehavior = rememberSnapFlingBehavior(SnapLayoutInfoProvider(lazyGridState = gridState))
-            Text(
-                text = section.title,
-                style =
-                    typo().headlineMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.5).sp,
-                    ),
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp),
-            )
-            LazyHorizontalGrid(
-                rows = GridCells.Fixed(3),
-                modifier = Modifier.height(210.dp),
-                state = gridState,
-                flingBehavior = flingBehavior,
-            ) {
-                items(
-                    count = section.items.size,
-                    key = { index -> "${section.items.getOrNull(index)?.params}_$index" },
-                ) { index ->
-                    val item = section.items.getOrNull(index) ?: return@items
-                    MoodMomentAndGenreHomeItem(
-                        title = item.title,
-                        stripeColor = item.stripeColor,
-                    ) {
-                        navController.navigate(
-                            MoodDestination(
-                                item.params,
-                            ),
-                        )
+            val tileHeight = 72.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = section.title,
+                    style = typo().headlineMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                )
+                LazyHorizontalGrid(
+                    rows = GridCells.Fixed(2),
+                    modifier = Modifier.height(tileHeight * 2 + 8.dp),
+                    state = gridState,
+                    flingBehavior = flingBehavior,
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(
+                        count = section.items.size,
+                        key = { index -> "${section.items[index].params}_$index" },
+                    ) { index ->
+                        val item = section.items[index]
+                        MoodMomentAndGenreHomeItem(
+                            title = item.title,
+                            stripeColor = item.stripeColor,
+                            heightDp = tileHeight,
+                        ) {
+                            navController.navigate(MoodDestination(item.params))
+                        }
                     }
                 }
+                HorizontalScrollBar(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    scrollState = gridState,
+                    flingBehavior = flingBehavior,
+                )
             }
-            HorizontalScrollBar(
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                scrollState = gridState,
-                flingBehavior = flingBehavior,
-            )
         }
     }
 }
 
 @Composable
 fun ChartTitle() {
-    Column {
-        Text(
-            text = stringResource(Res.string.what_is_best_choice_today).uppercase(),
-            style =
-                typo().labelMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 1.sp,
-                ),
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(bottom = 2.dp),
-        )
-        Text(
-            text = stringResource(Res.string.chart),
-            style =
-                typo().headlineMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.5).sp,
-                ),
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 6.dp),
-        )
-    }
+    Text(
+        text = stringResource(Res.string.chart),
+        style = typo().headlineMedium.copy(fontWeight = FontWeight.Bold),
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(vertical = 10.dp),
+    )
 }
 
 @Composable
@@ -1165,100 +1025,88 @@ fun ChartData(
     chart: Chart,
     navController: NavController,
 ) {
-    var gridWidthDp by remember {
-        mutableStateOf(0.dp)
-    }
-    val density = LocalDensity.current
-
     val lazyListState2 = rememberLazyGridState()
     val snapperFlingBehavior2 = rememberSnapFlingBehavior(SnapLayoutInfoProvider(lazyGridState = lazyListState2))
-    val isPortrait = getScreenSizeInfo().let { it.wDP < it.hDP }
-
-    Column(
-        Modifier.onGloballyPositioned { coordinates ->
-            with(density) {
-                gridWidthDp = (coordinates.size.width).toDp()
-            }
-        },
-    ) {
-        chart.listChartItem.forEach { item ->
-            Text(
-                text = item.title,
-                style =
-                    typo().headlineMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.5).sp,
-                    ),
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-            )
-            val lazyListState = rememberLazyListState()
-            val snapperFlingBehavior = rememberSnapFlingBehavior(SnapLayoutInfoProvider(lazyListState = lazyListState))
-            LazyRow(flingBehavior = snapperFlingBehavior) {
-                items(item.playlists.size, key = { index ->
-                    val data = item.playlists[index]
-                    data.id + data.title
-                }) {
-                    HomeItemContentPlaylist(
-                        onClick = {
-                            navController.navigate(
-                                PlaylistDestination(
-                                    playlistId = item.playlists[it].id,
-                                    isYourYouTubePlaylist = false,
-                                ),
+    val artistRowHeight = 88.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cardWidth = (maxWidth * 0.56f).coerceIn(196.dp, 256.dp)
+        val artistWidth = (maxWidth - 52.dp).coerceAtMost(380.dp)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            chart.listChartItem.forEach { item ->
+                if (item.playlists.isEmpty()) return@forEach
+                Text(
+                    text = item.title,
+                    style = typo().titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                )
+                val lazyListState = rememberLazyListState()
+                val snapperFlingBehavior = rememberSnapFlingBehavior(SnapLayoutInfoProvider(lazyListState = lazyListState))
+                LazyRow(
+                    state = lazyListState,
+                    flingBehavior = snapperFlingBehavior,
+                    contentPadding = PaddingValues(horizontal = 6.dp),
+                ) {
+                    items(item.playlists.size, key = { index ->
+                        val data = item.playlists[index]
+                        "${data.id}_${data.title}_$index"
+                    }) { index ->
+                        val data = item.playlists[index]
+                        Box(Modifier.width(cardWidth)) {
+                            HomeItemContentPlaylist(
+                                onClick = {
+                                    navController.navigate(
+                                        PlaylistDestination(playlistId = data.id, isYourYouTubePlaylist = false),
+                                    )
+                                },
+                                data = data,
+                                fillMaxWidth = true,
                             )
-                        },
-                        data = item.playlists[it],
-                    )
+                        }
+                    }
                 }
+                HorizontalScrollBar(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    scrollState = lazyListState,
+                    flingBehavior = snapperFlingBehavior,
+                )
             }
-        }
-        Text(
-            text = stringResource(Res.string.top_artists),
-            style =
-                typo().headlineMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.5).sp,
-                ),
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-        )
-        LazyHorizontalGrid(
-            rows = GridCells.Fixed(3),
-            modifier = Modifier.height(240.dp),
-            state = lazyListState2,
-            flingBehavior = snapperFlingBehavior2,
-        ) {
-            items(chart.artists.itemArtists.size, key = { index ->
-                val item = chart.artists.itemArtists[index]
-                item.title + item.browseId
-            }) {
-                val data = chart.artists.itemArtists[it]
-                ItemArtistChart(
-                    onClick = {
-                        navController.navigate(
-                            ArtistDestination(
-                                channelId = data.browseId,
-                            ),
+            if (chart.artists.itemArtists.isNotEmpty()) {
+                Text(
+                    text = stringResource(Res.string.top_artists),
+                    style = typo().titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                )
+                LazyHorizontalGrid(
+                    rows = GridCells.Fixed(2),
+                    modifier = Modifier.height(artistRowHeight * 2),
+                    state = lazyListState2,
+                    flingBehavior = snapperFlingBehavior2,
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                ) {
+                    items(chart.artists.itemArtists.size, key = { index ->
+                        val item = chart.artists.itemArtists[index]
+                        "${item.title}_${item.browseId}_$index"
+                    }) { index ->
+                        val data = chart.artists.itemArtists[index]
+                        ItemArtistChart(
+                            onClick = { navController.navigate(ArtistDestination(channelId = data.browseId)) },
+                            data = data,
+                            widthDp = artistWidth,
                         )
-                    },
-                    data = data,
-                    widthDp = if (isPortrait) gridWidthDp else minOf(gridWidthDp, LandscapeGridItemMaxWidth),
+                    }
+                }
+                HorizontalScrollBar(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    scrollState = lazyListState2,
+                    flingBehavior = snapperFlingBehavior2,
                 )
             }
         }
-        HorizontalScrollBar(
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            scrollState = lazyListState2,
-            flingBehavior = snapperFlingBehavior2,
-        )
     }
 }

@@ -3,6 +3,7 @@ package com.maxrave.simpmusic.ui.component
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.maxrave.simpmusic.extension.shimmer
@@ -92,62 +94,33 @@ fun PlaylistShimmer() {
 }
 
 @Composable
-fun QuickPicksShimmerItem() {
-    Row(
-        Modifier
-            .height(70.dp)
-            .padding(10.dp),
-    ) {
-        Box(
-            Modifier
-                .size(50.dp)
-                .clip(RoundedCornerShape(10))
-                .background(LocalAppColors.current.shimmerBackground)
-                .shimmer(),
-        )
-        Column(
-            Modifier
-                .padding(start = 10.dp)
-                .wrapContentHeight(align = Alignment.CenterVertically)
-                .align(Alignment.CenterVertically),
-        ) {
-            Box(
-                Modifier
-                    .width(300.dp)
-                    .height(21.dp)
-                    .clip(RoundedCornerShape(10))
-                    .background(LocalAppColors.current.shimmerBackground)
-                    .shimmer(),
-            )
-            Spacer(modifier = Modifier.height(3.dp))
-            Box(
-                Modifier
-                    .width(260.dp)
-                    .height(21.dp)
-                    .clip(RoundedCornerShape(10))
-                    .background(LocalAppColors.current.shimmerBackground)
-                    .shimmer(),
-            )
-        }
-    }
-}
-
-@Composable
 fun QuickPicksShimmer() {
-    Column {
-        Box(
-            Modifier
-                .width(150.dp)
-                .height(36.dp)
-                .padding(vertical = 8.dp)
-                .background(
-                    color = LocalAppColors.current.shimmerBackground,
-                ).clip(RoundedCornerShape(10))
-                .shimmer(),
-        )
-        LazyColumn(userScrollEnabled = false) {
-            items(4) {
-                QuickPicksShimmerItem()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = if (maxWidth >= 600.dp) 4 else 2
+        val tileHeight = 72.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                Modifier
+                    .width(150.dp)
+                    .height(36.dp)
+                    .padding(vertical = 8.dp)
+                    .background(LocalAppColors.current.shimmerBackground)
+                    .clip(RoundedCornerShape(10))
+                    .shimmer(),
+            )
+            repeat(4) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    repeat(columns) {
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .height(tileHeight)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(LocalAppColors.current.shimmerBackground)
+                                .shimmer(),
+                        )
+                    }
+                }
             }
         }
     }
@@ -156,7 +129,7 @@ fun QuickPicksShimmer() {
 @Composable
 fun HomeShimmer() {
     Column(
-        Modifier.padding(horizontal = 15.dp),
+        Modifier.padding(horizontal = 16.dp),
     ) {
         QuickPicksShimmer()
         LazyColumn(userScrollEnabled = false) {

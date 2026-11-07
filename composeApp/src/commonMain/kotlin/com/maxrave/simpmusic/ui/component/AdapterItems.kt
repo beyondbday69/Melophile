@@ -12,7 +12,9 @@ import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -47,6 +49,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -136,10 +141,10 @@ fun HomeItem(
 
     val channelId = data.channelId
     val moreEndpoint = data.moreEndpoint
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
             modifier =
-                if (channelId != null) {
+                (if (channelId != null) {
                     Modifier
                         .focusable(true)
                         .clip(RoundedCornerShape(8.dp))
@@ -158,7 +163,7 @@ fun HomeItem(
                         .clickable { navController.navigateToMoreEndpoint(moreEndpoint, data.title) }
                 } else {
                     Modifier
-                },
+                }).fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AnimatedVisibility(
@@ -188,49 +193,54 @@ fun HomeItem(
             Column(
                 Modifier
                     .weight(1f)
-                    .padding(start = 10.dp),
+                    .padding(start = if (data.thumbnail.isNullOrEmpty()) 0.dp else 10.dp),
             ) {
                 AnimatedVisibility(visible = (data.subtitle != null && data.subtitle != "")) {
                     Text(
                         text = data.subtitle ?: "",
                         style = typo().bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Text(
                     text = data.title,
-                    style = typo().headlineMedium,
+                    style = typo().headlineMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
             if (moreEndpoint != null) {
                 TextButton(
                     onClick = { navController.navigateToMoreEndpoint(moreEndpoint, data.title) },
-                    colors =
-                        ButtonDefaults
-                            .textButtonColors()
-                            .copy(contentColor = MaterialTheme.colorScheme.onSurface),
                 ) {
                     Text(stringResource(Res.string.more), style = typo().bodySmall)
                 }
             }
         }
-        LazyRow(
-            state = lazyListState,
-            flingBehavior = snapperFlingBehavior,
-        ) {
-            items(data.contents) { temp ->
-                if (temp != null) {
-                    HomeContentCard(
-                        temp = temp,
-                        navController = navController,
-                        viewModel = homeViewModel,
-                        onLongClick = {
-                            track = it.toTrack()
-                            bottomSheetShow = true
-                        },
-                    )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cardWidth = (maxWidth * 0.56f).coerceIn(196.dp, 256.dp)
+            LazyRow(
+                state = lazyListState,
+                flingBehavior = snapperFlingBehavior,
+                contentPadding = PaddingValues(horizontal = 6.dp),
+            ) {
+                items(data.contents) { temp ->
+                    if (temp != null) {
+                        Box(Modifier.width(cardWidth)) {
+                            HomeContentCard(
+                                temp = temp,
+                                navController = navController,
+                                viewModel = homeViewModel,
+                                fillMaxWidth = true,
+                                onLongClick = {
+                                    track = it.toTrack()
+                                    bottomSheetShow = true
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -651,15 +661,15 @@ fun QuickPicksItem(
     widthDp: Dp,
     data: Content,
 ) {
-    val tag = "QuickPicksItem"
     Box(
         modifier =
             Modifier
-                .wrapContentHeight()
-                .width(widthDp - 30.dp)
-                .focusable(true)
-                .clip(RoundedCornerShape(14.dp))
+                .width(widthDp)
+                .height(72.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .combinedClickable(
+                    role = Role.Button,
                     onClick = onClick,
                     onLongClick = onLongClick,
                 ),
@@ -667,8 +677,9 @@ fun QuickPicksItem(
         Row(
             modifier =
                 Modifier
-                    .fillMaxWidth()
-                    .padding(8.dp),
+                    .fillMaxSize()
+                    .padding(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             AsyncImage(
                 model =
@@ -680,75 +691,41 @@ fun QuickPicksItem(
                         .diskCachePolicy(CachePolicy.ENABLED)
                         .build(),
                 placeholder = rememberHolderPainter(),
-                contentDescription = stringResource(Res.string.description),
+                error = rememberHolderPainter(),
+                contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier =
                     Modifier
                         .align(Alignment.CenterVertically)
-                        .size(44.dp)
+                        .size(56.dp)
                         .clip(
-                            RoundedCornerShape(12.dp),
+                            RoundedCornerShape(8.dp),
                         ),
             )
             Column(
-                Modifier
-                    .padding(
-                        start = 16.dp,
-                    ).align(Alignment.CenterVertically),
-                verticalArrangement = Arrangement.SpaceEvenly,
+                Modifier.weight(1f).padding(start = 8.dp, end = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                // One line + marquee, NOT maxLines = 2: the parent LazyHorizontalGrid uses
-                // GridCells.Fixed(4) over a fixed 256.dp, so every cell is exactly 64.dp and a
-                // second title line pushes the artist row out of the cell, where the grid clips it.
                 Text(
                     text = data.title,
                     style = typo().titleSmall,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .padding(
-                                bottom = 3.dp,
-                            ).basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                initialDelayMillis = 2000,
-                                repeatDelayMillis = 2000,
-                                velocity = 25.dp,
-                            ),
                 )
-                LazyRow(verticalAlignment = Alignment.CenterVertically) {
-                    item {
-                        androidx.compose.animation.AnimatedVisibility(visible = data.isExplicit == true) {
-                            ExplicitBadge(
-                                modifier =
-                                    Modifier
-                                        .size(20.dp)
-                                        .padding(end = 4.dp)
-                                        .weight(1f),
-                            )
-                        }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (data.isExplicit == true) {
+                        ExplicitBadge(modifier = Modifier.size(12.dp))
+                        Spacer(Modifier.width(4.dp))
                     }
-                    item {
                         Text(
                             text = data.artists.toListName().connectArtists(),
                             style = typo().bodySmall,
-                            minLines = 1,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .wrapContentHeight(align = Alignment.CenterVertically)
-                                    .basicMarquee(
-                                        initialDelayMillis = 2000,
-                                        repeatDelayMillis = 2000,
-                                        velocity = 25.dp,
-                                    ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
                         )
-                    }
                 }
             }
         }
@@ -1033,6 +1010,7 @@ fun MoodMomentAndGenreHomeItem(
     stripeColor: Long,
     // Fill a grid cell instead of the fixed 160dp.
     fillMaxWidth: Boolean = false,
+    heightDp: Dp = 52.dp,
     onClick: () -> Unit,
 ) {
     Card(
@@ -1048,8 +1026,8 @@ fun MoodMomentAndGenreHomeItem(
             ),
         modifier =
             (if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier.width(160.dp))
-                .height(52.dp)
-                .padding(4.dp),
+                .height(heightDp)
+                .padding(if (heightDp == 52.dp) 4.dp else 0.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1067,7 +1045,7 @@ fun MoodMomentAndGenreHomeItem(
                 style = typo().titleSmall,
                 textAlign = TextAlign.Start,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
+                maxLines = if (heightDp > 52.dp) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier =
                     Modifier
