@@ -37,12 +37,15 @@ def check_home_wiring():
         "YourMixHero(",
         "heroContent",
         "heroContent.toTrack()",
+        "addThumbnails()",
         'playlistId = "RDAMVM${heroContent.videoId}"',
         "PlaylistType.RADIO",
         "Config.SONG_CLICK",
         "navController.navigate(SettingsDestination)",
     ):
         assert expected in screen, f"HomeScreen hero wiring is missing {expected}"
+    assert "playEnabled = heroContent != null" in screen, "Disable hero playback without a valid seed"
+    assert "sharedViewModel.onPlayPause()" not in screen, "Do not call a nonexistent playback fallback"
 
 
 if __name__ == "__main__":

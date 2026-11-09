@@ -114,6 +114,7 @@ import com.maxrave.domain.data.model.home.chart.Chart
 import com.maxrave.domain.data.model.mood.Mood
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
+import com.maxrave.domain.utils.addThumbnails
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.Logger
@@ -227,16 +228,13 @@ fun HomeScreen(
             scrollState.firstVisibleItemIndex != 0 || scrollState.firstVisibleItemScrollOffset != 0
         }
     }
+    var heroRevealOffsetPx by remember { mutableIntStateOf(Int.MAX_VALUE) }
     val isHeroScrolled by remember(scrollState) {
         derivedStateOf {
-            scrollState.firstVisibleItemIndex != 0 || scrollState.firstVisibleItemScrollOffset > 240
+            scrollState.firstVisibleItemIndex != 0 ||
+                scrollState.firstVisibleItemScrollOffset > heroRevealOffsetPx
         }
     }
-    val filterBarHeight by animateDpAsState(
-        targetValue = if (isHeroScrolled && isScrollingUp) 56.dp else 0.dp,
-        animationSpec = tween(300),
-        label = "Home filter height",
-    )
     val headerBlurAlpha = animateFloatAsState(
         targetValue = if (isHeaderScrolled) 1f else 0f,
         animationSpec = tween(300),
@@ -249,6 +247,12 @@ fun HomeScreen(
     val moodMomentAndGenre by viewModel.exploreMoodItem.collectAsStateWithLifecycle()
     val chartLoading by viewModel.loadingChart.collectAsStateWithLifecycle()
     val loading by viewModel.loading.collectAsStateWithLifecycle()
+    val showPersistentHeader = loading || homeData.isEmpty() || (isHeroScrolled && isScrollingUp)
+    val filterBarHeight by animateDpAsState(
+        targetValue = if (showPersistentHeader) 56.dp else 0.dp,
+        animationSpec = tween(300),
+        label = "Home filter height",
+    )
     var accountShow by rememberSaveable {
         mutableStateOf(false)
     }
@@ -574,10 +578,16 @@ fun HomeScreen(
                                     subtitle = heroSubtitle,
                                     artworkUrls = heroArtworkUrls,
                                     accountImageUrl = accountInfo?.second,
-                                    playEnabled = true,
+                                    playEnabled = heroContent != null,
                                     onPlay = {
                                         if (heroContent != null) {
-                                            val track = heroContent.toTrack()
+                                            val rawTrack = heroContent.toTrack()
+                                            val track =
+                                                if (rawTrack.thumbnails.isNullOrEmpty()) {
+                                                    rawTrack.addThumbnails()
+                                                } else {
+                                                    rawTrack
+                                                }
                                             viewModel.setQueueData(
                                                 QueueData.Data(
                                                     listTracks = arrayListOf(track),
@@ -589,9 +599,10 @@ fun HomeScreen(
                                                 ),
                                             )
                                             viewModel.loadMediaItem(track, type = Config.SONG_CLICK)
-                                        } else {
-                                            sharedViewModel.onPlayPause()
                                         }
+                                    },
+                                    onOpenProfile = {
+                                        navController.navigate(LoginDestination)
                                     },
                                     onOpenMenu = {
                                         navController.navigate(RecentlySongsDestination)
@@ -599,6 +610,10 @@ fun HomeScreen(
                                     onOpenSettings = {
                                         navController.navigate(SettingsDestination)
                                     },
+                                    modifier =
+                                        Modifier.onGloballyPositioned { coordinates ->
+                                            heroRevealOffsetPx = (coordinates.size.height * 0.8f).toInt()
+                                        },
                                 )
                                 Column(
                                     modifier =
@@ -741,7 +756,7 @@ fun HomeScreen(
                     .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)),
             ) {
                 AnimatedVisibility(
-                    visible = isHeroScrolled && isScrollingUp,
+                    visible = showPersistentHeader,
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically(),
                 ) {
