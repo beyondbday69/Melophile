@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -74,6 +75,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -225,6 +227,16 @@ fun HomeScreen(
             scrollState.firstVisibleItemIndex != 0 || scrollState.firstVisibleItemScrollOffset != 0
         }
     }
+    val isHeroScrolled by remember(scrollState) {
+        derivedStateOf {
+            scrollState.firstVisibleItemIndex != 0 || scrollState.firstVisibleItemScrollOffset > 240
+        }
+    }
+    val filterBarHeight by animateDpAsState(
+        targetValue = if (isHeroScrolled && isScrollingUp) 56.dp else 0.dp,
+        animationSpec = tween(300),
+        label = "Home filter height",
+    )
     val headerBlurAlpha = animateFloatAsState(
         targetValue = if (isHeaderScrolled) 1f else 0f,
         animationSpec = tween(300),
@@ -523,25 +535,82 @@ fun HomeScreen(
                         contents = quickPicksShelves.flatMap { it.contents },
                     )
                     val recommendations = homeData.filter { it.title != quickPicksTitle }
+                    val heroContent =
+                        remember(quickPicks, recommendations) {
+                            (
+                                quickPicks?.contents.orEmpty() +
+                                    recommendations.flatMap { it.contents }
+                            ).filterNotNull().firstOrNull { !it.videoId.isNullOrBlank() }
+                        }
+                    val heroArtworkUrls =
+                        remember(homeData, heroContent) {
+                            buildList {
+                                heroContent?.thumbnails?.lastOrNull()?.url?.let(::add)
+                                homeData.forEach { item ->
+                                    item.contents.filterNotNull().forEach { content ->
+                                        content.thumbnails.lastOrNull()?.url?.let(::add)
+                                    }
+                                }
+                            }.distinct().take(4)
+                        }
+                    val heroSubtitle =
+                        remember(heroContent, quickPicks) {
+                            heroContent
+                                ?.artists
+                                .orEmpty()
+                                .joinToString(", ") { it.name }
+                                .ifBlank { heroContent?.description ?: quickPicks?.subtitle.orEmpty() }
+                                .ifBlank { "Traveler, Water Houses" }
+                        }
                     LazyColumn(
                         state = scrollState,
                         verticalArrangement = Arrangement.spacedBy(24.dp),
                     ) {
                         item(key = "home_intro") {
-                            Box(
-                                Modifier.background(
-                                    Brush.verticalGradient(
-                                        listOf(animatedColor.copy(alpha = 0.45f), pageBackground),
-                                    ),
-                                ),
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
+                                YourMixHero(
+                                    subtitle = heroSubtitle,
+                                    artworkUrls = heroArtworkUrls,
+                                    accountImageUrl = accountInfo?.second,
+                                    playEnabled = true,
+                                    onPlay = {
+                                        if (heroContent != null) {
+                                            val track = heroContent.toTrack()
+                                            viewModel.setQueueData(
+                                                QueueData.Data(
+                                                    listTracks = arrayListOf(track),
+                                                    firstPlayedTrack = track,
+                                                    playlistId = "RDAMVM${heroContent.videoId}",
+                                                    playlistName = "\"${heroContent.title}\" Radio",
+                                                    playlistType = PlaylistType.RADIO,
+                                                    continuation = null,
+                                                ),
+                                            )
+                                            viewModel.loadMediaItem(track, type = Config.SONG_CLICK)
+                                        } else {
+                                            sharedViewModel.onPlayPause()
+                                        }
+                                    },
+                                    onOpenMenu = {
+                                        navController.navigate(RecentlySongsDestination)
+                                    },
+                                    onOpenSettings = {
+                                        navController.navigate(SettingsDestination)
+                                    },
+                                )
                                 Column(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(animatedColor.copy(alpha = 0.45f), pageBackground),
+                                                ),
+                                            ).padding(horizontal = 16.dp, vertical = 16.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    Spacer(
-                                        Modifier.height(with(LocalDensity.current) { topAppBarHeightPx.toDp() }),
-                                    )
                                     if (accountInfo != null && accountShow) {
                                         AccountLayout(
                                             accountName = accountInfo?.first ?: "",
@@ -672,7 +741,7 @@ fun HomeScreen(
                     .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)),
             ) {
                 AnimatedVisibility(
-                    visible = isScrollingUp,
+                    visible = isHeroScrolled && isScrollingUp,
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically(),
                 ) {
@@ -685,7 +754,7 @@ fun HomeScreen(
                         viewModel.setParams(newParam)
                     },
                     scrollState = chipRowState,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().height(filterBarHeight).clipToBounds(),
                 )
             }
             // Extend the same backdrop without changing scrolling-content spacing.
