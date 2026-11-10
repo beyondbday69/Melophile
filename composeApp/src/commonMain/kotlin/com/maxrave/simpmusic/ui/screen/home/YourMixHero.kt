@@ -32,7 +32,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,34 +39,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
-import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.icon.MoreVert
 import com.maxrave.simpmusic.ui.icon.PlayArrow
-import com.maxrave.simpmusic.ui.icon.Settings
+import com.maxrave.simpmusic.ui.icon.SettingsOutlined
 import com.maxrave.simpmusic.ui.icon.SimpIcons
-import com.maxrave.simpmusic.ui.theme.LocalForceDarkText
+import com.maxrave.simpmusic.ui.theme.ForceDarkContent
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import simpmusic.composeapp.generated.resources.Res
@@ -78,14 +70,16 @@ import simpmusic.composeapp.generated.resources.home_ocean_wave
 import simpmusic.composeapp.generated.resources.home_water_lilies
 import simpmusic.composeapp.generated.resources.home_your_mix_title
 
-private val HeroBlue = Color(0xFFAAC8FC)
-private val HeroControl = Color(0xFF1E1E1E)
-private val HeroSecondaryText = Color(0xFF8E8E93)
+// Coordinates are measured inside the reference's screen, excluding its bezel.
+private const val ReferenceWidth = 1520f
+private const val ReferenceHeight = 916f
+private val HeroBackground = Color(0xFF080808)
+private val HeroBlue = Color(0xFFACC9FC)
+private val HeroControl = Color(0xFF202020)
+private val HeroSecondaryText = Color(0xFF969695)
 
 @Composable
 fun YourMixHero(
-    subtitle: String,
-    artworkUrls: List<String>,
     accountImageUrl: String?,
     onPlay: () -> Unit,
     onOpenProfile: () -> Unit,
@@ -94,164 +88,135 @@ fun YourMixHero(
     modifier: Modifier = Modifier,
     playEnabled: Boolean = true,
 ) {
-    CompositionLocalProvider(LocalForceDarkText provides true) {
+    ForceDarkContent {
         BoxWithConstraints(
-            modifier = modifier.fillMaxWidth().background(Color.Black),
+            modifier =
+                modifier
+                    .fillMaxWidth()
+                    .background(HeroBackground)
+                    .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)),
         ) {
             val containerWidth = maxWidth
             val expanded = maxWidth >= 700.dp
+            val referenceScale = containerWidth.value / ReferenceWidth
             val heroHeight =
                 if (expanded) {
-                    (containerWidth * (924f / 1518f)).coerceIn(520.dp, 960.dp)
+                    (ReferenceHeight * referenceScale).dp
                 } else {
-                    (containerWidth * 1.55f).coerceIn(620.dp, 860.dp)
+                    (containerWidth * 1.9f).coerceIn(700.dp, 1100.dp)
                 }
-            val mainArtwork = artworkUrls.getOrNull(0)
-            val upperArtwork = artworkUrls.getOrNull(1) ?: mainArtwork
-            val lowerArtwork = artworkUrls.getOrNull(2) ?: upperArtwork
-            val oceanArtwork = artworkUrls.getOrNull(3) ?: lowerArtwork
-
-            val effectiveSubtitle = subtitle.ifBlank { "Traveler, Water Houses" }
 
             Box(
-                modifier = Modifier.fillMaxWidth().height(heroHeight).background(Color.Black),
+                modifier = Modifier.fillMaxWidth().height(heroHeight),
             ) {
                 if (expanded) {
                     // 1. Bottom-Left Ocean Wave Dome
                     MixArtwork(
-                        imageUrl = oceanArtwork,
-                        defaultDrawable = Res.drawable.home_ocean_wave,
-                        shape = RectangleShape,
+                        drawable = Res.drawable.home_ocean_wave,
                         modifier =
                             Modifier
                                 .align(Alignment.BottomStart)
-                                .width(containerWidth * 0.435f)
-                                .height(heroHeight * 0.285f),
-                        contentScale = ContentScale.FillBounds,
+                                .size(width = (697f * referenceScale).dp, height = (244f * referenceScale).dp),
                     )
 
                     // 2. Center Tilted Stadium Pill with Birds
                     MixArtwork(
-                        imageUrl = mainArtwork,
-                        defaultDrawable = Res.drawable.home_birds_pill,
-                        shape = OrganicArtworkShape,
+                        drawable = Res.drawable.home_birds_pill,
                         modifier =
                             Modifier
                                 .offset(
-                                    x = containerWidth * 0.581f - (containerWidth * 0.445f) / 2f,
-                                    y = heroHeight * 0.508f - (heroHeight * 0.710f) / 2f,
+                                    x = (561f * referenceScale).dp,
+                                    y = (137f * referenceScale).dp,
                                 )
-                                .width(containerWidth * 0.445f)
-                                .height(heroHeight * 0.710f),
-                        contentScale = ContentScale.Fit,
+                                .size(width = (645f * referenceScale).dp, height = (673f * referenceScale).dp),
                     )
 
                     // 3. Top-Center Mountain Moon Circle
                     MixArtwork(
-                        imageUrl = upperArtwork,
-                        defaultDrawable = Res.drawable.home_mountain_moon,
-                        shape = CircleShape,
+                        drawable = Res.drawable.home_mountain_moon,
                         modifier =
                             Modifier
                                 .offset(
-                                    x = containerWidth * 0.398f - (containerWidth * 0.171f) / 2f,
-                                    y = heroHeight * 0.281f - (containerWidth * 0.171f) / 2f,
+                                    x = (517f * referenceScale).dp,
+                                    y = (137f * referenceScale).dp,
                                 )
-                                .size(containerWidth * 0.171f),
+                                .size((224f * referenceScale).dp),
                     )
 
                     // 4. Bottom-Right Water Lilies Circle
                     MixArtwork(
-                        imageUrl = lowerArtwork,
-                        defaultDrawable = Res.drawable.home_water_lilies,
-                        shape = CircleShape,
+                        drawable = Res.drawable.home_water_lilies,
                         modifier =
                             Modifier
                                 .offset(
-                                    x = containerWidth * 0.758f - (containerWidth * 0.235f) / 2f,
-                                    y = heroHeight * 0.758f - (containerWidth * 0.235f) / 2f,
+                                    x = (1044f * referenceScale).dp,
+                                    y = (558f * referenceScale).dp,
                                 )
-                                .size(containerWidth * 0.235f),
+                                .size((288f * referenceScale).dp),
                     )
 
                     // 5. "Your Mix" Display Typography & Subtitle
                     HeroTitle(
-                        subtitle = effectiveSubtitle,
-                        titleWidth = containerWidth * 0.246f,
-                        scale = (containerWidth.value / 1518f).coerceIn(0.75f, 1.25f),
+                        referenceScale = referenceScale,
                         modifier =
                             Modifier
-                                .offset(x = containerWidth * 0.055f, y = heroHeight * 0.318f)
-                                .width(containerWidth * 0.30f),
+                                .offset(x = (81f * referenceScale).dp, y = (290f * referenceScale).dp)
+                                .width((480f * referenceScale).dp),
                     )
 
                     // 6. Large Periwinkle Play Button
-                    val playDiameter = (containerWidth * 0.184f).coerceIn(120.dp, 200.dp)
+                    val playDiameter = (208f * referenceScale).dp
                     HeroPlayButton(
                         enabled = playEnabled,
                         onClick = onPlay,
                         modifier =
                             Modifier
                                 .offset(
-                                    x = containerWidth * 0.865f - playDiameter / 2f,
-                                    y = heroHeight * 0.420f - playDiameter / 2f,
+                                    x = (1244f * referenceScale).dp,
+                                    y = (281f * referenceScale).dp,
                                 )
                                 .size(playDiameter),
                     )
                 } else {
                     // Compact layout reserves the upper black field for title and subtitle.
                     MixArtwork(
-                        imageUrl = oceanArtwork,
-                        defaultDrawable = Res.drawable.home_ocean_wave,
-                        shape = RectangleShape,
+                        drawable = Res.drawable.home_ocean_wave,
                         modifier =
                             Modifier
                                 .align(Alignment.BottomStart)
-                                .width(containerWidth * 0.58f)
-                                .height(heroHeight * 0.25f),
-                        contentScale = ContentScale.FillBounds,
+                                .size(width = containerWidth * 0.86f, height = containerWidth * (0.86f * 244f / 697f)),
                     )
 
                     MixArtwork(
-                        imageUrl = mainArtwork,
-                        defaultDrawable = Res.drawable.home_birds_pill,
-                        shape = OrganicArtworkShape,
+                        drawable = Res.drawable.home_birds_pill,
                         modifier =
                             Modifier
                                 .offset(
-                                    x = containerWidth * 0.46f - (containerWidth * 0.72f) / 2f,
-                                    y = heroHeight * 0.62f - (heroHeight * 0.46f) / 2f,
+                                    x = 16.dp,
+                                    y = heroHeight * 0.40f,
                                 )
-                                .width(containerWidth * 0.72f)
-                                .height(heroHeight * 0.46f),
-                        contentScale = ContentScale.Fit,
+                                .size(width = containerWidth * 0.72f, height = containerWidth * (0.72f * 673f / 645f)),
                     )
 
                     MixArtwork(
-                        imageUrl = upperArtwork,
-                        defaultDrawable = Res.drawable.home_mountain_moon,
-                        shape = CircleShape,
+                        drawable = Res.drawable.home_mountain_moon,
                         modifier =
                             Modifier
-                                .offset(x = containerWidth * 0.68f, y = heroHeight * 0.34f)
-                                .size(containerWidth * 0.26f),
+                                .offset(x = containerWidth * 0.67f, y = heroHeight * 0.36f)
+                                .size(containerWidth * 0.25f),
                     )
 
                     MixArtwork(
-                        imageUrl = lowerArtwork,
-                        defaultDrawable = Res.drawable.home_water_lilies,
-                        shape = CircleShape,
+                        drawable = Res.drawable.home_water_lilies,
                         modifier =
                             Modifier
-                                .offset(x = containerWidth * 0.60f, y = heroHeight * 0.72f)
-                                .size(containerWidth * 0.34f),
+                                .offset(x = containerWidth * 0.65f, y = heroHeight * 0.73f)
+                                .size(containerWidth * 0.33f),
                     )
 
                     HeroTitle(
-                        subtitle = effectiveSubtitle,
-                        titleWidth = containerWidth * 0.55f,
-                        scale = (containerWidth.value / 400f).coerceIn(0.85f, 1.15f),
-                        modifier = Modifier.offset(x = 24.dp, y = 100.dp).width(containerWidth * 0.70f),
+                        referenceScale = containerWidth.value / 580f,
+                        modifier = Modifier.offset(x = 24.dp, y = 96.dp).width(containerWidth - 48.dp),
                     )
 
                     HeroPlayButton(
@@ -259,18 +224,28 @@ fun YourMixHero(
                         onClick = onPlay,
                         modifier =
                             Modifier
-                                .offset(x = containerWidth - 96.dp, y = heroHeight * 0.52f)
+                                .offset(x = containerWidth - 96.dp, y = heroHeight * 0.50f)
                                 .size(76.dp),
                     )
                 }
 
-                // Status bar & Top Action Controls
+                // Real system indicators are supplied by the OS above this canvas.
                 HeroControls(
                     accountImageUrl = accountImageUrl,
                     onOpenProfile = onOpenProfile,
                     onOpenMenu = onOpenMenu,
                     onOpenSettings = onOpenSettings,
-                    modifier = Modifier.align(Alignment.TopCenter),
+                    controlSize = if (expanded) (58f * referenceScale).dp.coerceAtLeast(48.dp) else 48.dp,
+                    iconSize = if (expanded) (28f * referenceScale).dp.coerceAtLeast(20.dp) else 24.dp,
+                    spacing = if (expanded) (16f * referenceScale).dp.coerceAtLeast(12.dp) else 12.dp,
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(
+                                start = if (expanded) (50f * referenceScale).dp else 24.dp,
+                                end = if (expanded) (44f * referenceScale).dp else 24.dp,
+                                top = if (expanded) (63f * referenceScale).dp else 16.dp,
+                            ),
                 )
             }
         }
@@ -283,28 +258,26 @@ private fun HeroControls(
     onOpenProfile: () -> Unit,
     onOpenMenu: () -> Unit,
     onOpenSettings: () -> Unit,
+    controlSize: Dp,
+    iconSize: Dp,
+    spacing: Dp,
     modifier: Modifier = Modifier,
 ) {
     Row(
         modifier =
             modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top))
-                .padding(horizontal = 24.dp, vertical = 12.dp),
+                .fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(
             onClick = onOpenProfile,
-            modifier = Modifier.size(48.dp).semantics { contentDescription = "Account" },
+            modifier = Modifier.size(controlSize).semantics { contentDescription = "Account" },
         ) {
             Box(
                 modifier =
                     Modifier
-                        .size(46.dp)
-                        .clip(CircleShape)
-                        .background(Color.White)
-                        .padding(1.5.dp)
+                        .fillMaxSize()
                         .clip(CircleShape),
             ) {
                 if (!accountImageUrl.isNullOrBlank()) {
@@ -315,6 +288,8 @@ private fun HeroControls(
                                 .data(accountImageUrl)
                                 .diskCachePolicy(CachePolicy.ENABLED)
                                 .build(),
+                        placeholder = painterResource(Res.drawable.home_avatar_default),
+                        error = painterResource(Res.drawable.home_avatar_default),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
@@ -331,7 +306,7 @@ private fun HeroControls(
         }
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(spacing),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             var menuExpanded by remember { mutableStateOf(false) }
@@ -339,12 +314,13 @@ private fun HeroControls(
                 HeroControlButton(
                     contentDescription = "More options",
                     onClick = { menuExpanded = true },
+                    size = controlSize,
                 ) {
                     Icon(
                         imageVector = SimpIcons.MoreVert,
                         contentDescription = null,
                         tint = Color.White,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(iconSize),
                     )
                 }
                 DropdownMenu(
@@ -363,12 +339,13 @@ private fun HeroControls(
             HeroControlButton(
                 contentDescription = "Settings",
                 onClick = onOpenSettings,
+                size = controlSize,
             ) {
                 Icon(
-                    imageVector = SimpIcons.Settings,
+                    imageVector = SimpIcons.SettingsOutlined,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(iconSize),
                 )
             }
         }
@@ -379,13 +356,14 @@ private fun HeroControls(
 private fun HeroControlButton(
     contentDescription: String,
     onClick: () -> Unit,
+    size: Dp,
     content: @Composable () -> Unit,
 ) {
     IconButton(
         onClick = onClick,
         modifier =
             Modifier
-                .size(48.dp)
+                .size(size)
                 .semantics { this.contentDescription = contentDescription }
                 .background(HeroControl, CircleShape),
     ) {
@@ -395,9 +373,7 @@ private fun HeroControlButton(
 
 @Composable
 private fun HeroTitle(
-    subtitle: String,
-    titleWidth: androidx.compose.ui.unit.Dp,
-    scale: Float = 1.0f,
+    referenceScale: Float,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
@@ -406,15 +382,17 @@ private fun HeroTitle(
             painter = painterResource(Res.drawable.home_your_mix_title),
             contentDescription = "Your Mix",
             contentScale = ContentScale.Fit,
-            modifier = Modifier.width(titleWidth).semantics { heading() },
+            modifier = Modifier.width((374f * referenceScale).dp).semantics { heading() },
         )
         Text(
-            text = subtitle,
+            text = "Traveler, Water Houses",
             color = HeroSecondaryText,
-            fontSize = (18f * scale).coerceIn(14f, 22f).sp,
-            maxLines = 1,
+            fontFamily = FontFamily.Default,
+            fontSize = (28f * referenceScale).coerceAtLeast(14f).sp,
+            lineHeight = (34f * referenceScale).coerceAtLeast(18f).sp,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 16.dp),
+            modifier = Modifier.padding(start = (10f * referenceScale).dp, top = (22f * referenceScale).dp),
         )
     }
 }
@@ -456,56 +434,22 @@ private fun HeroPlayButton(
             imageVector = SimpIcons.PlayArrow,
             contentDescription = null,
             tint = Color.Black,
-            modifier = Modifier.fillMaxSize(0.34f),
+            modifier = Modifier.fillMaxSize(0.26f),
         )
     }
 }
 
 @Composable
 private fun MixArtwork(
-    imageUrl: String?,
-    defaultDrawable: DrawableResource? = null,
-    shape: Shape = CircleShape,
+    drawable: DrawableResource,
     modifier: Modifier = Modifier,
-    contentScale: ContentScale = ContentScale.Crop,
-    contentDescription: String? = null,
 ) {
-    val baseModifier = modifier.clip(shape)
-
-    if (defaultDrawable != null) {
-        Image(
-            painter = painterResource(defaultDrawable),
-            contentDescription = contentDescription,
-            contentScale = contentScale,
-            modifier = baseModifier,
-        )
-    } else if (!imageUrl.isNullOrBlank()) {
-        val holder = rememberHolderPainter()
-        AsyncImage(
-            model =
-                ImageRequest
-                    .Builder(LocalPlatformContext.current)
-                    .data(imageUrl)
-                    .diskCachePolicy(CachePolicy.ENABLED)
-                    .diskCacheKey(imageUrl)
-                    .build(),
-            placeholder = holder,
-            error = holder,
-            contentDescription = contentDescription,
-            contentScale = contentScale,
-            modifier = baseModifier,
-        )
-    } else {
-        Box(modifier = baseModifier.background(Color(0xFF1E1E1E)))
-    }
-}
-
-private object OrganicArtworkShape : Shape {
-    override fun createOutline(
-        size: Size,
-        layoutDirection: LayoutDirection,
-        density: Density,
-    ): Outline {
-        return Outline.Rectangle(Rect(Offset.Zero, size))
-    }
+    // Each bundled asset has its own clean alpha silhouette. Do not clip or rotate
+    // the already-tilted birds a second time, or stretch the wave into a new shape.
+    Image(
+        painter = painterResource(drawable),
+        contentDescription = null,
+        contentScale = ContentScale.FillBounds,
+        modifier = modifier,
+    )
 }

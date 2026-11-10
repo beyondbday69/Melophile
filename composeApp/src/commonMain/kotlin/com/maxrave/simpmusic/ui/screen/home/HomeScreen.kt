@@ -546,26 +546,6 @@ fun HomeScreen(
                                     recommendations.flatMap { it.contents }
                             ).filterNotNull().firstOrNull { !it.videoId.isNullOrBlank() }
                         }
-                    val heroArtworkUrls =
-                        remember(homeData, heroContent) {
-                            buildList {
-                                heroContent?.thumbnails?.lastOrNull()?.url?.let(::add)
-                                homeData.forEach { item ->
-                                    item.contents.filterNotNull().forEach { content ->
-                                        content.thumbnails.lastOrNull()?.url?.let(::add)
-                                    }
-                                }
-                            }.distinct().take(4)
-                        }
-                    val heroSubtitle =
-                        remember(heroContent, quickPicks) {
-                            heroContent
-                                ?.artists
-                                .orEmpty()
-                                .joinToString(", ") { it.name }
-                                .ifBlank { heroContent?.description ?: quickPicks?.subtitle.orEmpty() }
-                                .ifBlank { "Traveler, Water Houses" }
-                        }
                     LazyColumn(
                         state = scrollState,
                         verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -575,8 +555,6 @@ fun HomeScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 YourMixHero(
-                                    subtitle = heroSubtitle,
-                                    artworkUrls = heroArtworkUrls,
                                     accountImageUrl = accountInfo?.second,
                                     playEnabled = heroContent != null,
                                     onPlay = {

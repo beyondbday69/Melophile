@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Source contract for the artwork-led Home hero; not a screenshot test."""
 from pathlib import Path
+import struct
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,7 +16,7 @@ def check_hero_component():
         "fun YourMixHero(",
         "BoxWithConstraints(",
         "Color.Black",
-        "OrganicArtworkShape",
+        "Res.drawable.home_birds_pill",
         "CircleShape",
         "SimpIcons.PlayArrow",
         'contentDescription = "Play Your Mix"',
@@ -23,11 +24,32 @@ def check_hero_component():
         "onOpenSettings: () -> Unit",
         "onOpenMenu: () -> Unit",
         "accountImageUrl: String?",
-        "artworkUrls: List<String>",
     ):
         assert expected in source, f"YourMixHero is missing {expected}"
-    assert source.count("MixArtwork(") >= 4, "Use one organic hero image and at least two circular accents"
+    assert source.count("MixArtwork(") >= 4, "Keep the four reference artwork layers"
     assert "maxWidth >= 700.dp" in source, "Hero must adapt between compact and expanded layouts"
+
+
+def check_reference_proportions():
+    source = HERO.read_text()
+    assert "private const val ReferenceWidth = 1520f" in source, "Scale from the reference's screen, not its tablet bezel"
+    assert "private const val ReferenceHeight = 916f" in source, "Keep the reference landscape aspect ratio"
+    assert "ReferenceHeight * referenceScale" in source, "Do not clamp or distort the landscape composition"
+    assert "fontSize = (28f * referenceScale).coerceAtLeast(14f).sp" in source, "Match the reference caption size without making scaled text unreadable"
+    assert '"Traveler, Water Houses"' in source
+    assert "WindowInsets.statusBars" in source, "Keep real system-bar insets"
+    assert 'text = "9:30"' not in source, "Do not paint fake system indicators"
+    assert "role = Role.Button" in source and "enabled = enabled" in source
+    for name, dimensions in {
+        "home_birds_pill": (645, 673),
+        "home_mountain_moon": (224, 224),
+        "home_water_lilies": (288, 288),
+        "home_ocean_wave": (697, 244),
+    }.items():
+        path = ROOT / f"composeApp/src/commonMain/composeResources/drawable/{name}.png"
+        header = path.read_bytes()[:26]
+        assert struct.unpack(">II", header[16:24]) == dimensions, f"{name} must use its tightly cropped reference bounds"
+        assert header[25] == 6, f"{name} needs an alpha channel to avoid black rectangles and neighboring artwork"
 
 
 def check_home_wiring():
@@ -50,7 +72,7 @@ def check_home_wiring():
 
 if __name__ == "__main__":
     failures = []
-    for check in (check_hero_component, check_home_wiring):
+    for check in (check_hero_component, check_reference_proportions, check_home_wiring):
         try:
             check()
             print(f"PASS: {check.__name__}")
