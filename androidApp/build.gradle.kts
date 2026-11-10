@@ -213,7 +213,7 @@ sentry {
         try {
             val properties = Properties()
             properties.load(rootProject.file("local.properties").inputStream())
-            properties.getProperty("SENTRY_AUTH_TOKEN")
+            properties.getProperty("SENTRY_AUTH_TOKEN")?.trim()?.removeSurrounding("\"")?.takeIf { it.isNotBlank() }
         } catch (e: Exception) {
             null
         }

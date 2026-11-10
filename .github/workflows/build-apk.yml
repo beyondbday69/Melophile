@@ -70,13 +70,11 @@ jobs:
 
       - name: Setup local.properties
         run: |
-          cat << 'EOF' > local.properties
-          SENTRY_DSN=""
-          SENTRY_AUTH_TOKEN=""
-          LASTFM_API_KEY=""
-          LASTFM_SECRET=""
-          sdk.dir=${ANDROID_HOME}
-          EOF
+          echo "SENTRY_DSN=" > local.properties
+          echo "SENTRY_AUTH_TOKEN=" >> local.properties
+          echo "LASTFM_API_KEY=" >> local.properties
+          echo "LASTFM_SECRET=" >> local.properties
+          echo "sdk.dir=$ANDROID_HOME" >> local.properties
 
       - name: Export Library Definitions
         run: ./gradlew exportLibraryDefinitions --no-configuration-cache
@@ -129,7 +127,9 @@ jobs:
             -x lint \
             -x lintVitalRelease \
             -x lintVitalAnalyzeRelease \
-            -x check
+            -x check \
+            -x uploadSentryProguardMappingsRelease \
+            -x uploadSentryProguardMappingsFullRelease
 
       - name: Package & Inspect APK
         id: inspect_apk
