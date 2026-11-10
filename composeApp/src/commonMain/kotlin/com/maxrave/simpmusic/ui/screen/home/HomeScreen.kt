@@ -96,6 +96,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -241,6 +243,8 @@ fun HomeScreen(
         label = "Home header blur",
     )
     val accountInfo by viewModel.accountInfo.collectAsStateWithLifecycle()
+    val recentSongs by viewModel.recentSongs.collectAsStateWithLifecycle()
+    val nowPlayingState by sharedViewModel.nowPlayingState.collectAsStateWithLifecycle()
     val homeData by viewModel.homeItemList.collectAsStateWithLifecycle()
     val newRelease by viewModel.newRelease.collectAsStateWithLifecycle()
     val chart by viewModel.chart.collectAsStateWithLifecycle()
@@ -358,8 +362,15 @@ fun HomeScreen(
 
     val onRefresh: () -> Unit = {
         isRefreshing = true
+        viewModel.getRecentSongs()
         viewModel.getHomeItemList(params)
         Logger.w("HomeScreen", "onRefresh")
+    }
+    LaunchedEffect(nowPlayingState?.songEntity?.videoId) {
+        if (nowPlayingState?.songEntity?.videoId != null) viewModel.getRecentSongs()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.getRecentSongs()
     }
     LaunchedEffect(key1 = reloadDestination) {
         if (reloadDestination == HomeDestination::class) {
@@ -546,6 +557,18 @@ fun HomeScreen(
                                     recommendations.flatMap { it.contents }
                             ).filterNotNull().firstOrNull { !it.videoId.isNullOrBlank() }
                         }
+                    val heroArtworkUrls =
+                        remember(recentSongs) {
+                            recentSongs
+                                .mapNotNull { it.thumbnails?.takeIf(String::isNotBlank) }
+                                .take(4)
+                        }
+                    val heroSubtitle =
+                        remember(recentSongs) {
+                            recentSongs.firstOrNull()?.let { song ->
+                                song.artistName.orEmpty().joinToString(", ").ifBlank { song.title }
+                            } ?: "Recently played"
+                        }
                     LazyColumn(
                         state = scrollState,
                         verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -555,6 +578,8 @@ fun HomeScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 YourMixHero(
+                                    subtitle = heroSubtitle,
+                                    artworkUrls = heroArtworkUrls,
                                     accountImageUrl = accountInfo?.second,
                                     playEnabled = heroContent != null,
                                     onPlay = {

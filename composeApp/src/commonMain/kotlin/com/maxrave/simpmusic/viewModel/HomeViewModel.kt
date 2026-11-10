@@ -1,6 +1,7 @@
 package com.maxrave.simpmusic.viewModel
 
 import androidx.lifecycle.viewModelScope
+import com.maxrave.common.Config
 import com.maxrave.common.SELECTED_LANGUAGE
 import com.maxrave.common.SUPPORTED_LANGUAGE
 import com.maxrave.domain.data.entities.SongEntity
@@ -11,6 +12,7 @@ import com.maxrave.domain.data.model.mood.Mood
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.repository.HomeRepository
+import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
@@ -36,6 +38,7 @@ import simpmusic.composeapp.generated.resources.view_count
 class HomeViewModel(
     private val dataStoreManager: DataStoreManager,
     private val homeRepository: HomeRepository,
+    private val songRepository: SongRepository,
 ) : BaseViewModel() {
     private val _homeItemList: MutableStateFlow<List<HomeItem>> =
         MutableStateFlow(arrayListOf())
@@ -51,6 +54,9 @@ class HomeViewModel(
     val exploreMoodItem: StateFlow<Mood?> = _exploreMoodItem
     private val _accountInfo: MutableStateFlow<Pair<String?, String?>?> = MutableStateFlow(null)
     val accountInfo: StateFlow<Pair<String?, String?>?> = _accountInfo
+
+    private val _recentSongs: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
+    val recentSongs: StateFlow<List<SongEntity>> = _recentSongs
 
     private var homeJob: Job? = null
 
@@ -175,6 +181,16 @@ class HomeViewModel(
             if (neverShowAgain) {
                 dataStoreManager.setShouldShowLogInRequiredAlert(false)
             }
+        }
+    }
+
+    fun getRecentSongs() {
+        viewModelScope.launch {
+            _recentSongs.value =
+                songRepository
+                    .getRecentSong(20, 0)
+                    .filter { it.inLibrary != Config.REMOVED_SONG_DATE_TIME }
+                    .take(4)
         }
     }
 

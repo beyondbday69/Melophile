@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Source contract for the artwork-led Home hero; not a screenshot test."""
 from pathlib import Path
-import struct
+import re
 
 
 ROOT = Path(__file__).resolve().parents[1]
 HOME = ROOT / "composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/screen/home/HomeScreen.kt"
 HERO = ROOT / "composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/screen/home/YourMixHero.kt"
+HOME_VIEW_MODEL = ROOT / "composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/viewModel/HomeViewModel.kt"
+VIEW_MODEL_MODULE = ROOT / "composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/di/ViewModelModule.kt"
 
 
 def check_hero_component():
@@ -16,7 +18,7 @@ def check_hero_component():
         "fun YourMixHero(",
         "BoxWithConstraints(",
         "Color.Black",
-        "Res.drawable.home_birds_pill",
+        "artworkUrls: List<String>",
         "CircleShape",
         "SimpIcons.PlayArrow",
         'contentDescription = "Play Your Mix"',
@@ -26,8 +28,9 @@ def check_hero_component():
         "accountImageUrl: String?",
     ):
         assert expected in source, f"YourMixHero is missing {expected}"
-    assert source.count("MixArtwork(") >= 4, "Keep the four reference artwork layers"
+    assert source.count("MixArtwork(") >= 4, "Keep four recent-song artwork layers"
     assert "maxWidth >= 700.dp" in source, "Hero must adapt between compact and expanded layouts"
+    assert "clipToBounds()" in source, "Clip the lower artwork dome so it cannot cover the recommendation feed"
 
 
 def check_reference_proportions():
@@ -36,20 +39,38 @@ def check_reference_proportions():
     assert "private const val ReferenceHeight = 916f" in source, "Keep the reference landscape aspect ratio"
     assert "ReferenceHeight * referenceScale" in source, "Do not clamp or distort the landscape composition"
     assert "fontSize = (28f * referenceScale).coerceAtLeast(14f).sp" in source, "Match the reference caption size without making scaled text unreadable"
-    assert '"Traveler, Water Houses"' in source
+    assert "subtitle: String" in source, "The hero subtitle must come from real recent-song metadata"
     assert "WindowInsets.statusBars" in source, "Keep real system-bar insets"
     assert 'text = "9:30"' not in source, "Do not paint fake system indicators"
     assert "role = Role.Button" in source and "enabled = enabled" in source
-    for name, dimensions in {
-        "home_birds_pill": (645, 673),
-        "home_mountain_moon": (224, 224),
-        "home_water_lilies": (288, 288),
-        "home_ocean_wave": (697, 244),
-    }.items():
+    assert "AsyncImage(" in source and "ImageRequest" in source, "Artwork must load recent-song thumbnail URLs"
+    for name in ("home_birds_pill", "home_mountain_moon", "home_water_lilies", "home_ocean_wave", "home_avatar_default"):
         path = ROOT / f"composeApp/src/commonMain/composeResources/drawable/{name}.png"
-        header = path.read_bytes()[:26]
-        assert struct.unpack(">II", header[16:24]) == dimensions, f"{name} must use its tightly cropped reference bounds"
-        assert header[25] == 6, f"{name} needs an alpha channel to avoid black rectangles and neighboring artwork"
+        assert not path.exists(), f"Remove bundled decorative photo {name}"
+        assert name not in source, f"YourMixHero must not reference bundled decorative photo {name}"
+    assert "SimpIcons.AccountCircle" in source, "Use a neutral account icon when no real profile image exists"
+
+
+def check_recent_song_wiring():
+    hero = HERO.read_text()
+    home = HOME.read_text()
+    view_model = HOME_VIEW_MODEL.read_text()
+    module = VIEW_MODEL_MODULE.read_text()
+    assert "private val songRepository: SongRepository" in view_model
+    assert re.search(r"songRepository\s*\.getRecentSong\(20, 0\)", view_model)
+    assert "it.inLibrary != Config.REMOVED_SONG_DATE_TIME" in view_model
+    assert ".take(4)" in view_model
+    assert "val recentSongs: StateFlow<List<SongEntity>>" in view_model
+    assert "val recentSongs by viewModel.recentSongs.collectAsStateWithLifecycle()" in home
+    assert "val nowPlayingState by sharedViewModel.nowPlayingState.collectAsStateWithLifecycle()" in home
+    assert "LaunchedEffect(nowPlayingState?.songEntity?.videoId)" in home
+    assert "LifecycleEventEffect(Lifecycle.Event.ON_RESUME)" in home
+    assert re.search(r"recentSongs\s*\.mapNotNull", home)
+    assert "artworkUrls = heroArtworkUrls" in home
+    assert "subtitle = heroSubtitle" in home
+    home_registration = module.split("viewModel {\n            HomeViewModel(", 1)[1].split("            )", 1)[0]
+    assert home_registration.count("get(),") == 3, "Inject SongRepository into HomeViewModel"
+    assert "drawable: DrawableResource" not in hero
 
 
 def check_home_wiring():
@@ -72,7 +93,7 @@ def check_home_wiring():
 
 if __name__ == "__main__":
     failures = []
-    for check in (check_hero_component, check_reference_proportions, check_home_wiring):
+    for check in (check_hero_component, check_reference_proportions, check_recent_song_wiring, check_home_wiring):
         try:
             check()
             print(f"PASS: {check.__name__}")
