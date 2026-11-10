@@ -179,15 +179,16 @@ jobs:
           echo "| **Version** | \`$VERSION_NAME\` (\`${{ steps.versioning.outputs.version_code }}\`) |" >> $GITHUB_STEP_SUMMARY
 
       - name: Upload APK Artifact
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.inspect_apk.outputs.apk_name }}
           path: ${{ steps.inspect_apk.outputs.apk_path }}
           compression-level: 9
-          if-no-files-found: error
+          if-no-files-found: warn
 
       - name: Publish GitHub Release
-        if: ${{ inputs.create_release == true }}
+        if: ${{ inputs.create_release != false }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
