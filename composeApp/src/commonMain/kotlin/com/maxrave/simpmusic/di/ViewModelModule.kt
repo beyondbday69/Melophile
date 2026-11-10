@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.di
 
+import com.maxrave.simpmusic.data.AppUpdateService
 import com.maxrave.simpmusic.viewModel.AlbumViewModel
 import com.maxrave.simpmusic.utils.VersionManager
 import com.maxrave.simpmusic.viewModel.AnalyticsViewModel
@@ -33,8 +34,10 @@ import org.koin.dsl.module
 
 val viewModelModule =
     module {
+        single { AppUpdateService() }
         single {
             SharedViewModel(
+                get(),
                 get(),
                 get(),
                 get(),

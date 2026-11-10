@@ -51,7 +51,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import com.kmpalette.loader.rememberNetworkLoader
 import com.kmpalette.rememberDominantColorState
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.home.Content
@@ -77,8 +76,7 @@ import com.maxrave.simpmusic.ui.theme.desktopPanelDark
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.BrowseUIState
 import com.maxrave.simpmusic.viewModel.BrowseViewModel
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
+import com.maxrave.simpmusic.utils.rememberPaletteNetworkLoader
 import io.ktor.http.Url
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -131,8 +129,7 @@ fun BrowseScreen(
         }
     var topHeaderColor by remember { mutableStateOf(backgroundColor) }
     val animatedColor by animateColorAsState(topHeaderColor, tween(500))
-    val httpClient = remember { HttpClient(CIO) }
-    val networkLoader = rememberNetworkLoader(httpClient)
+    val networkLoader = rememberPaletteNetworkLoader()
     val dominantColorState =
         rememberDominantColorState(
             defaultColor = backgroundColor,

@@ -47,7 +47,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import com.kmpalette.loader.rememberNetworkLoader
 import com.kmpalette.rememberDominantColorState
 import com.kyant.backdrop.highlight.Highlight
 import com.materialkolor.PaletteStyle
@@ -86,8 +85,7 @@ import com.maxrave.simpmusic.viewModel.WrappedCard
 import com.maxrave.simpmusic.viewModel.WrappedUiState
 import com.maxrave.simpmusic.viewModel.WrappedViewModel
 import com.maxrave.simpmusic.viewModel.WrappedYear
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
+import com.maxrave.simpmusic.utils.rememberPaletteNetworkLoader
 import io.ktor.http.Url
 import kotlinx.coroutines.launch
 import multiplatform.network.cmptoast.ToastGravity
@@ -181,12 +179,8 @@ private fun WrappedTheme(
 ) {
     // The same DominantColorState + network-loader machinery HomeScreen and the ambient glow run
     // on their own thumbnails: the artwork is fetched for its colour alone, so the shell never has
-    // to render an image it does not show just to read a palette off it. The client is remembered
-    // rather than constructed inline the way those two do it — this composable reads the resolved
-    // colour during composition, so a fresh client every pass would key a fresh loader and a fresh
-    // state, and the colour would reset to the fallback on the very recomposition it caused.
-    val httpClient = remember { HttpClient(CIO) }
-    val networkLoader = rememberNetworkLoader(httpClient)
+    // Shared singleton palette network loader avoids spawning and leaking unmanaged CIO engines
+    val networkLoader = rememberPaletteNetworkLoader()
     val dominantColorState =
         rememberDominantColorState(
             defaultColor = seed,

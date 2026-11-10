@@ -95,12 +95,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.window.core.layout.WindowSizeClass.Companion.HEIGHT_DP_MEDIUM_LOWER_BOUND
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOWER_BOUND
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.request.CachePolicy
-import coil3.request.ImageRequest
-import coil3.request.crossfade
-import coil3.toUri
 import com.maxrave.domain.data.player.GenericMediaItem
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
@@ -116,27 +110,25 @@ import com.maxrave.simpmusic.ui.component.AppBottomDock
 import com.maxrave.simpmusic.ui.component.AppNavigationRail
 import com.maxrave.simpmusic.ui.icon.ArrowForwardIos
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.navigation.DeepLinkHandler
 import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
-import com.maxrave.simpmusic.ui.navigation.destination.home.NotificationDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.WrappedDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDestination
-import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.MixForYouDestination
-import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
-import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
-import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.player.FullscreenDestination
 import com.maxrave.simpmusic.ui.navigation.graph.AppNavigationGraph
 import com.maxrave.simpmusic.ui.screen.MiniPlayer
 import com.maxrave.simpmusic.ui.screen.other.UnofficialBuildScreen
+import com.maxrave.simpmusic.ui.screen.player.MorphingArtworkOverlay
+import com.maxrave.simpmusic.ui.screen.player.MorphingTextOverlay
 import com.maxrave.simpmusic.ui.screen.player.NowPlayingScreen
 import com.maxrave.simpmusic.ui.screen.player.NowPlayingScreenContent
 import com.maxrave.simpmusic.ui.screen.player.content.LocalNowPlayingArtworkBounds
 import com.maxrave.simpmusic.ui.screen.player.content.LocalNowPlayingMorphProgress
 import com.maxrave.simpmusic.ui.screen.player.content.LocalNowPlayingTextBounds
-import com.maxrave.simpmusic.ui.component.ExplicitBadge
-import androidx.compose.ui.text.style.TextOverflow
+import com.maxrave.simpmusic.ui.screen.player.lerp
+import com.maxrave.simpmusic.ui.screen.player.nowPlayingContentAlpha
 import com.maxrave.domain.utils.connectArtists
 import com.maxrave.simpmusic.ui.theme.AppTheme
 import com.maxrave.simpmusic.ui.theme.ForceDarkContent
@@ -149,7 +141,6 @@ import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.utils.VersionManager
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.ui.component.update.AppUpdateDialog
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import simpmusic.composeapp.generated.resources.Res
@@ -161,7 +152,6 @@ import simpmusic.composeapp.generated.resources.notification
 import simpmusic.composeapp.generated.resources.settings
 import simpmusic.composeapp.generated.resources.sleep_timer_off
 import simpmusic.composeapp.generated.resources.this_app_needs_to_access_your_notification
-import simpmusic.composeapp.generated.resources.this_link_is_not_supported
 import simpmusic.composeapp.generated.resources.unknown
 import simpmusic.composeapp.generated.resources.update_available
 import simpmusic.composeapp.generated.resources.update_message
@@ -328,166 +318,12 @@ fun App(
 
 
     LaunchedEffect(intent) {
-        val intent = intent ?: return@LaunchedEffect
-        val data = intent.data
-        Logger.d("MainActivity", "onCreate: $data")
-        if (data != null) {
-            if (data == "simpmusic://notification".toUri()) {
-                viewModel.setIntent(null)
-                navController.navigate(
-                    NotificationDestination,
-                )
-            } else if (data.scheme == "wordbyword" && data.host == "lastfm-auth") {
-                // Last.fm sends the user back here after they approve access, carrying the request
-                // token: wordbyword://lastfm-auth?token=xxx. The callback is fixed on the API
-                // account, which is why the scheme is not "simpmusic".
-                val token = data.getQueryParameter("token")
-                Logger.d("MainActivity", "Last.fm callback, token present: ${!token.isNullOrEmpty()}")
-                viewModel.setIntent(null)
-                // Deliberately no navigation: the login screen is almost certainly already open —
-                // the browser was opened from it — and navigating would stack a second copy on top
-                // of it. The token is handed straight to the shared view model, and the screen
-                // closes itself when it sees a session key appear.
-                token?.let { viewModel.completeLastfmLogin(it) }
-            } else if (data.host == "simpmusic.org" || data.scheme == "simpmusic") {
-                // https://simpmusic.org/app/watch?v=VIDEO_ID
-                // https://simpmusic.org/app/playlist?list=PLAYLIST_ID
-                // https://simpmusic.org/app/channel/CHANNEL_ID
-                // simpmusic://watch?v=VIDEO_ID  (host="watch", no path)
-                // simpmusic://playlist?list=PLAYLIST_ID
-                // simpmusic://channel/CHANNEL_ID
-                val segments = data.pathSegments
-                // For simpmusic.org: segments = ["app", "watch"] → appPath = segments[1]
-                // For simpmusic://: host IS the appPath (e.g. host="watch"), segments = []
-                val appPath =
-                    if (data.scheme == "simpmusic") {
-                        data.host
-                    } else {
-                        segments.getOrNull(1)
-                    }
-                Logger.d("MainActivity", "simpmusic.org deep link, appPath: $appPath")
-                viewModel.setIntent(null)
-                when (appPath) {
-                    "watch" -> {
-                        data.getQueryParameter("v")?.let { videoId ->
-                            viewModel.loadSharedMediaItem(videoId)
-                        }
-                    }
-
-                    "playlist" -> {
-                        data.getQueryParameter("list")?.let { playlistId ->
-                            if (playlistId.startsWith("OLAK5uy_")) {
-                                navController.navigate(AlbumDestination(browseId = playlistId))
-                            } else if (playlistId.startsWith("VL")) {
-                                navController.navigate(PlaylistDestination(playlistId = playlistId))
-                            } else {
-                                navController.navigate(PlaylistDestination(playlistId = "VL$playlistId"))
-                            }
-                        }
-                    }
-
-                    "channel", "c" -> {
-                        // simpmusic://channel/UCxxx → segments = ["UCxxx"]
-                        // simpmusic.org/app/channel/UCxxx → segments = ["app", "channel", "UCxxx"]
-                        val artistId =
-                            if (data.scheme == "simpmusic") {
-                                segments.firstOrNull()
-                            } else {
-                                segments.getOrNull(2)
-                            }
-                        artistId?.let {
-                            if (it.startsWith("UC")) {
-                                navController.navigate(ArtistDestination(channelId = it))
-                            } else {
-                                viewModel.makeToast(getString(Res.string.this_link_is_not_supported))
-                            }
-                        }
-                    }
-
-                    "album" -> {
-                        data.getQueryParameter("id")?.let { albumId ->
-                            navController.navigate(AlbumDestination(browseId = albumId))
-                        }
-                    }
-
-                    // simpmusic://library                     → the Library tab
-                    // simpmusic://library?type=favorite       → one of its collections
-                    // Added for the Playlists widget, whose shortcuts have to reach these
-                    // screens from the home screen without the app already running.
-                    "library" -> {
-                        val type = data.getQueryParameter("type")
-                        if (type.isNullOrBlank()) {
-                            navController.navigate(LibraryDestination)
-                        } else {
-                            navController.navigate(LibraryDynamicPlaylistDestination(type = type))
-                        }
-                    }
-
-                    else -> {
-                        viewModel.makeToast(getString(Res.string.this_link_is_not_supported))
-                    }
-                }
-            } else {
-                Logger.d("MainActivity", "onCreate: $data")
-                when (val path = data.pathSegments.firstOrNull()) {
-                    "playlist" -> {
-                        data
-                            .getQueryParameter("list")
-                            ?.let { playlistId ->
-                                viewModel.setIntent(null)
-                                if (playlistId.startsWith("OLAK5uy_")) {
-                                    navController.navigate(
-                                        AlbumDestination(
-                                            browseId = playlistId,
-                                        ),
-                                    )
-                                } else if (playlistId.startsWith("VL")) {
-                                    navController.navigate(
-                                        PlaylistDestination(
-                                            playlistId = playlistId,
-                                        ),
-                                    )
-                                } else {
-                                    navController.navigate(
-                                        PlaylistDestination(
-                                            playlistId = "VL$playlistId",
-                                        ),
-                                    )
-                                }
-                            }
-                    }
-
-                    "channel", "c" -> {
-                        data.lastPathSegment?.let { artistId ->
-                            if (artistId.startsWith("UC")) {
-                                viewModel.setIntent(null)
-                                navController.navigate(
-                                    ArtistDestination(
-                                        channelId = artistId,
-                                    ),
-                                )
-                            } else {
-                                viewModel.makeToast(
-                                    getString(
-                                        Res.string.this_link_is_not_supported,
-                                    ),
-                                )
-                            }
-                        }
-                    }
-
-                    else -> {
-                        when {
-                            path == "watch" -> data.getQueryParameter("v")
-                            data.host == "youtu.be" -> path
-                            else -> null
-                        }?.let { videoId ->
-                            viewModel.loadSharedMediaItem(videoId)
-                        }
-                    }
-                }
-            }
-        }
+        val currentIntent = intent ?: return@LaunchedEffect
+        DeepLinkHandler.handle(
+            intent = currentIntent,
+            navController = navController,
+            viewModel = viewModel,
+        )
     }
 
     LaunchedEffect(updateData, viewModel.showedUpdateDialog) {
@@ -1223,142 +1059,4 @@ fun App(
     }
 }
 
-@Composable
-private fun MorphingArtworkOverlay(
-    artworkUrl: String?,
-    progress: State<Float>,
-    fromBounds: Rect?,
-    toBounds: Rect?,
-) {
-    val progressValue = progress.value
-    if (progressValue !in 0.001f..0.999f || fromBounds == null || toBounds == null || fromBounds.width <= 0f || toBounds.width <= 0f) {
-        return
-    }
 
-    val safeProgress = progressValue.coerceIn(0f, 1f)
-    val density = LocalDensity.current
-    val currentLeft = lerp(fromBounds.left, toBounds.left, safeProgress)
-    val currentTop = lerp(fromBounds.top, toBounds.top, safeProgress)
-    val currentWidth = lerp(fromBounds.width, toBounds.width, safeProgress)
-    val currentHeight = lerp(fromBounds.height, toBounds.height, safeProgress)
-
-    // Corner radius: smoothly scales from MiniPlayer circle to NowPlaying card corner
-    val startRadius = fromBounds.width / 2f
-    val targetRadius = with(density) { 28.dp.toPx() }
-    val currentRadius = lerp(startRadius, targetRadius, safeProgress).coerceAtLeast(0f)
-    val shape = RoundedCornerShape(with(density) { currentRadius.toDp() })
-
-    // Continuous symmetric cross-fade:
-    // Seamless handoff from MiniPlayer (0.00..0.15) and into NowPlaying resting card (0.85..1.00)
-    val alpha =
-        when {
-            progressValue < 0.15f -> (progressValue / 0.15f).coerceIn(0f, 1f)
-            progressValue > 0.85f -> ((1f - progressValue) / 0.15f).coerceIn(0f, 1f)
-            else -> 1f
-        }
-
-    val context = LocalPlatformContext.current
-    val imageRequest =
-        remember(artworkUrl) {
-            ImageRequest.Builder(context)
-                .data(artworkUrl)
-                .crossfade(false)
-                .build()
-        }
-
-    Box(
-        modifier =
-            Modifier
-                .offset { IntOffset(currentLeft.roundToInt(), currentTop.roundToInt()) }
-                .size(
-                    width = with(density) { currentWidth.toDp() },
-                    height = with(density) { currentHeight.toDp() },
-                )
-                .clip(shape)
-                .graphicsLayer { this.alpha = alpha },
-    ) {
-        AsyncImage(
-            model = imageRequest,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
-    }
-}
-
-@Composable
-private fun MorphingTextOverlay(
-    title: String?,
-    artist: String?,
-    isExplicit: Boolean,
-    progress: State<Float>,
-    fromBounds: Rect?,
-    toBounds: Rect?,
-) {
-    val progressValue = progress.value
-    if (progressValue !in 0.001f..0.999f || fromBounds == null || toBounds == null || fromBounds.width <= 0f || toBounds.width <= 0f || title.isNullOrBlank()) {
-        return
-    }
-
-    val safeProgress = progressValue.coerceIn(0f, 1f)
-    val density = LocalDensity.current
-    val currentLeft = lerp(fromBounds.left, toBounds.left, safeProgress)
-    val currentTop = lerp(fromBounds.top, toBounds.top, safeProgress)
-    val currentWidth = lerp(fromBounds.width, toBounds.width, safeProgress)
-
-    // Dynamic typography scaling between MiniPlayer and NowPlaying
-    // MiniPlayer title is ~13.sp (titleSmall), NowPlaying title is 18.sp (titleMedium)
-    val currentTitleSize = lerp(13f, 18f, safeProgress).coerceAtLeast(1f).sp
-    // MiniPlayer artist is ~10.5sp (bodySmall), NowPlaying artist is 13.5sp (bodyMedium)
-    val currentArtistSize = lerp(10.5f, 13.5f, safeProgress).coerceAtLeast(1f).sp
-    // Dynamic vertical spacing between title and artist row
-    val currentSpacing = lerp(0f, 3.5f, safeProgress).coerceAtLeast(0f).dp
-
-    // Continuous symmetric cross-fade matching artwork overlay
-    val alpha =
-        when {
-            progressValue < 0.15f -> (progressValue / 0.15f).coerceIn(0f, 1f)
-            progressValue > 0.85f -> ((1f - progressValue) / 0.15f).coerceIn(0f, 1f)
-            else -> 1f
-        }
-
-    Column(
-        modifier =
-            Modifier
-                .offset { IntOffset(currentLeft.roundToInt(), currentTop.roundToInt()) }
-                .width(with(density) { currentWidth.toDp() })
-                .graphicsLayer { this.alpha = alpha },
-    ) {
-        Text(
-            text = title,
-            style = typo().titleMedium.copy(fontSize = currentTitleSize),
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(modifier = Modifier.height(currentSpacing))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (isExplicit) {
-                ExplicitBadge(
-                    modifier =
-                        Modifier
-                            .size(lerp(16f, 20f, progressValue).dp)
-                            .padding(end = 4.dp),
-                )
-            }
-            Text(
-                text = artist ?: "",
-                style = typo().bodyMedium.copy(fontSize = currentArtistSize),
-                color = Color.White.copy(alpha = lerp(0.7f, 0.85f, progressValue)),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-private fun nowPlayingContentAlpha(progress: Float): Float =
-    ((progress - 0.05f) / 0.95f).coerceIn(0f, 1f)
-
-private fun lerp(start: Float, stop: Float, fraction: Float): Float =
-    start + (stop - start) * fraction
