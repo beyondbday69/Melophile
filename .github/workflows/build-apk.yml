@@ -127,9 +127,7 @@ jobs:
             -x lint \
             -x lintVitalRelease \
             -x lintVitalAnalyzeRelease \
-            -x check \
-            -x uploadSentryProguardMappingsRelease \
-            -x uploadSentryProguardMappingsFullRelease
+            -x check
 
       - name: Package & Inspect APK
         id: inspect_apk
