@@ -117,11 +117,6 @@ jobs:
             -PisFullBuild="$IS_FULL" \
             -PversionCode="$VERSION_CODE" \
             -PversionName="$VERSION_NAME" \
-            -Dandroid.enableR8.fullMode=true \
-            -Dorg.gradle.jvmargs="-Xmx6g -XX:+UseParallelGC -Dfile.encoding=UTF-8" \
-            -Dkotlin.incremental=false \
-            --parallel \
-            --no-daemon \
             -x test \
             -x lint \
             -x lintVitalRelease \
@@ -136,13 +131,22 @@ jobs:
           BUILD_VARIANT="${{ steps.versioning.outputs.build_variant }}"
           VERSION_NAME="${{ steps.versioning.outputs.version_name }}"
 
-          RAW_APK=$(find . -name "*.apk" ! -name "*unaligned*" ! -name "*unsigned*" -type f | head -n 1)
+          RAW_APK=""
+          if ls androidApp/build/outputs/apk/release/*.apk 1> /dev/null 2>&1; then
+            RAW_APK=$(ls androidApp/build/outputs/apk/release/*.apk | head -n 1)
+          elif ls androidApp/build/outputs/apk/debug/*.apk 1> /dev/null 2>&1; then
+            RAW_APK=$(ls androidApp/build/outputs/apk/debug/*.apk | head -n 1)
+          else
+            RAW_APK=$(find . -name "*.apk" ! -name "*unaligned*" ! -name "*unsigned*" -type f | head -n 1)
+          fi
+
           if [ -z "$RAW_APK" ] || [ ! -f "$RAW_APK" ]; then
             RAW_APK=$(find . -name "*.apk" -type f | head -n 1)
           fi
+
           if [ -z "$RAW_APK" ] || [ ! -f "$RAW_APK" ]; then
             echo "Error: No APK file generated! Listing build tree:"
-            find . -type d -name "outputs" -o -name "apk" || true
+            find androidApp/build -maxdepth 4 || true
             exit 1
           fi
 
