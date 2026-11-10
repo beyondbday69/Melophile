@@ -1,0 +1,73 @@
+package com.maxrave.simpmusic.ui.component
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
+import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
+import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDestination
+import com.maxrave.simpmusic.ui.navigation.destination.library.MixForYouDestination
+import com.maxrave.simpmusic.ui.navigation.destination.search.SearchDestination
+import org.jetbrains.compose.resources.StringResource
+import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.analytics
+import simpmusic.composeapp.generated.resources.home
+import simpmusic.composeapp.generated.resources.library
+import simpmusic.composeapp.generated.resources.mix
+import simpmusic.composeapp.generated.resources.search
+
+@Stable
+sealed class BottomNavScreen(
+    val ordinal: Int,
+    val destination: Any,
+    val title: StringResource,
+    val icon: @Composable () -> Unit,
+) {
+    data object Home : BottomNavScreen(
+        ordinal = 0,
+        destination = HomeDestination,
+        title = Res.string.home,
+        icon = {
+            AnimatedHomeIcon()
+        },
+    )
+
+    data object Search : BottomNavScreen(
+        ordinal = 1,
+        destination = SearchDestination,
+        title = Res.string.search,
+        icon = {
+            AnimatedSearchIcon()
+        },
+    )
+
+    data object Library : BottomNavScreen(
+        ordinal = 2,
+        destination = LibraryDestination,
+        title = Res.string.library,
+        icon = {
+            AnimatedLibraryIcon()
+        },
+    )
+
+    // Only shown when local tracking is enabled.
+    data object Analytics : BottomNavScreen(
+        ordinal = 3,
+        destination = AnalyticsDestination,
+        title = Res.string.analytics,
+        icon = {
+            AnimatedAnalyticsIcon()
+        },
+    )
+
+    // Only shown while signed in to YouTube — an anonymous session gets no mixes.
+    // Labelled "Mix", not "Mix for you": the full title is the widest label in the bar and forces
+    // every tab to be that wide. The screen itself still uses the full title.
+    data object MixForYou : BottomNavScreen(
+        ordinal = 4,
+        destination = MixForYouDestination,
+        title = Res.string.mix,
+        icon = {
+            AnimatedMixForYouIcon()
+        },
+    )
+}

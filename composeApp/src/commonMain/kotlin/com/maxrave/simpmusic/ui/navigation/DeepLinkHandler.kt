@@ -1,8 +1,8 @@
 package com.maxrave.simpmusic.ui.navigation
 
 import androidx.navigation.NavController
-import coil3.toUri
-import com.maxrave.domain.data.model.GenericIntent
+import com.eygraber.uri.Uri
+import com.maxrave.domain.data.model.intent.GenericIntent
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.ui.navigation.destination.home.NotificationDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDestination
@@ -24,7 +24,7 @@ object DeepLinkHandler {
         val data = intent.data ?: return
         Logger.d("MainActivity", "onCreate: $data")
 
-        if (data == "simpmusic://notification".toUri()) {
+        if (data == Uri.parse("simpmusic://notification")) {
             viewModel.setIntent(null)
             navController.navigate(NotificationDestination)
             return
