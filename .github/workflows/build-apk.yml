@@ -1,0 +1,203 @@
+name: Build Android APK (Fast & Minified)
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Build Type'
+        required: true
+        default: 'release'
+        type: choice
+        options:
+          - release
+          - debug
+      build_variant:
+        description: 'Variant (foss = smallest size, no GMS/Sentry)'
+        required: true
+        default: 'full'
+        type: choice
+        options:
+          - full
+          - foss
+      create_release:
+        description: 'Publish as GitHub Release'
+        required: false
+        default: false
+        type: boolean
+  push:
+    branches:
+      - main
+      - 'refactor/**'
+    paths:
+      - 'composeApp/**'
+      - 'androidApp/**'
+      - 'core/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - '.github/workflows/build-apk.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build APK (${{ inputs.build_type || 'release' }} - ${{ inputs.build_variant || 'full' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          submodules: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Setup local.properties
+        run: |
+          cat << 'EOF' > local.properties
+          SENTRY_DSN=""
+          SENTRY_AUTH_TOKEN=""
+          LASTFM_API_KEY=""
+          LASTFM_SECRET=""
+          sdk.dir=${ANDROID_HOME}
+          EOF
+
+      - name: Export Library Definitions
+        run: ./gradlew exportLibraryDefinitions --no-daemon
+
+      - name: Configure Version & Naming
+        id: versioning
+        run: |
+          BUILD_TYPE="${{ inputs.build_type || 'release' }}"
+          BUILD_VARIANT="${{ inputs.build_variant || 'full' }}"
+          BUILD_NUM="${{ github.run_number }}"
+          TIMESTAMP="$(date +'%Y%m%d%H%M')"
+          BASE_VERSION="2.2.0"
+          VERSION_CODE=$((59000 + BUILD_NUM))
+          VERSION_NAME="${BASE_VERSION}-b${BUILD_NUM}-${TIMESTAMP}"
+
+          echo "build_type=$BUILD_TYPE" >> $GITHUB_OUTPUT
+          echo "build_variant=$BUILD_VARIANT" >> $GITHUB_OUTPUT
+          echo "version_code=$VERSION_CODE" >> $GITHUB_OUTPUT
+          echo "version_name=$VERSION_NAME" >> $GITHUB_OUTPUT
+          echo "tag_name=v${VERSION_NAME}" >> $GITHUB_OUTPUT
+
+      - name: Build Optimized APK
+        env:
+          BUILD_TYPE: ${{ steps.versioning.outputs.build_type }}
+          BUILD_VARIANT: ${{ steps.versioning.outputs.build_variant }}
+          VERSION_CODE: ${{ steps.versioning.outputs.version_code }}
+          VERSION_NAME: ${{ steps.versioning.outputs.version_name }}
+        run: |
+          IS_FULL="true"
+          if [ "$BUILD_VARIANT" = "foss" ]; then
+            IS_FULL="false"
+          fi
+
+          CAP_BUILD_TYPE="$(tr '[:lower:]' '[:upper:]' <<< ${BUILD_TYPE:0:1})${BUILD_TYPE:1}"
+          TASK=":androidApp:assemble${CAP_BUILD_TYPE}"
+
+          echo "Building task: $TASK with isFullBuild=$IS_FULL (R8 FullMode enabled)"
+
+          ./gradlew "$TASK" \
+            -PisFullBuild="$IS_FULL" \
+            -PversionCode="$VERSION_CODE" \
+            -PversionName="$VERSION_NAME" \
+            -Pandroid.injected.build.abi="arm64-v8a" \
+            -Dandroid.enableR8.fullMode=true \
+            -Dorg.gradle.jvmargs="-Xmx6g -XX:+UseParallelGC -Dfile.encoding=UTF-8" \
+            -Dkotlin.incremental=false \
+            --parallel \
+            --no-daemon \
+            -x test \
+            -x lint \
+            -x lintVitalRelease \
+            -x lintVitalAnalyzeRelease \
+            -x check
+
+      - name: Package & Inspect APK
+        id: inspect_apk
+        run: |
+          mkdir -p output_apk
+          BUILD_TYPE="${{ steps.versioning.outputs.build_type }}"
+          BUILD_VARIANT="${{ steps.versioning.outputs.build_variant }}"
+          VERSION_NAME="${{ steps.versioning.outputs.version_name }}"
+
+          RAW_APK=$(find androidApp/build/outputs/apk -name "*.apk" -type f | head -n 1)
+          if [ -z "$RAW_APK" ] || [ ! -f "$RAW_APK" ]; then
+            echo "Error: No APK file generated!"
+            exit 1
+          fi
+
+          FINAL_APK_NAME="Melophile-${VERSION_NAME}-${BUILD_VARIANT}-${BUILD_TYPE}-arm64-v8a.apk"
+          FINAL_PATH="output_apk/${FINAL_APK_NAME}"
+          cp "$RAW_APK" "$FINAL_PATH"
+
+          HUMAN_SIZE=$(du -h "$FINAL_PATH" | cut -f1)
+          BYTE_SIZE=$(wc -c < "$FINAL_PATH")
+
+          echo "apk_path=$FINAL_PATH" >> $GITHUB_OUTPUT
+          echo "apk_name=$FINAL_APK_NAME" >> $GITHUB_OUTPUT
+          echo "apk_size=$HUMAN_SIZE" >> $GITHUB_OUTPUT
+
+          echo "=========================================="
+          echo "🎉 APK Generated Successfully!"
+          echo "File: $FINAL_APK_NAME"
+          echo "Size: $HUMAN_SIZE ($BYTE_SIZE bytes)"
+          echo "=========================================="
+
+          # Output to GitHub Job Summary
+          echo "### 📱 Android APK Build Summary" >> $GITHUB_STEP_SUMMARY
+          echo "| Property | Value |" >> $GITHUB_STEP_SUMMARY
+          echo "| :--- | :--- |" >> $GITHUB_STEP_SUMMARY
+          echo "| **File** | \`$FINAL_APK_NAME\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Size** | **$HUMAN_SIZE** (\`$BYTE_SIZE\` bytes) |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Architecture** | \`arm64-v8a\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Build Type** | \`$BUILD_TYPE\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Variant** | \`$BUILD_VARIANT\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Version** | \`$VERSION_NAME\` (\`${{ steps.versioning.outputs.version_code }}\`) |" >> $GITHUB_STEP_SUMMARY
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.inspect_apk.outputs.apk_name }}
+          path: ${{ steps.inspect_apk.outputs.apk_path }}
+          compression-level: 9
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: ${{ inputs.create_release == true }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.versioning.outputs.tag_name }}"
+          APK="${{ steps.inspect_apk.outputs.apk_path }}"
+          SIZE="${{ steps.inspect_apk.outputs.apk_size }}"
+          NAME="${{ steps.inspect_apk.outputs.apk_name }}"
+
+          NOTES="### 🎵 Melophile Android Release
+          - **File:** \`$NAME\`
+          - **Size:** **$SIZE**
+          - **Architecture:** \`arm64-v8a\`
+          - **Commit:** \`${{ github.sha }}\`"
+
+          gh release create "$TAG" "$APK" \
+            --title "Melophile ${{ steps.versioning.outputs.version_name }}" \
+            --notes "$NOTES" \
+            --prerelease
