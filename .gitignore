@@ -47,6 +47,7 @@ sentry.properties
 /desktopApp/generated.conveyor.conf
 # Conveyor output directory
 /output/
+.nodeterm/
 
 cookie-editor-kiwi*
 nagiseishiro98_all_repos_backup.zip

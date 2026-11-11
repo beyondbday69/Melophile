@@ -12,14 +12,10 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -34,17 +30,11 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
@@ -101,43 +91,32 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
-import coil3.request.crossfade
 import com.kmpalette.rememberDominantColorState
-import com.maxrave.common.CHART_SUPPORTED_COUNTRY
 import com.maxrave.common.Config
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.home.HomeItem
-import com.maxrave.domain.data.model.home.chart.Chart
-import com.maxrave.domain.data.model.mood.Mood
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
-import com.maxrave.simpmusic.expect.ui.HorizontalScrollBar
 import com.maxrave.simpmusic.extension.isScrollingUp
 import com.maxrave.simpmusic.extension.rgbFactor
 import com.maxrave.simpmusic.extension.smoothScrimBrush
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.CenterLoadingPullToRefreshIndicator
-import com.maxrave.simpmusic.ui.component.DropdownButton
 import com.maxrave.simpmusic.ui.component.EndOfPage
-import com.maxrave.simpmusic.ui.component.ExpressiveHomeButtonGroup
 import com.maxrave.simpmusic.ui.component.HomeItem
-import com.maxrave.simpmusic.ui.component.HomeItemContentPlaylist
 import com.maxrave.simpmusic.ui.component.HomeShimmer
-import com.maxrave.simpmusic.ui.component.ItemArtistChart
 import com.maxrave.simpmusic.ui.component.ListenTogetherIconButton
-import com.maxrave.simpmusic.ui.component.MoodMomentAndGenreHomeItem
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.OfflineErrorState
 import com.maxrave.simpmusic.ui.component.QuickPicksItem
 import com.maxrave.simpmusic.ui.component.ShareSavedLyricsDialog
 import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderGroupButton
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
-import com.maxrave.simpmusic.ui.icon.Groups
 import com.maxrave.simpmusic.ui.icon.History
 import com.maxrave.simpmusic.ui.icon.ArrowForwardIos
 import com.maxrave.simpmusic.ui.icon.Notifications
@@ -145,12 +124,10 @@ import com.maxrave.simpmusic.ui.icon.Settings
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.ListenTogetherDestination
-import com.maxrave.simpmusic.ui.navigation.destination.home.MoodDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.NotificationDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.RecentlySongsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.SettingsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
-import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
@@ -171,37 +148,21 @@ import com.maxrave.simpmusic.utils.rememberPaletteNetworkLoader
 import io.ktor.http.Url
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.Font
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
-import simpmusic.composeapp.generated.resources.all
-import simpmusic.composeapp.generated.resources.app_name
 import simpmusic.composeapp.generated.resources.cancel
-import simpmusic.composeapp.generated.resources.chart
-import simpmusic.composeapp.generated.resources.commute
 import simpmusic.composeapp.generated.resources.do_not_show_again
-import simpmusic.composeapp.generated.resources.energize
-import simpmusic.composeapp.generated.resources.feel_good
-import simpmusic.composeapp.generated.resources.focus
 import simpmusic.composeapp.generated.resources.go_to_log_in_page
 import simpmusic.composeapp.generated.resources.google_sans_flex_home_black_italic
 import simpmusic.composeapp.generated.resources.home
 import simpmusic.composeapp.generated.resources.home_next_quick_picks
 import simpmusic.composeapp.generated.resources.home_previous_quick_picks
 import simpmusic.composeapp.generated.resources.log_in_warning
-import simpmusic.composeapp.generated.resources.party
 import simpmusic.composeapp.generated.resources.quick_picks
-import simpmusic.composeapp.generated.resources.relax
-import simpmusic.composeapp.generated.resources.romance
-import simpmusic.composeapp.generated.resources.sad
-import simpmusic.composeapp.generated.resources.sleep
-import simpmusic.composeapp.generated.resources.top_artists
 import simpmusic.composeapp.generated.resources.warning
 import simpmusic.composeapp.generated.resources.welcome_back
-import simpmusic.composeapp.generated.resources.workout
-import simpmusic.composeapp.generated.resources.you
 
 @OptIn(ExperimentalMaterial3Api::class)
 @ExperimentalFoundationApi
@@ -231,18 +192,13 @@ fun HomeScreen(
     val accountInfo by viewModel.accountInfo.collectAsStateWithLifecycle()
     val homeData by viewModel.homeItemList.collectAsStateWithLifecycle()
     val newRelease by viewModel.newRelease.collectAsStateWithLifecycle()
-    val chart by viewModel.chart.collectAsStateWithLifecycle()
-    val moodMomentAndGenre by viewModel.exploreMoodItem.collectAsStateWithLifecycle()
-    val chartLoading by viewModel.loadingChart.collectAsStateWithLifecycle()
     val loading by viewModel.loading.collectAsStateWithLifecycle()
     var accountShow by rememberSaveable {
         mutableStateOf(false)
     }
-    val regionChart by viewModel.regionCodeChart.collectAsStateWithLifecycle()
     val reloadDestination by sharedViewModel.reloadDestination.collectAsStateWithLifecycle()
     val pullToRefreshState = rememberPullToRefreshState()
     var isRefreshing by remember { mutableStateOf(false) }
-    val chipRowState = rememberScrollState()
     val params by viewModel.params.collectAsStateWithLifecycle()
     val homeListState by viewModel.homeListState.collectAsStateWithLifecycle()
     val continuation by viewModel.continuation.collectAsStateWithLifecycle()
@@ -567,55 +523,6 @@ fun HomeScreen(
                         itemsIndexed(newRelease, key = { index, item -> "release_${item.title}_${item.channelId}_$index" }) { _, item ->
                             HomeItem(homeViewModel = viewModel, navController = navController, data = item)
                         }
-                        if (moodMomentAndGenre?.sections?.any { it.items.isNotEmpty() } == true) {
-                            item(key = "home_moods") {
-                                moodMomentAndGenre?.let {
-                                    MoodMomentAndGenre(mood = it, navController = navController)
-                                }
-                            }
-                        }
-                        if (regionChart != null || chart != null || chartLoading) {
-                            item(key = "home_charts") {
-                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    FlowRow(
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        ChartTitle()
-                                        Crossfade(targetState = regionChart) {
-                                            if (it != null) {
-                                                DropdownButton(
-                                                    items = CHART_SUPPORTED_COUNTRY.itemsData.toList(),
-                                                    defaultSelected =
-                                                        CHART_SUPPORTED_COUNTRY.itemsData.getOrNull(
-                                                            CHART_SUPPORTED_COUNTRY.items.indexOf(it),
-                                                        )
-                                                            ?: CHART_SUPPORTED_COUNTRY.itemsData[1],
-                                                ) {
-                                                    viewModel.exploreChart(
-                                                        CHART_SUPPORTED_COUNTRY.items[
-                                                            CHART_SUPPORTED_COUNTRY.itemsData.indexOf(
-                                                                it,
-                                                            ),
-                                                        ],
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                    Crossfade(targetState = chartLoading, label = "Chart") { loading ->
-                                        if (!loading) {
-                                            chart?.let {
-                                                ChartData(chart = it, navController = navController)
-                                            }
-                                        } else {
-                                            CenterLoadingBox(Modifier.fillMaxWidth().height(240.dp))
-                                        }
-                                    }
-                                }
-                            }
-                        }
                         itemsIndexed(
                             recommendations.drop(3),
                             key = { index, item -> "home_${item.title}_${item.channelId}_${index + 3}" },
@@ -676,15 +583,6 @@ fun HomeScreen(
                 ) {
                     HomeTopAppBar(navController)
                 }
-                ExpressiveHomeButtonGroup(
-                    selectedParam = params,
-                    isLoading = loading,
-                    onSelectParam = { newParam ->
-                        viewModel.setParams(newParam)
-                    },
-                    scrollState = chipRowState,
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
             // Extend the same backdrop without changing scrolling-content spacing.
             Spacer(
@@ -947,164 +845,3 @@ fun QuickPicks(
     }
 }
 
-@Composable
-fun MoodMomentAndGenre(
-    mood: Mood,
-    navController: NavController,
-) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        // One block per section YouTube returned, headed by ITS OWN title. Hard-coding
-        // "Moods & moment" / "Genre" here (and reading mood.moodsMoments / mood.genres by
-        // index) mislabelled every row as soon as a signed-in account got an extra
-        // "For you" section, and hid the real Genres section altogether.
-        mood.sections.forEach { section ->
-            if (section.items.isEmpty()) return@forEach
-            val gridState = rememberLazyGridState()
-            val flingBehavior = rememberSnapFlingBehavior(SnapLayoutInfoProvider(lazyGridState = gridState))
-            val tileHeight = 72.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = section.title,
-                    style = typo().headlineMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                )
-                LazyHorizontalGrid(
-                    rows = GridCells.Fixed(2),
-                    modifier = Modifier.height(tileHeight * 2 + 8.dp),
-                    state = gridState,
-                    flingBehavior = flingBehavior,
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(
-                        count = section.items.size,
-                        key = { index -> "${section.items[index].params}_$index" },
-                    ) { index ->
-                        val item = section.items[index]
-                        MoodMomentAndGenreHomeItem(
-                            title = item.title,
-                            stripeColor = item.stripeColor,
-                            heightDp = tileHeight,
-                        ) {
-                            navController.navigate(MoodDestination(item.params))
-                        }
-                    }
-                }
-                HorizontalScrollBar(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    scrollState = gridState,
-                    flingBehavior = flingBehavior,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun ChartTitle() {
-    Text(
-        text = stringResource(Res.string.chart),
-        style = typo().headlineMedium.copy(fontWeight = FontWeight.Bold),
-        color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(vertical = 10.dp),
-    )
-}
-
-@Composable
-fun ChartData(
-    chart: Chart,
-    navController: NavController,
-) {
-    val lazyListState2 = rememberLazyGridState()
-    val snapperFlingBehavior2 = rememberSnapFlingBehavior(SnapLayoutInfoProvider(lazyGridState = lazyListState2))
-    val artistRowHeight = 88.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cardWidth = (maxWidth * 0.56f).coerceIn(196.dp, 256.dp)
-        val artistWidth = (maxWidth - 52.dp).coerceAtMost(380.dp)
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            chart.listChartItem.forEach { item ->
-                if (item.playlists.isEmpty()) return@forEach
-                Text(
-                    text = item.title,
-                    style = typo().titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                )
-                val lazyListState = rememberLazyListState()
-                val snapperFlingBehavior = rememberSnapFlingBehavior(SnapLayoutInfoProvider(lazyListState = lazyListState))
-                LazyRow(
-                    state = lazyListState,
-                    flingBehavior = snapperFlingBehavior,
-                    contentPadding = PaddingValues(horizontal = 6.dp),
-                ) {
-                    items(item.playlists.size, key = { index ->
-                        val data = item.playlists[index]
-                        "${data.id}_${data.title}_$index"
-                    }) { index ->
-                        val data = item.playlists[index]
-                        Box(Modifier.width(cardWidth)) {
-                            HomeItemContentPlaylist(
-                                onClick = {
-                                    navController.navigate(
-                                        PlaylistDestination(playlistId = data.id, isYourYouTubePlaylist = false),
-                                    )
-                                },
-                                data = data,
-                                fillMaxWidth = true,
-                            )
-                        }
-                    }
-                }
-                HorizontalScrollBar(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    scrollState = lazyListState,
-                    flingBehavior = snapperFlingBehavior,
-                )
-            }
-            if (chart.artists.itemArtists.isNotEmpty()) {
-                Text(
-                    text = stringResource(Res.string.top_artists),
-                    style = typo().titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                )
-                LazyHorizontalGrid(
-                    rows = GridCells.Fixed(2),
-                    modifier = Modifier.height(artistRowHeight * 2),
-                    state = lazyListState2,
-                    flingBehavior = snapperFlingBehavior2,
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                ) {
-                    items(chart.artists.itemArtists.size, key = { index ->
-                        val item = chart.artists.itemArtists[index]
-                        "${item.title}_${item.browseId}_$index"
-                    }) { index ->
-                        val data = chart.artists.itemArtists[index]
-                        ItemArtistChart(
-                            onClick = { navController.navigate(ArtistDestination(channelId = data.browseId)) },
-                            data = data,
-                            widthDp = artistWidth,
-                        )
-                    }
-                }
-                HorizontalScrollBar(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    scrollState = lazyListState2,
-                    flingBehavior = snapperFlingBehavior2,
-                )
-            }
-        }
-    }
-}
