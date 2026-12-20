@@ -2,8 +2,11 @@ package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -147,9 +150,9 @@ fun AppBottomDock(
     // Uniform pill width across all tabs keeps the total dock width perfectly constant while switching
     val selectedItemWidth =
         when {
-            bottomNavScreens.size <= 3 -> 106.dp
-            bottomNavScreens.size == 4 -> 98.dp
-            else -> 90.dp
+            bottomNavScreens.size <= 3 -> 112.dp
+            bottomNavScreens.size == 4 -> 102.dp
+            else -> 92.dp
         }
 
     Row(
@@ -425,18 +428,31 @@ private fun AppBottomDockItem(
             AnimatedVisibility(
                 visible = selected,
                 enter =
-                    fadeIn(animationSpec = motionScheme.fastEffectsSpec()) +
+                    fadeIn(
+                        animationSpec =
+                            tween(
+                                durationMillis = 160,
+                                delayMillis = 70,
+                                easing = FastOutSlowInEasing,
+                            ),
+                    ) +
                         expandHorizontally(
                             animationSpec = motionScheme.defaultSpatialSpec(),
                             expandFrom = Alignment.Start,
-                            clip = true,
+                            clip = false,
                         ),
                 exit =
-                    fadeOut(animationSpec = motionScheme.fastEffectsSpec()) +
+                    fadeOut(
+                        animationSpec =
+                            tween(
+                                durationMillis = 80,
+                                easing = FastOutLinearInEasing,
+                            ),
+                    ) +
                         shrinkHorizontally(
                             animationSpec = motionScheme.defaultSpatialSpec(),
                             shrinkTowards = Alignment.Start,
-                            clip = true,
+                            clip = false,
                         ),
             ) {
                 Text(
