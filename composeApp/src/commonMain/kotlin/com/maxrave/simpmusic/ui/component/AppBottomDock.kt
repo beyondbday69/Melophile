@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -117,26 +116,29 @@ fun AppBottomDock(
         }
     }
 
-    val selectTab: (BottomNavScreen) -> Unit = { screen ->
-        onItemClick()
-        val isScreenSelected =
-            currentDestination?.hierarchy?.any {
-                it.hasRoute(screen.destination::class)
-            } == true
-        if (isScreenSelected) {
-            reloadDestinationIfNeeded(screen.destination::class)
-        } else {
-            // Immediate 0ms visual feedback on tap
-            selectedOrdinal = screen.ordinal
-            navController.navigate(screen.destination) {
-                popUpTo(navController.graph.findStartDestination().id) {
-                    saveState = true
+    val selectTab: (BottomNavScreen) -> Unit =
+        remember(currentDestination, reloadDestinationIfNeeded, navController, onItemClick) {
+            { screen ->
+                onItemClick()
+                val isScreenSelected =
+                    currentDestination?.hierarchy?.any {
+                        it.hasRoute(screen.destination::class)
+                    } == true
+                if (isScreenSelected) {
+                    reloadDestinationIfNeeded(screen.destination::class)
+                } else {
+                    // Immediate 0ms visual feedback on tap
+                    selectedOrdinal = screen.ordinal
+                    navController.navigate(screen.destination) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
                 }
-                launchSingleTop = true
-                restoreState = true
             }
         }
-    }
 
     // Cache typo once per composition — avoids re-allocating Typography on every item in the loop
     val labelStyle = typo().labelMedium
@@ -156,12 +158,20 @@ fun AppBottomDock(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         // Main Navigation Dock Pill (Left)
+        val dockHeight = 58.dp
+        val dockOuterCorner = dockHeight / 2
+        val dockCutCorner = 16.dp
+        val dockVerticalPadding = 6.dp
+        val dockEndPadding = 6.dp
+        val dockItemHeight = dockHeight - dockVerticalPadding * 2
+        val dockCutInnerCorner = (dockCutCorner - dockEndPadding).coerceAtLeast(0.dp)
+
         val mainDockShape =
             RoundedCornerShape(
-                topStart = 29.dp,
-                bottomStart = 29.dp,
-                topEnd = 16.dp,
-                bottomEnd = 16.dp,
+                topStart = dockOuterCorner,
+                bottomStart = dockOuterCorner,
+                topEnd = dockCutCorner,
+                bottomEnd = dockCutCorner,
             )
 
         Surface(
@@ -172,19 +182,22 @@ fun AppBottomDock(
             modifier =
                 Modifier
                     .wrapContentWidth()
-                    .height(58.dp)
+                    .height(dockHeight)
                     .clip(mainDockShape),
         ) {
             Row(
-                modifier = Modifier.padding(start = 8.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                modifier = Modifier.padding(start = 8.dp, end = dockEndPadding, top = dockVerticalPadding, bottom = dockVerticalPadding),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                bottomNavScreens.forEach { screen ->
+                bottomNavScreens.forEachIndexed { index, screen ->
                     val selected = selectedOrdinal == screen.ordinal
                     AppBottomDockItem(
                         screen = screen,
                         selected = selected,
+                        isLast = index == bottomNavScreens.lastIndex,
+                        itemHeight = dockItemHeight,
+                        cutInnerCorner = dockCutInnerCorner,
                         selectedWidth = selectedItemWidth,
                         labelStyle = labelStyle,
                         onSelect = selectTab,
@@ -319,6 +332,9 @@ fun AppBottomDock(
 private fun AppBottomDockItem(
     screen: BottomNavScreen,
     selected: Boolean,
+    isLast: Boolean,
+    itemHeight: Dp,
+    cutInnerCorner: Dp,
     selectedWidth: Dp,
     labelStyle: androidx.compose.ui.text.TextStyle,
     onSelect: (BottomNavScreen) -> Unit,
@@ -364,12 +380,26 @@ private fun AppBottomDockItem(
         label = "dockItemWidth",
     )
 
+    val pillRadius = itemHeight / 2
+    val endCornerRadius by animateDpAsState(
+        targetValue = if (isLast && selected) cutInnerCorner else pillRadius,
+        animationSpec = motionScheme.defaultSpatialSpec(),
+        label = "dockEndCornerRadius",
+    )
+    val pillShape =
+        RoundedCornerShape(
+            topStart = pillRadius,
+            bottomStart = pillRadius,
+            topEnd = endCornerRadius.coerceAtLeast(0.dp),
+            bottomEnd = endCornerRadius.coerceAtLeast(0.dp),
+        )
+
     Box(
         modifier =
             Modifier
-                .height(44.dp)
+                .height(itemHeight)
                 .width(itemWidth)
-                .clip(CircleShape)
+                .clip(pillShape)
                 .background(pillBackgroundColor)
                 .graphicsLayer {
                     scaleX = pressScale
