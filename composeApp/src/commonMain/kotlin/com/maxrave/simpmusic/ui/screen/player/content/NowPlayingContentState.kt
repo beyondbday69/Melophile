@@ -27,8 +27,13 @@ val LocalNowPlayingArtworkBounds = compositionLocalOf<MutableState<Rect?>?> { nu
 val LocalNowPlayingTextBounds = compositionLocalOf<MutableState<Rect?>?> { null }
 val LocalNowPlayingMorphProgress = compositionLocalOf<State<Float>> { mutableFloatStateOf(1f) }
 
+/**
+ * Opacity curve for the resting Now Playing artwork during the MiniPlayer -> Now Playing morph.
+ * Hits 1f at progress 0.92 so it is fully opaque underneath the flying overlay before the overlay
+ * fades out over 0.92..1.0, eliminating the double-fade opacity dip.
+ */
 internal fun restingNowPlayingAlpha(progress: Float): Float =
-    ((progress - 0.85f) / 0.15f).coerceIn(0f, 1f)
+    ((progress - 0.85f) / 0.07f).coerceIn(0f, 1f)
 
 /**
  * Whether the lyrics currently on screen can be rated.

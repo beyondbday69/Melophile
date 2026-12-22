@@ -49,11 +49,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
+import kotlin.math.abs
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -89,6 +97,7 @@ import com.maxrave.simpmusic.ui.icon.KeyboardArrowDown
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.player.FullscreenDestination
+import com.maxrave.simpmusic.ui.screen.player.content.LocalNowPlayingMorphProgress
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentActions
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentAmbientGlow
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentAppleMusic
@@ -125,27 +134,98 @@ private const val FULLSCREEN_LYRICS_EXIT_MS = 220
 fun NowPlayingScreen(
     sharedViewModel: SharedViewModel = koinInject(),
     navController: NavController,
+    onDismissDragDelta: ((deltaY: Float) -> Unit)? = null,
+    onDismissDragEnd: ((velocityY: Float) -> Unit)? = null,
+    onDismissDragCancel: (() -> Unit)? = null,
     onDismiss: () -> Unit = {},
 ) {
-    var dragOffsetY by remember { mutableFloatStateOf(0f) }
-    val animatedOffsetY by animateFloatAsState(
-        targetValue = dragOffsetY,
+    val morphProgress = LocalNowPlayingMorphProgress.current
+    val currentOnDismissDragDelta by rememberUpdatedState(onDismissDragDelta)
+    val currentOnDismissDragEnd by rememberUpdatedState(onDismissDragEnd)
+    val currentOnDismissDragCancel by rememberUpdatedState(onDismissDragCancel)
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+
+    // Track whether the current nested scroll gesture has pulled the sheet below 1f so upward
+    // motion immediately pushes it back up before scrolling content.
+    val isNestedDragging = remember { mutableStateOf(false) }
+
+    val nestedScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (currentOnDismissDragDelta == null) return Offset.Zero
+                if (source == NestedScrollSource.UserInput) {
+                    if (isNestedDragging.value && morphProgress.value >= 0.999f) {
+                        isNestedDragging.value = false
+                        return Offset.Zero
+                    }
+                    if (available.y < 0f && morphProgress.value < 0.999f) {
+                        isNestedDragging.value = true
+                        currentOnDismissDragDelta?.invoke(available.y)
+                        return Offset(0f, available.y)
+                    }
+                    if (available.y > 0f && isNestedDragging.value) {
+                        currentOnDismissDragDelta?.invoke(available.y)
+                        return Offset(0f, available.y)
+                    }
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (currentOnDismissDragDelta == null) return Offset.Zero
+                if (available.y > 0f && source == NestedScrollSource.UserInput) {
+                    isNestedDragging.value = true
+                    currentOnDismissDragDelta?.invoke(available.y)
+                    return Offset(0f, available.y)
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (isNestedDragging.value && currentOnDismissDragEnd != null) {
+                    isNestedDragging.value = false
+                    currentOnDismissDragEnd?.invoke(available.y)
+                    return available
+                }
+                isNestedDragging.value = false
+                return Velocity.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                if (isNestedDragging.value) {
+                    isNestedDragging.value = false
+                    currentOnDismissDragEnd?.invoke(available.y)
+                }
+                return Velocity.Zero
+            }
+        }
+    }
+
+    // Legacy fallback when no external morph transition callbacks are provided.
+    var legacyDragOffsetY by remember { mutableFloatStateOf(0f) }
+    val legacyAnimatedOffsetY by animateFloatAsState(
+        targetValue = legacyDragOffsetY,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
+            dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow,
         ),
         label = "sheetDismissOffset",
     )
     val density = LocalDensity.current
     val dismissThreshold = with(density) { 120.dp.toPx() }
+    val useExternalMorph = onDismissDragDelta != null
 
-    val nestedScrollConnection = remember {
+    val legacyNestedScroll = remember {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                // If user dragged down and now scrolls back up, consume upward scroll first
-                if (available.y < 0 && dragOffsetY > 0f) {
-                    val consumed = available.y.coerceAtLeast(-dragOffsetY)
-                    dragOffsetY += consumed
+                if (available.y < 0f && legacyDragOffsetY > 0f) {
+                    val consumed = available.y.coerceAtLeast(-legacyDragOffsetY)
+                    legacyDragOffsetY += consumed
                     return Offset(0f, consumed)
                 }
                 return Offset.Zero
@@ -156,51 +236,110 @@ fun NowPlayingScreen(
                 available: Offset,
                 source: NestedScrollSource,
             ): Offset {
-                // When content is at top of scroll and user pulls downwards with rubber-band resistance
-                if (available.y > 0 && source == NestedScrollSource.UserInput) {
-                    val resistance = (1f - (dragOffsetY / 1600f)).coerceIn(0.4f, 1f)
-                    dragOffsetY = (dragOffsetY + available.y * resistance).coerceAtLeast(0f)
+                if (available.y > 0f && source == NestedScrollSource.UserInput) {
+                    val resistance = (1f - (legacyDragOffsetY / 1600f)).coerceIn(0.4f, 1f)
+                    legacyDragOffsetY = (legacyDragOffsetY + available.y * resistance).coerceAtLeast(0f)
                     return Offset(0f, available.y)
                 }
                 return Offset.Zero
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                if (dragOffsetY > dismissThreshold || (dragOffsetY > 40f && available.y > 1000f)) {
-                    onDismiss()
+                if (legacyDragOffsetY > dismissThreshold || (legacyDragOffsetY > 40f && available.y > 1000f)) {
+                    currentOnDismiss()
                 }
-                dragOffsetY = 0f
+                legacyDragOffsetY = 0f
                 return Velocity.Zero
             }
         }
     }
 
-    val isDragging = animatedOffsetY > 0.5f
-    val dragProgress = if (isDragging) (animatedOffsetY / (dismissThreshold * 2.5f)).coerceIn(0f, 1f) else 0f
-    val currentCorner = (32 * dragProgress).dp
-    val currentScale = 1f - (dragProgress * 0.08f)
-
     Box(
         modifier =
             Modifier
                 .fillMaxSize()
-                .background(if (isDragging) Color.Black.copy(alpha = (1f - dragProgress * 0.5f).coerceIn(0f, 1f)) else Color.Black)
-                .nestedScroll(nestedScrollConnection)
-                .graphicsLayer {
-                    translationY = animatedOffsetY.coerceAtLeast(0f)
-                    if (isDragging) {
-                        scaleX = currentScale
-                        scaleY = currentScale
-                        clip = true
-                        shape =
-                            RoundedCornerShape(
-                                topStart = currentCorner,
-                                topEnd = currentCorner,
-                                bottomStart = (16 * dragProgress).dp,
-                                bottomEnd = (16 * dragProgress).dp,
-                            )
-                    }
-                },
+                .nestedScroll(if (useExternalMorph) nestedScrollConnection else legacyNestedScroll)
+                .then(
+                    if (useExternalMorph) {
+                        // Catch unconsumed vertical downward drags on non-scrollable styles
+                        // (Vinyl, Ambient Glow, Apple Music artwork view) without interfering with
+                        // child scroll containers, HorizontalPager, sliders, or buttons.
+                        Modifier.pointerInput(touchSlop) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
+                                val pointerId = down.id
+                                var totalDx = 0f
+                                var totalDy = 0f
+                                var isDraggingDismiss = false
+                                var cancelled = false
+                                val velocityTracker = VelocityTracker()
+                                velocityTracker.addPosition(down.uptimeMillis, down.position)
+
+                                while (true) {
+                                    val event = awaitPointerEvent(pass = PointerEventPass.Main)
+                                    val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                                    if (!change.pressed) {
+                                        velocityTracker.addPointerInputChange(change)
+                                        break
+                                    }
+                                    if (isNestedDragging.value) {
+                                        break
+                                    }
+                                    val delta = change.position - change.previousPosition
+                                    if (!isDraggingDismiss) {
+                                        if (change.isConsumed) {
+                                            cancelled = true
+                                            break
+                                        }
+                                        totalDx += delta.x
+                                        totalDy += delta.y
+                                        if (totalDy > touchSlop && totalDy > abs(totalDx) * 1.15f) {
+                                            isDraggingDismiss = true
+                                            velocityTracker.addPointerInputChange(change)
+                                            change.consume()
+                                            currentOnDismissDragDelta?.invoke(delta.y)
+                                        } else if (abs(totalDx) > touchSlop || totalDy < -touchSlop) {
+                                            cancelled = true
+                                            break
+                                        }
+                                    } else {
+                                        velocityTracker.addPointerInputChange(change)
+                                        change.consume()
+                                        currentOnDismissDragDelta?.invoke(delta.y)
+                                    }
+                                }
+
+                                if (isDraggingDismiss) {
+                                    if (cancelled) {
+                                        currentOnDismissDragCancel?.invoke()
+                                    } else {
+                                        currentOnDismissDragEnd?.invoke(velocityTracker.calculateVelocity().y)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        val isDragging = legacyAnimatedOffsetY > 0.5f
+                        val dragProgress = if (isDragging) (legacyAnimatedOffsetY / (dismissThreshold * 2.5f)).coerceIn(0f, 1f) else 0f
+                        val currentCorner = (32 * dragProgress).dp
+                        val currentScale = 1f - (dragProgress * 0.08f)
+                        Modifier.graphicsLayer {
+                            translationY = legacyAnimatedOffsetY.coerceAtLeast(0f)
+                            if (isDragging) {
+                                scaleX = currentScale
+                                scaleY = currentScale
+                                clip = true
+                                shape =
+                                    RoundedCornerShape(
+                                        topStart = currentCorner,
+                                        topEnd = currentCorner,
+                                        bottomStart = (16 * dragProgress).dp,
+                                        bottomEnd = (16 * dragProgress).dp,
+                                    )
+                            }
+                        }
+                    },
+                ),
     ) {
         NowPlayingScreenContent(
             sharedViewModel = sharedViewModel,

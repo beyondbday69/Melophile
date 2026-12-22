@@ -1,7 +1,6 @@
 package com.maxrave.simpmusic
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -56,6 +55,7 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -65,7 +65,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -119,15 +118,20 @@ import com.maxrave.simpmusic.ui.navigation.destination.player.FullscreenDestinat
 import com.maxrave.simpmusic.ui.navigation.graph.AppNavigationGraph
 import com.maxrave.simpmusic.ui.screen.MiniPlayer
 import com.maxrave.simpmusic.ui.screen.other.UnofficialBuildScreen
+import com.maxrave.simpmusic.ui.screen.player.ExpandingSheetShape
 import com.maxrave.simpmusic.ui.screen.player.MorphingArtworkOverlay
 import com.maxrave.simpmusic.ui.screen.player.MorphingTextOverlay
 import com.maxrave.simpmusic.ui.screen.player.NowPlayingScreen
 import com.maxrave.simpmusic.ui.screen.player.NowPlayingScreenContent
+import com.maxrave.simpmusic.ui.screen.player.bottomDockMorphAlpha
 import com.maxrave.simpmusic.ui.screen.player.content.LocalNowPlayingArtworkBounds
 import com.maxrave.simpmusic.ui.screen.player.content.LocalNowPlayingMorphProgress
 import com.maxrave.simpmusic.ui.screen.player.content.LocalNowPlayingTextBounds
 import com.maxrave.simpmusic.ui.screen.player.lerp
+import com.maxrave.simpmusic.ui.screen.player.morphSpecForStyle
+import com.maxrave.simpmusic.ui.screen.player.nowPlayingBackdropAlpha
 import com.maxrave.simpmusic.ui.screen.player.nowPlayingContentAlpha
+import com.maxrave.simpmusic.ui.screen.player.rememberPlayerTransitionState
 import com.maxrave.domain.utils.connectArtists
 import com.maxrave.simpmusic.ui.theme.AppTheme
 import com.maxrave.simpmusic.ui.theme.ForceDarkContent
@@ -165,11 +169,17 @@ fun AppMiniPlayer(
     isShowMiniPlayer: Boolean,
     isTablet: Boolean,
     isLandscape: Boolean = false,
+    isExpanded: Boolean = false,
     backdrop: PlatformBackdrop,
     onClick: () -> Unit,
     onClose: () -> Unit,
+    onContainerPositioned: ((Rect) -> Unit)? = null,
     onArtworkPositioned: ((Rect) -> Unit)? = null,
     onTextPositioned: ((Rect) -> Unit)? = null,
+    onExpandDragStart: (() -> Unit)? = null,
+    onExpandDragDelta: ((Float) -> Unit)? = null,
+    onExpandDragEnd: ((velocityY: Float) -> Unit)? = null,
+    onExpandDragCancel: (() -> Unit)? = null,
 ) {
     AnimatedVisibility(
         visible = isShowMiniPlayer,
@@ -206,11 +216,17 @@ fun AppMiniPlayer(
             modifier = if (isLandscape) Modifier.padding(start = 8.dp) else Modifier.padding(bottom = 6.dp),
             isTablet = isTablet,
             isLandscape = isLandscape,
+            isExpanded = isExpanded,
             backdrop = backdrop,
             onClick = onClick,
             onClose = onClose,
+            onContainerPositioned = onContainerPositioned,
             onArtworkPositioned = onArtworkPositioned,
             onTextPositioned = onTextPositioned,
+            onExpandDragStart = onExpandDragStart,
+            onExpandDragDelta = onExpandDragDelta,
+            onExpandDragEnd = onExpandDragEnd,
+            onExpandDragCancel = onExpandDragCancel,
         )
     }
 }
@@ -293,6 +309,7 @@ fun App(
     var isShowNowPlaylistScreen by rememberSaveable {
         mutableStateOf(false)
     }
+    val miniPlayerContainerBoundsState = remember { mutableStateOf<Rect?>(null) }
     val miniPlayerArtworkBoundsState = remember { mutableStateOf<Rect?>(null) }
     val nowPlayingArtworkBoundsState = remember { mutableStateOf<Rect?>(null) }
     val miniPlayerTextBoundsState = remember { mutableStateOf<Rect?>(null) }
@@ -383,45 +400,45 @@ fun App(
             windowSize.isHeightAtLeastBreakpoint(HEIGHT_DP_MEDIUM_LOWER_BOUND)
     val isTabletLandscape = (isTablet || isDesktopShell) && isLandscapeOrientation
 
-    val morphProgress = remember { Animatable(0f) }
-    val morphProgressState = morphProgress.asState()
-    var isMorphActive by remember { mutableStateOf(false) }
+    val transitionState =
+        rememberPlayerTransitionState(
+            initialExpanded = isShowNowPlaylistScreen && !isTabletLandscape,
+            onExpandedChanged = { expanded ->
+                if (!isTabletLandscape) {
+                    isShowNowPlaylistScreen = expanded
+                }
+            },
+        )
+    val morphProgressState = transitionState.progress
+    val morphSpec =
+        remember(nowPlayingStyle, isDesktopShell) {
+            morphSpecForStyle(
+                nowPlayingStyle = nowPlayingStyle,
+                isDesktopSource = isDesktopShell,
+            )
+        }
+
+    var lastKnownArtworkTargetBounds by remember { mutableStateOf<Rect?>(null) }
+    var lastKnownTextTargetBounds by remember { mutableStateOf<Rect?>(null) }
+    var lastKnownMiniPlayerContainerBounds by remember { mutableStateOf<Rect?>(null) }
+    var lastKnownMiniPlayerArtworkBounds by remember { mutableStateOf<Rect?>(null) }
+    var lastKnownMiniPlayerTextBounds by remember { mutableStateOf<Rect?>(null) }
+
+    LaunchedEffect(isLandscapeOrientation, nowPlayingStyle) {
+        lastKnownArtworkTargetBounds = null
+        lastKnownTextTargetBounds = null
+        nowPlayingArtworkBoundsState.value = null
+        nowPlayingTextBoundsState.value = null
+    }
 
     LaunchedEffect(isShowNowPlaylistScreen, isTabletLandscape) {
-        when {
-            isTabletLandscape -> {
-                morphProgress.snapTo(0f)
-                isMorphActive = false
-            }
-
-            isShowNowPlaylistScreen -> {
-                isMorphActive = true
-                // Give the expensive Now Playing subtree one frame to compose and report its
-                // destination bounds before the visible morph starts.
-                withFrameNanos { }
-                morphProgress.animateTo(
-                    targetValue = 1f,
-                    animationSpec =
-                        spring(
-                            dampingRatio = 0.88f,
-                            stiffness = Spring.StiffnessMediumLow,
-                        ),
-                )
-            }
-
-            isMorphActive -> {
-                morphProgress.animateTo(
-                    targetValue = 0f,
-                    animationSpec =
-                        spring(
-                            dampingRatio = 0.88f,
-                            stiffness = Spring.StiffnessMediumLow,
-                        ),
-                )
-                isMorphActive = false
-            }
-
-            else -> morphProgress.snapTo(0f)
+        if (isTabletLandscape) {
+            transitionState.snapCollapsed()
+        } else {
+            transitionState.syncExternalExpanded(
+                expanded = isShowNowPlaylistScreen,
+                hasCachedTargetBounds = lastKnownArtworkTargetBounds != null,
+            )
         }
     }
 
@@ -520,49 +537,56 @@ fun App(
                     )
                 }
 
-                var lastKnownArtworkTargetBounds by remember { mutableStateOf<Rect?>(null) }
-                var lastKnownTextTargetBounds by remember { mutableStateOf<Rect?>(null) }
-                LaunchedEffect(isLandscape) {
-                    lastKnownArtworkTargetBounds = null
-                    lastKnownTextTargetBounds = null
-                }
-                nowPlayingArtworkBoundsState.value?.let {
-                    if (it.width > 0f && it.height > 0f) {
-                        lastKnownArtworkTargetBounds = it
+                val fallbackMiniPlayerContainer =
+                    remember(screenWidthPx, screenHeightPx, isTablet, density) {
+                        val widthPx = (screenWidthPx * if (isTablet) 0.65f else 0.94f).coerceAtMost(with(density) { 560.dp.toPx() })
+                        val leftPx = (screenWidthPx - widthPx) / 2f
+                        val heightPx = with(density) { 58.dp.toPx() }
+                        val bottomPx = (screenHeightPx - with(density) { 82.dp.toPx() }).coerceAtLeast(heightPx)
+                        Rect(
+                            left = leftPx,
+                            top = bottomPx - heightPx,
+                            right = leftPx + widthPx,
+                            bottom = bottomPx,
+                        )
                     }
-                }
-                nowPlayingTextBoundsState.value?.let {
-                    if (it.width > 0f && it.height > 0f) {
-                        lastKnownTextTargetBounds = it
-                    }
-                }
-                val targetArtworkBounds =
-                    nowPlayingArtworkBoundsState.value
-                        ?: lastKnownArtworkTargetBounds
-                        ?: fallbackTargetArtwork
-                val targetTextBounds =
-                    nowPlayingTextBoundsState.value
-                        ?: lastKnownTextTargetBounds
-                        ?: fallbackTargetText
 
-                var lastKnownMiniPlayerArtworkBounds by remember { mutableStateOf<Rect?>(null) }
-                var lastKnownMiniPlayerTextBounds by remember { mutableStateOf<Rect?>(null) }
-                miniPlayerArtworkBoundsState.value?.let {
-                    if (it.width > 0f && it.height > 0f) {
-                        lastKnownMiniPlayerArtworkBounds = it
+                SideEffect {
+                    nowPlayingArtworkBoundsState.value?.let { rect ->
+                        if (rect.width > 0f && rect.height > 0f && (transitionState.isSettledExpanded || lastKnownArtworkTargetBounds == null)) {
+                            lastKnownArtworkTargetBounds = rect
+                        }
+                    }
+                    nowPlayingTextBoundsState.value?.let { rect ->
+                        if (rect.width > 0f && rect.height > 0f && (transitionState.isSettledExpanded || lastKnownTextTargetBounds == null)) {
+                            lastKnownTextTargetBounds = rect
+                        }
+                    }
+                    miniPlayerContainerBoundsState.value?.let { rect ->
+                        if (rect.width > 0f && rect.height > 0f && (!transitionState.isSheetVisible || lastKnownMiniPlayerContainerBounds == null)) {
+                            lastKnownMiniPlayerContainerBounds = rect
+                        }
+                    }
+                    miniPlayerArtworkBoundsState.value?.let { rect ->
+                        if (rect.width > 0f && rect.height > 0f && (!transitionState.isSheetVisible || lastKnownMiniPlayerArtworkBounds == null)) {
+                            lastKnownMiniPlayerArtworkBounds = rect
+                        }
+                    }
+                    miniPlayerTextBoundsState.value?.let { rect ->
+                        if (rect.width > 0f && rect.height > 0f && (!transitionState.isSheetVisible || lastKnownMiniPlayerTextBounds == null)) {
+                            lastKnownMiniPlayerTextBounds = rect
+                        }
                     }
                 }
-                miniPlayerTextBoundsState.value?.let {
-                    if (it.width > 0f && it.height > 0f) {
-                        lastKnownMiniPlayerTextBounds = it
-                    }
-                }
-                val sourceArtworkBounds =
-                    miniPlayerArtworkBoundsState.value
-                        ?: lastKnownMiniPlayerArtworkBounds
-                val sourceTextBounds =
-                    miniPlayerTextBoundsState.value
-                        ?: lastKnownMiniPlayerTextBounds
+
+                val targetArtworkBounds = lastKnownArtworkTargetBounds ?: fallbackTargetArtwork
+                val targetTextBounds = lastKnownTextTargetBounds ?: fallbackTargetText
+                val sourceContainerBounds = lastKnownMiniPlayerContainerBounds ?: fallbackMiniPlayerContainer
+                val sourceArtworkBounds = lastKnownMiniPlayerArtworkBounds
+                val sourceTextBounds = lastKnownMiniPlayerTextBounds
+                val dragRangePx = (screenHeightPx * 0.65f).coerceAtLeast(1f)
+                val dockSlidePx = with(density) { 48.dp.toPx() }
+                val bgMaxCornerPx = with(density) { 20.dp.toPx() }
 
                 Scaffold(
                     containerColor =
@@ -607,12 +631,14 @@ fun App(
                                         isShowMiniPlayer = isShowMiniPlayer && !isShowNowPlaylistScreen,
                                         isTablet = isTablet,
                                         isLandscape = true,
+                                        isExpanded = isShowNowPlaylistScreen,
                                         backdrop = backdrop,
                                         onClick = { isShowNowPlaylistScreen = true },
                                         onClose = {
                                             viewModel.stopPlayer()
                                             viewModel.isServiceRunning = false
                                         },
+                                        onContainerPositioned = { miniPlayerContainerBoundsState.value = it },
                                         onArtworkPositioned = { miniPlayerArtworkBoundsState.value = it },
                                         onTextPositioned = { miniPlayerTextBoundsState.value = it },
                                     )
@@ -629,21 +655,40 @@ fun App(
                                         isShowMiniPlayer = isShowMiniPlayer,
                                         isTablet = isTablet,
                                         isLandscape = false,
+                                        isExpanded = isShowNowPlaylistScreen,
                                         backdrop = backdrop,
-                                        onClick = { isShowNowPlaylistScreen = true },
+                                        onClick = {
+                                            transitionState.open(
+                                                waitForFirstFrame = lastKnownArtworkTargetBounds == null,
+                                            )
+                                        },
                                         onClose = {
                                             viewModel.stopPlayer()
                                             viewModel.isServiceRunning = false
                                         },
+                                        onContainerPositioned = { miniPlayerContainerBoundsState.value = it },
                                         onArtworkPositioned = { miniPlayerArtworkBoundsState.value = it },
                                         onTextPositioned = { miniPlayerTextBoundsState.value = it },
+                                        onExpandDragStart = { transitionState.startDragExpand() },
+                                        onExpandDragDelta = { deltaY -> transitionState.dragExpandBy(deltaY, dragRangePx) },
+                                        onExpandDragEnd = { velocityY -> transitionState.endDragExpand(velocityY, dragRangePx) },
+                                        onExpandDragCancel = { transitionState.cancelDrag() },
                                     )
-                                    AppBottomDock(
-                                        navController = navController,
-                                        showAnalyticsTab = showAnalyticsTab,
-                                        reloadDestinationIfNeeded = reloadDestination,
-                                        onItemClick = { isShowNowPlaylistScreen = false },
-                                    )
+                                    Box(
+                                        modifier =
+                                            Modifier.graphicsLayer {
+                                                val p = morphProgressState.value.coerceIn(0f, 1f)
+                                                alpha = bottomDockMorphAlpha(p)
+                                                translationY = p * dockSlidePx
+                                            },
+                                    ) {
+                                        AppBottomDock(
+                                            navController = navController,
+                                            showAnalyticsTab = showAnalyticsTab,
+                                            reloadDestinationIfNeeded = reloadDestination,
+                                            onItemClick = { isShowNowPlaylistScreen = false },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -661,7 +706,23 @@ fun App(
                         ),
                 ) {
                     Box(
-                        Modifier.fillMaxSize(),
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                if (!isTabletLandscape) {
+                                    val p = morphProgressState.value.coerceIn(0f, 1f)
+                                    if (p > 0.001f) {
+                                        val s = lerp(1f, 0.945f, p)
+                                        scaleX = s
+                                        scaleY = s
+                                        val r = lerp(0f, bgMaxCornerPx, p)
+                                        if (r > 0.5f) {
+                                            shape = RoundedCornerShape(with(density) { r.toDp() })
+                                            clip = true
+                                        }
+                                    }
+                                }
+                            },
                     ) {
                         // Desktop only: the content sits in its own rounded panel floating on a
                         // pure black window, Spotify style, while the rail stays flat black
@@ -807,67 +868,6 @@ fun App(
                                             }
                                         }
                                     }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (isMorphActive && !isTabletLandscape) {
-                    BackHandler(enabled = isShowNowPlaylistScreen) {
-                        isShowNowPlaylistScreen = false
-                    }
-                    ForceDarkContent {
-                        if (isTablet) {
-                            Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer { alpha = nowPlayingContentAlpha(morphProgress.value) }
-                                    .background(Color.Black.copy(alpha = 0.55f))
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick = { isShowNowPlaylistScreen = false },
-                                    ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Box(
-                                    Modifier
-                                        .fillMaxHeight()
-                                        .widthIn(max = 600.dp)
-                                        .graphicsLayer {
-                                            val progress = morphProgress.value.coerceIn(0f, 1f)
-                                            clip = true
-                                            shape = RoundedCornerShape(lerp(28f, 16f, progress).dp)
-                                        }
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                            onClick = {},
-                                        ),
-                                ) {
-                                    NowPlayingScreen(
-                                        navController = navController,
-                                    ) {
-                                        isShowNowPlaylistScreen = false
-                                    }
-                                }
-                            }
-                        } else {
-                            Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        val progress = morphProgress.value.coerceIn(0f, 1f)
-                                        alpha = nowPlayingContentAlpha(progress)
-                                        clip = true
-                                        shape = RoundedCornerShape(lerp(28f, 0f, progress).dp)
-                                    },
-                            ) {
-                                NowPlayingScreen(
-                                    navController = navController,
-                                ) {
-                                    isShowNowPlaylistScreen = false
                                 }
                             }
                         }
@@ -1026,15 +1026,151 @@ fun App(
                 }
             },
                 )
-                val currentArtworkUrl =
-                    nowPlayingDataState.value?.songEntity?.thumbnails
-                        ?: nowPlayingDataState.value?.mediaItem?.metadata?.artworkUri
                 if (!isTabletLandscape) {
+                    if (transitionState.isSheetVisible) {
+                        val sheetStartCornerPx = with(density) { 29.dp.toPx() }
+                        val sheetEndCornerPx = if (isTablet) with(density) { 16.dp.toPx() } else 0f
+                        val sheetInnerLiftPx = screenHeightPx * 0.06f
+                        val tabletLiftPx = screenHeightPx * 0.10f
+                        val expandingSheetShape =
+                            remember(morphProgressState, sourceContainerBounds, sheetStartCornerPx, sheetEndCornerPx) {
+                                ExpandingSheetShape(
+                                    progress = morphProgressState,
+                                    sourceBoundsProvider = { sourceContainerBounds },
+                                    startCornerPx = sheetStartCornerPx,
+                                    endCornerPx = sheetEndCornerPx,
+                                )
+                            }
+
+                        BackHandler(enabled = isShowNowPlaylistScreen || transitionState.targetExpanded) {
+                            transitionState.close()
+                        }
+
+                        // Dim scrim between the receding Scaffold (including dock) and the expanding player sheet.
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    val p = morphProgressState.value.coerceIn(0f, 1f)
+                                    alpha = (p * if (isTablet) 0.55f else 0.50f).coerceIn(0f, 1f)
+                                }
+                                .background(Color.Black)
+                                .then(
+                                    if (isTablet) {
+                                        Modifier.clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            onClick = { transitionState.close() },
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                        )
+
+                        ForceDarkContent {
+                            if (isTablet) {
+                                Box(
+                                    Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .fillMaxHeight()
+                                            .widthIn(max = 600.dp)
+                                            .graphicsLayer {
+                                                val p = morphProgressState.value.coerceIn(0f, 1f)
+                                                val s = lerp(0.92f, 1f, p)
+                                                scaleX = s
+                                                scaleY = s
+                                                translationY = (1f - p) * tabletLiftPx
+                                                alpha = nowPlayingBackdropAlpha(p)
+                                                clip = true
+                                                shape = RoundedCornerShape(lerp(28f, 16f, p).dp)
+                                            }
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                onClick = {},
+                                            ),
+                                    ) {
+                                        Box(
+                                            Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer {
+                                                    alpha = nowPlayingBackdropAlpha(morphProgressState.value.coerceIn(0f, 1f))
+                                                }
+                                                .background(Color(0xFF0A0A0E)),
+                                        )
+                                        Box(
+                                            Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer {
+                                                    alpha = nowPlayingContentAlpha(morphProgressState.value.coerceIn(0f, 1f))
+                                                },
+                                        ) {
+                                            NowPlayingScreen(
+                                                navController = navController,
+                                                onDismissDragDelta = { deltaY -> transitionState.dragDismissBy(deltaY, dragRangePx) },
+                                                onDismissDragEnd = { velocityY -> transitionState.endDragDismiss(velocityY, dragRangePx) },
+                                                onDismissDragCancel = { transitionState.cancelDrag() },
+                                                onDismiss = { transitionState.close() },
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                Box(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            val p = morphProgressState.value.coerceIn(0f, 1f)
+                                            clip = p < 0.9995f
+                                            shape = expandingSheetShape
+                                        },
+                                ) {
+                                    // Solid backdrop ramps opaque early (0..0.22) so the Home/Library
+                                    // screen never ghosts through the expanding sheet.
+                                    Box(
+                                        Modifier
+                                            .fillMaxSize()
+                                            .graphicsLayer {
+                                                alpha = nowPlayingBackdropAlpha(morphProgressState.value.coerceIn(0f, 1f))
+                                            }
+                                            .background(Color(0xFF0A0A0E)),
+                                    )
+                                    Box(
+                                        Modifier
+                                            .fillMaxSize()
+                                            .graphicsLayer {
+                                                val p = morphProgressState.value.coerceIn(0f, 1f)
+                                                alpha = nowPlayingContentAlpha(p)
+                                                translationY = (1f - p) * sheetInnerLiftPx
+                                            },
+                                    ) {
+                                        NowPlayingScreen(
+                                            navController = navController,
+                                            onDismissDragDelta = { deltaY -> transitionState.dragDismissBy(deltaY, dragRangePx) },
+                                            onDismissDragEnd = { velocityY -> transitionState.endDragDismiss(velocityY, dragRangePx) },
+                                            onDismissDragCancel = { transitionState.cancelDrag() },
+                                            onDismiss = { transitionState.close() },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    val currentArtworkUrl =
+                        nowPlayingDataState.value?.songEntity?.thumbnails
+                            ?: nowPlayingDataState.value?.mediaItem?.metadata?.artworkUri
                     MorphingArtworkOverlay(
+                        artworkBitmap = nowPlayingScreenData.bitmap,
                         artworkUrl = currentArtworkUrl,
                         progress = morphProgressState,
                         fromBounds = sourceArtworkBounds,
                         toBounds = targetArtworkBounds,
+                        spec = morphSpec,
                     )
                     val currentSong = nowPlayingDataState.value?.songEntity
                     val currentTitle =
@@ -1051,6 +1187,7 @@ fun App(
                         progress = morphProgressState,
                         fromBounds = sourceTextBounds,
                         toBounds = targetTextBounds,
+                        spec = morphSpec,
                     )
                 }
             }

@@ -83,6 +83,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -98,6 +99,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
@@ -105,6 +108,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import com.maxrave.simpmusic.ui.screen.player.content.LocalNowPlayingMorphProgress
+import com.maxrave.simpmusic.ui.screen.player.miniPlayerChromeAlpha
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -177,11 +181,17 @@ fun MiniPlayer(
     sharedViewModel: SharedViewModel = koinInject(),
     isTablet: Boolean = false,
     isLandscape: Boolean = false,
+    isExpanded: Boolean = false,
     onClose: () -> Unit,
     onClick: () -> Unit,
     onOpenFullscreenLyrics: () -> Unit = {},
+    onContainerPositioned: ((Rect) -> Unit)? = null,
     onArtworkPositioned: ((Rect) -> Unit)? = null,
     onTextPositioned: ((Rect) -> Unit)? = null,
+    onExpandDragStart: (() -> Unit)? = null,
+    onExpandDragDelta: ((Float) -> Unit)? = null,
+    onExpandDragEnd: ((velocityY: Float) -> Unit)? = null,
+    onExpandDragCancel: (() -> Unit)? = null,
 ) {
     val isLiquidGlassEnabled by sharedViewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val controllerState by sharedViewModel.controllerState.collectAsStateWithLifecycle()
@@ -280,8 +290,8 @@ fun MiniPlayer(
         isCollapsed = false
     }
 
-    LaunchedEffect(songEntity?.videoId, isCollapsed, userInteractionCount) {
-        if (!isCollapsed) {
+    LaunchedEffect(songEntity?.videoId, isCollapsed, userInteractionCount, isExpanded) {
+        if (!isCollapsed && !isExpanded) {
             delay(5000)
             isCollapsed = true
         }
@@ -400,17 +410,28 @@ fun MiniPlayer(
                 label = "miniPlayerMainPillPressScale",
             )
 
+            val currentIsExpanded by rememberUpdatedState(isExpanded)
+            val currentIsCollapsed by rememberUpdatedState(isCollapsed)
+            val currentOnExpandDragStart by rememberUpdatedState(onExpandDragStart)
+            val currentOnExpandDragDelta by rememberUpdatedState(onExpandDragDelta)
+            val currentOnExpandDragEnd by rememberUpdatedState(onExpandDragEnd)
+            val currentOnExpandDragCancel by rememberUpdatedState(onExpandDragCancel)
+            val currentOnClose by rememberUpdatedState(onClose)
+
             Row(
                 modifier =
                     Modifier
                         .width(rowWidth)
                         .height(58.dp)
+                        .onGloballyPositioned { coordinates ->
+                            onContainerPositioned?.invoke(coordinates.boundsInRoot())
+                        }
                         .offset { IntOffset(0, offsetY.value.roundToInt()) }
                         .graphicsLayer {
-                            // Smooth continuous fade-out in portrait: 1.0 at rest, 0.0 at 0.15 progress.
-                            // In landscape, visibility and motion are handled by AppMiniPlayer's AnimatedVisibility.
+                            // Hold solid through 0.05 while the flying artwork fades in (combined
+                            // opacity stays 1.0), then clear smoothly as the sheet expands over it.
                             val progress = morphProgress.value
-                            alpha = if (isLandscape || progress <= 0.001f) 1f else (1f - (progress / 0.15f)).coerceIn(0f, 1f)
+                            alpha = if (isLandscape || progress <= 0.001f) 1f else miniPlayerChromeAlpha(progress)
                         },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(animatedSpacing),
@@ -441,6 +462,7 @@ fun MiniPlayer(
                                     scaleY = mainPillPressScale
                                 }
                                 .clickable(
+                                    enabled = !isExpanded,
                                     interactionSource = mainPillInteractionSource,
                                     indication = null,
                                     onClick = {
@@ -452,13 +474,31 @@ fun MiniPlayer(
                                         }
                                     },
                                 )
-                                .pointerInput(Unit) {
+                                .pointerInput(isLandscape) {
+                                    var isExpandingDrag = false
+                                    val velocityTracker = VelocityTracker()
                                     detectVerticalDragGestures(
                                         onDragStart = {
                                             userInteractionCount++
+                                            isExpandingDrag = false
+                                            velocityTracker.resetTracking()
                                         },
                                         onVerticalDrag = { change: PointerInputChange, dragAmount: Float ->
-                                            if (offsetY.value + dragAmount > 0f) {
+                                            if (currentIsExpanded) return@detectVerticalDragGestures
+                                            velocityTracker.addPointerInputChange(change)
+                                            val canExpand =
+                                                !isLandscape &&
+                                                    !currentIsCollapsed &&
+                                                    currentOnExpandDragDelta != null
+                                            if (isExpandingDrag) {
+                                                change.consume()
+                                                currentOnExpandDragDelta?.invoke(dragAmount)
+                                            } else if (canExpand && dragAmount < 0f && offsetY.value <= 0.5f) {
+                                                isExpandingDrag = true
+                                                change.consume()
+                                                currentOnExpandDragStart?.invoke()
+                                                currentOnExpandDragDelta?.invoke(dragAmount)
+                                            } else if (offsetY.value + dragAmount > 0f) {
                                                 change.consume()
                                                 coroutineScope.launch {
                                                     val current = offsetY.value
@@ -468,22 +508,33 @@ fun MiniPlayer(
                                             }
                                         },
                                         onDragCancel = {
-                                            coroutineScope.launch {
-                                                offsetY.animateTo(
-                                                    targetValue = 0f,
-                                                    animationSpec = motionScheme.defaultSpatialSpec(),
-                                                )
+                                            if (isExpandingDrag) {
+                                                isExpandingDrag = false
+                                                currentOnExpandDragCancel?.invoke()
+                                            } else {
+                                                coroutineScope.launch {
+                                                    offsetY.animateTo(
+                                                        targetValue = 0f,
+                                                        animationSpec = motionScheme.defaultSpatialSpec(),
+                                                    )
+                                                }
                                             }
                                         },
                                         onDragEnd = {
-                                            coroutineScope.launch {
-                                                if (offsetY.value > 70f) {
-                                                    onClose()
+                                            if (isExpandingDrag) {
+                                                val velocityY = velocityTracker.calculateVelocity().y
+                                                isExpandingDrag = false
+                                                currentOnExpandDragEnd?.invoke(velocityY)
+                                            } else {
+                                                coroutineScope.launch {
+                                                    if (offsetY.value > 70f) {
+                                                        currentOnClose()
+                                                    }
+                                                    offsetY.animateTo(
+                                                        targetValue = 0f,
+                                                        animationSpec = motionScheme.defaultSpatialSpec(),
+                                                    )
                                                 }
-                                                offsetY.animateTo(
-                                                    targetValue = 0f,
-                                                    animationSpec = motionScheme.defaultSpatialSpec(),
-                                                )
                                             }
                                         },
                                     )
@@ -877,9 +928,16 @@ fun MiniPlayer(
         val density = LocalDensity.current
         Box(
             modifier
+                .onGloballyPositioned { coordinates ->
+                    onContainerPositioned?.invoke(coordinates.boundsInRoot())
+                }
+                .graphicsLayer {
+                    val progress = morphProgress.value
+                    alpha = if (isLandscape || progress <= 0.001f) 1f else miniPlayerChromeAlpha(progress)
+                }
                 .clip(capsuleShape)
                 .background(MaterialTheme.colorScheme.surfaceContainer)
-                .clickable {
+                .clickable(enabled = !isExpanded) {
                     onClick()
                 },
             contentAlignment = Alignment.Center,
@@ -982,10 +1040,6 @@ fun MiniPlayer(
                                     .hoverable(artworkInteraction)
                                     .onGloballyPositioned { coordinates ->
                                         onArtworkPositioned?.invoke(coordinates.boundsInRoot())
-                                    }
-                                    .graphicsLayer {
-                                        val progress = morphProgress.value
-                                        alpha = if (isLandscape || progress <= 0.001f) 1f else (1f - (progress / 0.15f)).coerceIn(0f, 1f)
                                     },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -1044,11 +1098,6 @@ fun MiniPlayer(
                                 .weight(1f)
                                 .onGloballyPositioned { coordinates ->
                                     onTextPositioned?.invoke(coordinates.boundsInRoot())
-                                }
-                                .graphicsLayer {
-                                    // Fade out resting text smoothly as the morph takes flight in portrait
-                                    val progress = morphProgress.value
-                                    alpha = if (isLandscape || progress <= 0.001f) 1f else (1f - (progress / 0.15f)).coerceIn(0f, 1f)
                                 },
                         ) {
                             Text(
