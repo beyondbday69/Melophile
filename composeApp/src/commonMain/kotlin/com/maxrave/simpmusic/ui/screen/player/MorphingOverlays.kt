@@ -48,6 +48,8 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.HeartCheckBox
+import com.maxrave.simpmusic.ui.icon.Favorite
+import com.maxrave.simpmusic.ui.icon.FavoriteBorder
 import com.maxrave.simpmusic.ui.icon.Pause
 import com.maxrave.simpmusic.ui.icon.PlayArrow
 import com.maxrave.simpmusic.ui.icon.SimpIcons
@@ -322,7 +324,7 @@ fun SharedPlayerMorphLayer(
             )
         }
 
-        // 4. Shared Title (keeps mini player font typo().titleSmall in BOTH states, scaled smoothly)
+        // 4. Shared Title (keeps mini player font typo().titleSmall in BOTH states, scaled smoothly without premature ellipsis)
         if (!title.isNullOrBlank()) {
             val titleScaleTarget = remember(fallbackTitleFrom.height, fallbackTitleTo.height) {
                 if (fallbackTitleFrom.height > 1f && fallbackTitleTo.height > 1f) {
@@ -331,17 +333,21 @@ fun SharedPlayerMorphLayer(
                     1.5f
                 }
             }
+            val titleMeasureMaxW = remember(fallbackTitleFrom.width, fallbackTitleTo.width, titleScaleTarget) {
+                val unscaledFullW = fallbackTitleTo.width / titleScaleTarget.coerceAtLeast(1f)
+                maxOf(fallbackTitleFrom.width, unscaledFullW).coerceAtLeast(1f).roundToInt()
+            }
+            val fullTitleColor = if (fullBounds.titleColor != Color.Unspecified) fullBounds.titleColor else Color.White
             Text(
                 text = title,
                 style = typo().titleSmall,
-                color = miniBounds.titleColor,
+                color = lerpColor(miniBounds.titleColor, fullTitleColor, progress.value.coerceIn(0f, 1f)),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .layout { measurable, constraints ->
-                        val maxW = fallbackTitleFrom.width.coerceAtLeast(1f).roundToInt()
-                        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = maxW))
+                        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = titleMeasureMaxW))
                         layout(placeable.width, placeable.height) {
                             placeable.place(0, 0)
                         }
@@ -358,7 +364,7 @@ fun SharedPlayerMorphLayer(
             )
         }
 
-        // 5. Shared Explicit Badge (moves smoothly with artist row)
+        // 5. Shared Explicit Badge (moves and scales smoothly with artist row)
         if (isExplicit) {
             val badgeFrom = miniBounds.badge ?: Rect(
                 left = fallbackArtistFrom.left,
@@ -372,21 +378,25 @@ fun SharedPlayerMorphLayer(
                 right = fallbackArtistTo.left + with(density) { 16.dp.toPx() },
                 bottom = fallbackArtistTo.top + with(density) { 17.dp.toPx() },
             )
+            val badgeBasePx = with(density) { 16.dp.toPx() }
             ExplicitBadge(
                 modifier = Modifier
                     .size(16.dp)
                     .graphicsLayer {
                         val p = progress.value
+                        val targetW = lerp(badgeFrom.width.coerceAtLeast(1f), badgeTo.width.coerceAtLeast(1f), p)
+                        val scale = (targetW / badgeBasePx).coerceIn(0.75f, 1.5f)
                         transformOrigin = TransformOrigin(0f, 0f)
                         translationX = lerp(badgeFrom.left, badgeTo.left, p)
                         translationY = lerp(badgeFrom.top, badgeTo.top, p)
+                        scaleX = scale
+                        scaleY = scale
                     },
             )
         }
 
-        // 6. Shared Artist (keeps mini player font typo().bodySmall(10sp) in BOTH states, scaled smoothly)
+        // 6. Shared Artist (keeps mini player font typo().bodySmall(10sp) in BOTH states, scaled smoothly with exact badge gap & color morph)
         if (!artist.isNullOrBlank()) {
-            val explicitOffsetPx = if (isExplicit) with(density) { 20.dp.toPx() } else 0f
             val artistScaleTarget = remember(fallbackArtistFrom.height, fallbackArtistTo.height) {
                 if (fallbackArtistFrom.height > 1f && fallbackArtistTo.height > 1f) {
                     (fallbackArtistTo.height / fallbackArtistFrom.height).coerceIn(1f, 1.5f)
@@ -394,17 +404,22 @@ fun SharedPlayerMorphLayer(
                     1.2f
                 }
             }
+            val artistMeasureMaxW = remember(fallbackArtistFrom.width, fallbackArtistTo.width, artistScaleTarget) {
+                val unscaledFullW = fallbackArtistTo.width / artistScaleTarget.coerceAtLeast(1f)
+                maxOf(fallbackArtistFrom.width, unscaledFullW).coerceAtLeast(1f).roundToInt()
+            }
+            val miniArtistColor = MaterialTheme.colorScheme.onSurfaceVariant
+            val fullArtistColor = Color.White.copy(alpha = 0.8f)
             Text(
                 text = artist,
                 style = typo().bodySmall.copy(fontSize = 10.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = lerpColor(miniArtistColor, fullArtistColor, progress.value.coerceIn(0f, 1f)),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .layout { measurable, constraints ->
-                        val maxW = (fallbackArtistFrom.width - explicitOffsetPx).coerceAtLeast(1f).roundToInt()
-                        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = maxW))
+                        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = artistMeasureMaxW))
                         layout(placeable.width, placeable.height) {
                             placeable.place(0, 0)
                         }
@@ -413,7 +428,7 @@ fun SharedPlayerMorphLayer(
                         val p = progress.value
                         val scale = lerp(1f, artistScaleTarget, p)
                         transformOrigin = TransformOrigin(0f, 0f)
-                        translationX = lerp(fallbackArtistFrom.left, fallbackArtistTo.left, p) + explicitOffsetPx
+                        translationX = lerp(fallbackArtistFrom.left, fallbackArtistTo.left, p)
                         translationY = lerp(fallbackArtistFrom.top, fallbackArtistTo.top, p)
                         scaleX = scale
                         scaleY = scale
@@ -421,38 +436,42 @@ fun SharedPlayerMorphLayer(
             )
         }
 
-        // 7. Shared Heart Button (position, size, circular container background alpha)
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .layout { measurable, _ ->
-                    val p = progress.value
-                    val size = lerp(fallbackHeartFrom.width, fallbackHeartTo.width, p).coerceAtLeast(1f).roundToInt()
-                    val cx = lerp(fallbackHeartFrom.center.x, fallbackHeartTo.center.x, p)
-                    val cy = lerp(fallbackHeartFrom.center.y, fallbackHeartTo.center.y, p)
-                    val placeable = measurable.measure(Constraints.fixed(size, size))
-                    layout(screenWidthPx.roundToInt().coerceAtLeast(1), screenHeightPx.roundToInt().coerceAtLeast(1)) {
-                        placeable.place((cx - size / 2f).roundToInt(), (cy - size / 2f).roundToInt())
-                    }
-                }
-                .graphicsLayer {
-                    val p = progress.value
-                    clip = true
-                    shape = RoundedCornerShape(50)
-                },
-        ) {
+        // 7. Shared Heart / Like Button (sub-pixel Canvas circle + GPU-transformed Icon, zero re-measure jitter or snap)
+        Box(modifier = Modifier.fillMaxSize()) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val q = progress.value.coerceIn(0f, 1f)
+                val p = progress.value
+                val q = p.coerceIn(0f, 1f)
                 val bg = fullBounds.heartContainerColor.copy(alpha = fullBounds.heartContainerColor.alpha * q)
                 if (bg.alpha > 0.001f) {
-                    drawCircle(color = bg)
+                    val diameter = lerp(fallbackHeartFrom.width, fallbackHeartTo.width, p).coerceAtLeast(1f)
+                    val cx = lerp(fallbackHeartFrom.center.x, fallbackHeartTo.center.x, p)
+                    val cy = lerp(fallbackHeartFrom.center.y, fallbackHeartTo.center.y, p)
+                    drawCircle(color = bg, radius = diameter / 2f, center = Offset(cx, cy))
                 }
             }
-            HeartCheckBox(
-                checked = isLiked,
-                size = 26,
-                tint = lerpColor(heartStartTint, heartEndTint, progress.value.coerceIn(0f, 1f)),
-                onStateChange = {},
+            val heartIconBasePx = with(density) { 24.dp.toPx() }
+            Icon(
+                imageVector = if (isLiked) SimpIcons.Favorite else SimpIcons.FavoriteBorder,
+                contentDescription = null,
+                tint = lerpColor(
+                    if (isLiked) MaterialTheme.colorScheme.primary else heartStartTint,
+                    heartEndTint,
+                    progress.value.coerceIn(0f, 1f),
+                ),
+                modifier = Modifier
+                    .size(24.dp)
+                    .graphicsLayer {
+                        val p = progress.value
+                        val q = p.coerceIn(0f, 1f)
+                        val cx = lerp(fallbackHeartFrom.center.x, fallbackHeartTo.center.x, p)
+                        val cy = lerp(fallbackHeartFrom.center.y, fallbackHeartTo.center.y, p)
+                        val scale = lerp(26f / 24f, 1f, q)
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                        translationX = cx - heartIconBasePx / 2f
+                        translationY = cy - heartIconBasePx / 2f
+                        scaleX = scale
+                        scaleY = scale
+                    },
             )
         }
 

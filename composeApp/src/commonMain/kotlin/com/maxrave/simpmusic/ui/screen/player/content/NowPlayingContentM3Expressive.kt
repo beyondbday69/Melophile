@@ -722,13 +722,22 @@ internal fun ExpressiveTrackInfoRow(
         val morphProgress = LocalNowPlayingMorphProgress.current
         val textBoundsHolder = LocalNowPlayingTextBounds.current
         val fullBounds = com.maxrave.simpmusic.ui.screen.player.LocalPlayerFullBounds.current
+        val localDensity = LocalDensity.current
+        val restingOffsetY = {
+            with(localDensity) {
+                com.maxrave.simpmusic.ui.screen.player.PlayerMorphCurves
+                    .fullControlsOffsetDp(morphProgress.value)
+                    .dp
+                    .toPx()
+            }
+        }
         Column(
             modifier =
                 Modifier
                     .weight(1f)
                     .graphicsLayer { alpha = restingNowPlayingAlpha(morphProgress.value) }
                     .onGloballyPositioned { coordinates ->
-                        textBoundsHolder?.value = coordinates.boundsInRoot()
+                        textBoundsHolder?.value = coordinates.boundsInRoot().translate(0f, -restingOffsetY())
                     },
         ) {
             Text(
@@ -748,7 +757,7 @@ internal fun ExpressiveTrackInfoRow(
                         .fillMaxWidth()
                         .wrapContentHeight(align = Alignment.CenterVertically)
                         .onGloballyPositioned { coordinates ->
-                            fullBounds?.title = coordinates.boundsInRoot()
+                            fullBounds?.title = coordinates.boundsInRoot().translate(0f, -restingOffsetY())
                         }
                         .basicMarquee(
                             iterations = Int.MAX_VALUE,
@@ -767,7 +776,7 @@ internal fun ExpressiveTrackInfoRow(
                                 .size(20.dp)
                                 .padding(end = 4.dp)
                                 .onGloballyPositioned { coordinates ->
-                                    fullBounds?.badge = coordinates.boundsInRoot()
+                                    fullBounds?.badge = coordinates.boundsInRoot().translate(0f, -restingOffsetY())
                                 },
                     )
                 }
@@ -786,7 +795,7 @@ internal fun ExpressiveTrackInfoRow(
                             .weight(1f)
                             .wrapContentHeight(align = Alignment.CenterVertically)
                             .onGloballyPositioned { coordinates ->
-                                fullBounds?.artist = coordinates.boundsInRoot()
+                                fullBounds?.artist = coordinates.boundsInRoot().translate(0f, -restingOffsetY())
                             }
                             .basicMarquee(
                                 iterations = Int.MAX_VALUE,
@@ -848,7 +857,7 @@ internal fun ExpressiveTrackInfoRow(
                     .size(48.dp)
                     .graphicsLayer { alpha = restingNowPlayingAlpha(morphProgress.value) }
                     .onGloballyPositioned { coordinates ->
-                        fullBounds?.heart = coordinates.boundsInRoot()
+                        fullBounds?.heart = coordinates.boundsInRoot().translate(0f, -restingOffsetY())
                     }
                     .heartBurst(likeBurst),
         ) {
