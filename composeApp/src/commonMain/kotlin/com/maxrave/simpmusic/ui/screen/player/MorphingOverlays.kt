@@ -1,16 +1,18 @@
+@file:OptIn(ExperimentalSharedTransitionApi::class)
+
 package com.maxrave.simpmusic.ui.screen.player
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -18,159 +20,498 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
-import coil3.request.crossfade
 import com.maxrave.simpmusic.ui.component.ExplicitBadge
+import com.maxrave.simpmusic.ui.component.HeartCheckBox
+import com.maxrave.simpmusic.ui.icon.Pause
+import com.maxrave.simpmusic.ui.icon.PlayArrow
+import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.typo
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
+/**
+ * Single zero-duplicate morph layer drawn strictly while 0 < p < 1.
+ *
+ * Driven entirely by [progress] inside layout/draw/graphicsLayer lambdas so every animation
+ * frame runs at 60 fps with zero per-frame recomposition.
+ *
+ * Shares the 7 required elements once (no duplicates, no crossfade copies):
+ *  1. Card background (asymmetric mini pill corners -> full screen 0dp, surfaceContainer -> backdrop)
+ *  2. Album art (circle -> full artwork rounded rect, corner radius easing q*q)
+ *  3. Title (keeps mini player font typo().titleSmall in both states, scaled via TransformOrigin(0,0))
+ *  4. Artist (keeps mini player font typo().bodySmall(10sp) in both states, scaled via TransformOrigin(0,0))
+ *  5. Explicit badge
+ *  6. Heart toggle
+ *  7. Play/Pause pill (position, size, corners, container color, icon color)
+ *
+ * Plus the non-shared mini progress ring following the art and fading out in the first 25%.
+ */
 @Composable
-fun MorphingArtworkOverlay(
-    artworkUrl: String?,
+fun SharedPlayerMorphLayer(
     progress: State<Float>,
-    fromBounds: Rect?,
-    toBounds: Rect?,
-) {
-    val progressValue = progress.value
-    if (progressValue !in 0.001f..0.999f || fromBounds == null || toBounds == null || fromBounds.width <= 0f || toBounds.width <= 0f) {
-        return
-    }
-
-    val safeProgress = progressValue.coerceIn(0f, 1f)
-    val density = LocalDensity.current
-    val currentLeft = lerp(fromBounds.left, toBounds.left, safeProgress)
-    val currentTop = lerp(fromBounds.top, toBounds.top, safeProgress)
-    val currentWidth = lerp(fromBounds.width, toBounds.width, safeProgress)
-    val currentHeight = lerp(fromBounds.height, toBounds.height, safeProgress)
-
-    // Corner radius: smoothly scales from MiniPlayer circle to NowPlaying card corner
-    val startRadius = fromBounds.width / 2f
-    val targetRadius = with(density) { 28.dp.toPx() }
-    val currentRadius = lerp(startRadius, targetRadius, safeProgress).coerceAtLeast(0f)
-    val shape = RoundedCornerShape(with(density) { currentRadius.toDp() })
-
-    // Continuous symmetric cross-fade:
-    // Seamless handoff from MiniPlayer (0.00..0.15) and into NowPlaying resting card (0.85..1.00)
-    val alpha =
-        when {
-            progressValue < 0.15f -> (progressValue / 0.15f).coerceIn(0f, 1f)
-            progressValue > 0.85f -> ((1f - progressValue) / 0.15f).coerceIn(0f, 1f)
-            else -> 1f
-        }
-
-    val context = LocalPlatformContext.current
-    val imageRequest =
-        remember(artworkUrl) {
-            ImageRequest.Builder(context)
-                .data(artworkUrl)
-                .crossfade(false)
-                .build()
-        }
-
-    Box(
-        modifier =
-            Modifier
-                .offset { IntOffset(currentLeft.roundToInt(), currentTop.roundToInt()) }
-                .size(
-                    width = with(density) { currentWidth.toDp() },
-                    height = with(density) { currentHeight.toDp() },
-                )
-                .clip(shape)
-                .graphicsLayer { this.alpha = alpha },
-    ) {
-        AsyncImage(
-            model = imageRequest,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
-    }
-}
-
-@Composable
-fun MorphingTextOverlay(
+    miniBounds: PlayerElementBounds,
+    fullBounds: PlayerElementBounds,
+    artworkUrl: String?,
     title: String?,
     artist: String?,
     isExplicit: Boolean,
-    progress: State<Float>,
-    fromBounds: Rect?,
-    toBounds: Rect?,
+    isLiked: Boolean,
+    isPlaying: Boolean,
+    trackProgress: State<Float>,
+    screenWidthPx: Float,
+    screenHeightPx: Float,
+    defaultCardStartColor: Color,
+    defaultCardEndColor: Color,
+    defaultPlayStartColor: Color,
+    defaultPlayEndColor: Color,
+    defaultPlayStartContentColor: Color,
+    defaultPlayEndContentColor: Color,
+    defaultHeartStartTint: Color,
+    defaultHeartEndTint: Color,
+    defaultRingColor: Color,
+    defaultRingTrackColor: Color,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    modifier: Modifier = Modifier,
 ) {
-    val progressValue = progress.value
-    if (progressValue !in 0.001f..0.999f || fromBounds == null || toBounds == null || fromBounds.width <= 0f || toBounds.width <= 0f || title.isNullOrBlank()) {
-        return
+    val density = LocalDensity.current
+    val fallbackCardFrom = miniBounds.card ?: Rect(
+        left = with(density) { 11.dp.toPx() },
+        top = screenHeightPx - with(density) { 130.dp.toPx() },
+        right = screenWidthPx - with(density) { 74.dp.toPx() },
+        bottom = screenHeightPx - with(density) { 72.dp.toPx() },
+    )
+    val fallbackCardTo = fullBounds.card ?: Rect(0f, 0f, screenWidthPx, screenHeightPx)
+
+    val fallbackArtFrom = miniBounds.art ?: Rect(
+        left = fallbackCardFrom.left + with(density) { 15.dp.toPx() },
+        top = fallbackCardFrom.top + (fallbackCardFrom.height - with(density) { 28.dp.toPx() }) / 2f,
+        right = fallbackCardFrom.left + with(density) { 43.dp.toPx() },
+        bottom = fallbackCardFrom.top + (fallbackCardFrom.height + with(density) { 28.dp.toPx() }) / 2f,
+    )
+    val fallbackArtTo = fullBounds.art ?: run {
+        val hPad = with(density) { 20.dp.toPx() }
+        val artSize = (screenWidthPx - 2 * hPad).coerceAtLeast(1f)
+        val top = with(density) { 100.dp.toPx() }
+        Rect(hPad, top, hPad + artSize, top + artSize)
     }
 
-    val safeProgress = progressValue.coerceIn(0f, 1f)
-    val density = LocalDensity.current
-    val currentLeft = lerp(fromBounds.left, toBounds.left, safeProgress)
-    val currentTop = lerp(fromBounds.top, toBounds.top, safeProgress)
-    val currentWidth = lerp(fromBounds.width, toBounds.width, safeProgress)
+    val fallbackTitleFrom = miniBounds.title ?: Rect(
+        left = fallbackArtFrom.right + with(density) { 16.dp.toPx() },
+        top = fallbackCardFrom.top + with(density) { 12.dp.toPx() },
+        right = fallbackCardFrom.right - with(density) { 48.dp.toPx() },
+        bottom = fallbackCardFrom.top + with(density) { 30.dp.toPx() },
+    )
+    val fallbackTitleTo = fullBounds.title ?: Rect(
+        left = with(density) { 20.dp.toPx() },
+        top = fallbackArtTo.bottom + with(density) { 24.dp.toPx() },
+        right = screenWidthPx - with(density) { 80.dp.toPx() },
+        bottom = fallbackArtTo.bottom + with(density) { 52.dp.toPx() },
+    )
 
-    // Dynamic typography scaling between MiniPlayer and NowPlaying
-    // MiniPlayer title is ~13.sp (titleSmall), NowPlaying title is 18.sp (titleMedium)
-    val currentTitleSize = lerp(13f, 18f, safeProgress).coerceAtLeast(1f).sp
-    // MiniPlayer artist is ~10.5sp (bodySmall), NowPlaying artist is 13.5sp (bodyMedium)
-    val currentArtistSize = lerp(10.5f, 13.5f, safeProgress).coerceAtLeast(1f).sp
-    // Dynamic vertical spacing between title and artist row
-    val currentSpacing = lerp(0f, 3.5f, safeProgress).coerceAtLeast(0f).dp
+    val fallbackArtistFrom = miniBounds.artist ?: Rect(
+        left = fallbackTitleFrom.left,
+        top = fallbackTitleFrom.bottom,
+        right = fallbackTitleFrom.right,
+        bottom = fallbackTitleFrom.bottom + with(density) { 14.dp.toPx() },
+    )
+    val fallbackArtistTo = fullBounds.artist ?: Rect(
+        left = fallbackTitleTo.left,
+        top = fallbackTitleTo.bottom + with(density) { 4.dp.toPx() },
+        right = fallbackTitleTo.right,
+        bottom = fallbackTitleTo.bottom + with(density) { 24.dp.toPx() },
+    )
 
-    // Continuous symmetric cross-fade matching artwork overlay
-    val alpha =
-        when {
-            progressValue < 0.15f -> (progressValue / 0.15f).coerceIn(0f, 1f)
-            progressValue > 0.85f -> ((1f - progressValue) / 0.15f).coerceIn(0f, 1f)
-            else -> 1f
+    val fallbackHeartFrom = miniBounds.heart ?: Rect(
+        left = fallbackCardFrom.right - with(density) { 42.dp.toPx() },
+        top = fallbackCardFrom.center.y - with(density) { 18.dp.toPx() },
+        right = fallbackCardFrom.right - with(density) { 6.dp.toPx() },
+        bottom = fallbackCardFrom.center.y + with(density) { 18.dp.toPx() },
+    )
+    val fallbackHeartTo = fullBounds.heart ?: Rect(
+        left = screenWidthPx - with(density) { 68.dp.toPx() },
+        top = fallbackTitleTo.top,
+        right = screenWidthPx - with(density) { 20.dp.toPx() },
+        bottom = fallbackTitleTo.top + with(density) { 48.dp.toPx() },
+    )
+
+    val fallbackPlayFrom = miniBounds.play ?: Rect(
+        left = fallbackCardFrom.right + with(density) { 5.dp.toPx() },
+        top = fallbackCardFrom.top,
+        right = fallbackCardFrom.right + with(density) { 61.dp.toPx() },
+        bottom = fallbackCardFrom.bottom,
+    )
+    val fallbackPlayTo = fullBounds.play ?: Rect(
+        left = screenWidthPx * 0.28f,
+        top = fallbackArtistTo.bottom + with(density) { 80.dp.toPx() },
+        right = screenWidthPx * 0.72f,
+        bottom = fallbackArtistTo.bottom + with(density) { 148.dp.toPx() },
+    )
+
+    val cardStartColor = if (miniBounds.cardColor != Color.Unspecified) miniBounds.cardColor else defaultCardStartColor
+    val cardEndColor = if (fullBounds.cardColor != Color.Unspecified) fullBounds.cardColor else defaultCardEndColor
+    val playStartColor = if (miniBounds.playColor != Color.Unspecified) miniBounds.playColor else defaultPlayStartColor
+    val playEndColor = if (fullBounds.playColor != Color.Unspecified) fullBounds.playColor else defaultPlayEndColor
+    val playStartContent = if (miniBounds.playContentColor != Color.Unspecified) miniBounds.playContentColor else defaultPlayStartContentColor
+    val playEndContent = if (fullBounds.playContentColor != Color.Unspecified) fullBounds.playContentColor else defaultPlayEndContentColor
+    val heartStartTint = if (miniBounds.heartTint != Color.Unspecified) miniBounds.heartTint else defaultHeartStartTint
+    val heartEndTint = if (fullBounds.heartTint != Color.Unspecified) fullBounds.heartTint else defaultHeartEndTint
+
+    val context = LocalPlatformContext.current
+    val imageRequest = remember(artworkUrl, context) {
+        ImageRequest.Builder(context)
+            .data(artworkUrl)
+            .crossfade(false)
+            .build()
+    }
+
+    val targetArtCornerPx = with(density) { 28.dp.toPx() }
+    val ringOffsetPx = with(density) { 8.dp.toPx() }
+    val ringStrokePx = with(density) { 3.dp.toPx() }
+    val miniCardStartRadiusPx = with(density) { 29.dp.toPx() }
+    val miniCardEndRadiusPx = with(density) { 16.dp.toPx() }
+    val miniPlayStartRadiusPx = with(density) { miniBounds.playCornerStart.toPx() }
+    val miniPlayEndRadiusPx = with(density) { miniBounds.playCornerEnd.toPx() }
+    val fullPlayRadiusPx = with(density) { if (isPlaying) 22.dp.toPx() else 34.dp.toPx() }
+
+    val cardPath = remember { Path() }
+    val playPath = remember { Path() }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                // Only render strictly between 0 and 1 to guarantee zero duplicates at rest
+                alpha = if (PlayerMorphCurves.isMorphing(progress.value)) 1f else 0f
+            },
+    ) {
+        // 1. Shared Card Background (asymmetric corners -> 0dp, color morph)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+                        with(sharedTransitionScope) {
+                            Modifier.sharedElement(
+                                sharedContentState = rememberSharedContentState(PlayerSharedKeys.CARD),
+                                animatedVisibilityScope = animatedVisibilityScope,
+                            )
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val p = progress.value
+                val q = p.coerceIn(0f, 1f)
+                val left = lerp(fallbackCardFrom.left, fallbackCardTo.left, p)
+                val top = lerp(fallbackCardFrom.top, fallbackCardTo.top, p)
+                val width = lerp(fallbackCardFrom.width, fallbackCardTo.width, p).coerceAtLeast(1f)
+                val height = lerp(fallbackCardFrom.height, fallbackCardTo.height, p).coerceAtLeast(1f)
+                val startR = lerp(miniCardStartRadiusPx, 0f, q).coerceAtLeast(0f)
+                val endR = lerp(miniCardEndRadiusPx, 0f, q).coerceAtLeast(0f)
+                val color = lerpColor(cardStartColor, cardEndColor, q)
+
+                cardPath.reset()
+                cardPath.addRoundRect(
+                    androidx.compose.ui.geometry.RoundRect(
+                        left = left,
+                        top = top,
+                        right = left + width,
+                        bottom = top + height,
+                        topLeftCornerRadius = CornerRadius(startR, startR),
+                        bottomLeftCornerRadius = CornerRadius(startR, startR),
+                        topRightCornerRadius = CornerRadius(endR, endR),
+                        bottomRightCornerRadius = CornerRadius(endR, endR),
+                    ),
+                )
+                drawPath(path = cardPath, color = color)
+            }
         }
 
-    Column(
-        modifier =
-            Modifier
-                .offset { IntOffset(currentLeft.roundToInt(), currentTop.roundToInt()) }
-                .width(with(density) { currentWidth.toDp() })
-                .graphicsLayer { this.alpha = alpha },
-    ) {
-        Text(
-            text = title,
-            style = typo().titleMedium.copy(fontSize = currentTitleSize),
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(modifier = Modifier.height(currentSpacing))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (isExplicit) {
-                ExplicitBadge(
-                    modifier =
-                        Modifier
-                            .size(lerp(16f, 20f, progressValue).dp)
-                            .padding(end = 4.dp),
+        // 2. Non-shared Progress Ring (follows morphed art, fades out in first 25%)
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val p = progress.value
+            val ringAlpha = PlayerMorphCurves.ringAlpha(p)
+            if (ringAlpha > 0.001f) {
+                val size = lerp(fallbackArtFrom.width, fallbackArtTo.width, p).coerceAtLeast(1f)
+                val ax = lerp(fallbackArtFrom.left, fallbackArtTo.left, p)
+                val ay = lerp(fallbackArtFrom.top, fallbackArtTo.top, p)
+                val cx = ax + size / 2f
+                val cy = ay + size / 2f
+                val radius = size / 2f + ringOffsetPx
+                val sweep = (trackProgress.value.coerceIn(0f, 1f) * 360f)
+                val topLeft = Offset(cx - radius, cy - radius)
+                val diameter = Size(radius * 2f, radius * 2f)
+
+                drawArc(
+                    color = defaultRingTrackColor.copy(alpha = defaultRingTrackColor.alpha * ringAlpha),
+                    startAngle = -90f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = diameter,
+                    style = Stroke(width = ringStrokePx, cap = StrokeCap.Round),
                 )
+                if (sweep > 0f) {
+                    drawArc(
+                        color = defaultRingColor.copy(alpha = defaultRingColor.alpha * ringAlpha),
+                        startAngle = -90f,
+                        sweepAngle = sweep,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = diameter,
+                        style = Stroke(width = ringStrokePx, cap = StrokeCap.Round),
+                    )
+                }
+            }
+        }
+
+        // 3. Shared Album Art (single AsyncImage, morphs circle -> rounded rect with q*q corner easing)
+        Box(
+            modifier = Modifier
+                .layout { measurable, _ ->
+                    val p = progress.value
+                    val w = lerp(fallbackArtFrom.width, fallbackArtTo.width, p).coerceAtLeast(1f).roundToInt()
+                    val h = lerp(fallbackArtFrom.height, fallbackArtTo.height, p).coerceAtLeast(1f).roundToInt()
+                    val x = lerp(fallbackArtFrom.left, fallbackArtTo.left, p).roundToInt()
+                    val y = lerp(fallbackArtFrom.top, fallbackArtTo.top, p).roundToInt()
+                    val placeable = measurable.measure(Constraints.fixed(w, h))
+                    layout(screenWidthPx.roundToInt().coerceAtLeast(1), screenHeightPx.roundToInt().coerceAtLeast(1)) {
+                        placeable.place(x, y)
+                    }
+                }
+                .graphicsLayer {
+                    val p = progress.value
+                    val w = lerp(fallbackArtFrom.width, fallbackArtTo.width, p).coerceAtLeast(1f)
+                    val radiusPx = PlayerMorphCurves.artCornerRadiusPx(w, targetArtCornerPx, p)
+                    clip = true
+                    shape = RoundedCornerShape(with(density) { radiusPx.toDp() })
+                },
+        ) {
+            AsyncImage(
+                model = imageRequest,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        // 4. Shared Title (keeps mini player font typo().titleSmall in BOTH states, scaled smoothly)
+        if (!title.isNullOrBlank()) {
+            val titleScaleTarget = remember(fallbackTitleFrom.height, fallbackTitleTo.height) {
+                if (fallbackTitleFrom.height > 1f && fallbackTitleTo.height > 1f) {
+                    (fallbackTitleTo.height / fallbackTitleFrom.height).coerceIn(1f, 1.8f)
+                } else {
+                    1.5f
+                }
             }
             Text(
-                text = artist ?: "",
-                style = typo().bodyMedium.copy(fontSize = currentArtistSize),
-                color = Color.White.copy(alpha = lerp(0.7f, 0.85f, progressValue)),
+                text = title,
+                style = typo().titleSmall,
+                color = miniBounds.titleColor,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .layout { measurable, constraints ->
+                        val maxW = fallbackTitleFrom.width.coerceAtLeast(1f).roundToInt()
+                        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = maxW))
+                        layout(placeable.width, placeable.height) {
+                            placeable.place(0, 0)
+                        }
+                    }
+                    .graphicsLayer {
+                        val p = progress.value
+                        val scale = lerp(1f, titleScaleTarget, p)
+                        transformOrigin = TransformOrigin(0f, 0f)
+                        translationX = lerp(fallbackTitleFrom.left, fallbackTitleTo.left, p)
+                        translationY = lerp(fallbackTitleFrom.top, fallbackTitleTo.top, p)
+                        scaleX = scale
+                        scaleY = scale
+                    },
+            )
+        }
+
+        // 5. Shared Explicit Badge (moves smoothly with artist row)
+        if (isExplicit) {
+            val badgeFrom = miniBounds.badge ?: Rect(
+                left = fallbackArtistFrom.left,
+                top = fallbackArtistFrom.top + with(density) { 1.dp.toPx() },
+                right = fallbackArtistFrom.left + with(density) { 16.dp.toPx() },
+                bottom = fallbackArtistFrom.top + with(density) { 17.dp.toPx() },
+            )
+            val badgeTo = fullBounds.badge ?: Rect(
+                left = fallbackArtistTo.left,
+                top = fallbackArtistTo.top + with(density) { 1.dp.toPx() },
+                right = fallbackArtistTo.left + with(density) { 16.dp.toPx() },
+                bottom = fallbackArtistTo.top + with(density) { 17.dp.toPx() },
+            )
+            ExplicitBadge(
+                modifier = Modifier
+                    .size(16.dp)
+                    .graphicsLayer {
+                        val p = progress.value
+                        transformOrigin = TransformOrigin(0f, 0f)
+                        translationX = lerp(badgeFrom.left, badgeTo.left, p)
+                        translationY = lerp(badgeFrom.top, badgeTo.top, p)
+                    },
+            )
+        }
+
+        // 6. Shared Artist (keeps mini player font typo().bodySmall(10sp) in BOTH states, scaled smoothly)
+        if (!artist.isNullOrBlank()) {
+            val explicitOffsetPx = if (isExplicit) with(density) { 20.dp.toPx() } else 0f
+            val artistScaleTarget = remember(fallbackArtistFrom.height, fallbackArtistTo.height) {
+                if (fallbackArtistFrom.height > 1f && fallbackArtistTo.height > 1f) {
+                    (fallbackArtistTo.height / fallbackArtistFrom.height).coerceIn(1f, 1.5f)
+                } else {
+                    1.2f
+                }
+            }
+            Text(
+                text = artist,
+                style = typo().bodySmall.copy(fontSize = 10.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .layout { measurable, constraints ->
+                        val maxW = (fallbackArtistFrom.width - explicitOffsetPx).coerceAtLeast(1f).roundToInt()
+                        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = maxW))
+                        layout(placeable.width, placeable.height) {
+                            placeable.place(0, 0)
+                        }
+                    }
+                    .graphicsLayer {
+                        val p = progress.value
+                        val scale = lerp(1f, artistScaleTarget, p)
+                        transformOrigin = TransformOrigin(0f, 0f)
+                        translationX = lerp(fallbackArtistFrom.left, fallbackArtistTo.left, p) + explicitOffsetPx
+                        translationY = lerp(fallbackArtistFrom.top, fallbackArtistTo.top, p)
+                        scaleX = scale
+                        scaleY = scale
+                    },
+            )
+        }
+
+        // 7. Shared Heart Button (position, size, circular container background alpha)
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .layout { measurable, _ ->
+                    val p = progress.value
+                    val size = lerp(fallbackHeartFrom.width, fallbackHeartTo.width, p).coerceAtLeast(1f).roundToInt()
+                    val cx = lerp(fallbackHeartFrom.center.x, fallbackHeartTo.center.x, p)
+                    val cy = lerp(fallbackHeartFrom.center.y, fallbackHeartTo.center.y, p)
+                    val placeable = measurable.measure(Constraints.fixed(size, size))
+                    layout(screenWidthPx.roundToInt().coerceAtLeast(1), screenHeightPx.roundToInt().coerceAtLeast(1)) {
+                        placeable.place((cx - size / 2f).roundToInt(), (cy - size / 2f).roundToInt())
+                    }
+                }
+                .graphicsLayer {
+                    val p = progress.value
+                    clip = true
+                    shape = RoundedCornerShape(50)
+                },
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val q = progress.value.coerceIn(0f, 1f)
+                val bg = fullBounds.heartContainerColor.copy(alpha = fullBounds.heartContainerColor.alpha * q)
+                if (bg.alpha > 0.001f) {
+                    drawCircle(color = bg)
+                }
+            }
+            HeartCheckBox(
+                checked = isLiked,
+                size = 26,
+                tint = lerpColor(heartStartTint, heartEndTint, progress.value.coerceIn(0f, 1f)),
+                onStateChange = {},
+            )
+        }
+
+        // 8. Shared Play/Pause Pill (position, size, asymmetric corners, fill color, icon color)
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .layout { measurable, _ ->
+                    val p = progress.value
+                    val w = lerp(fallbackPlayFrom.width, fallbackPlayTo.width, p).coerceAtLeast(1f).roundToInt()
+                    val h = lerp(fallbackPlayFrom.height, fallbackPlayTo.height, p).coerceAtLeast(1f).roundToInt()
+                    val x = lerp(fallbackPlayFrom.left, fallbackPlayTo.left, p).roundToInt()
+                    val y = lerp(fallbackPlayFrom.top, fallbackPlayTo.top, p).roundToInt()
+                    val placeable = measurable.measure(Constraints.fixed(w, h))
+                    layout(screenWidthPx.roundToInt().coerceAtLeast(1), screenHeightPx.roundToInt().coerceAtLeast(1)) {
+                        placeable.place(x, y)
+                    }
+                },
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val q = progress.value.coerceIn(0f, 1f)
+                val startR = lerp(miniPlayStartRadiusPx, fullPlayRadiusPx, q).coerceAtLeast(0f)
+                val endR = lerp(miniPlayEndRadiusPx, fullPlayRadiusPx, q).coerceAtLeast(0f)
+                val bg = lerpColor(playStartColor, playEndColor, q)
+                playPath.reset()
+                playPath.addRoundRect(
+                    androidx.compose.ui.geometry.RoundRect(
+                        left = 0f,
+                        top = 0f,
+                        right = size.width,
+                        bottom = size.height,
+                        topLeftCornerRadius = CornerRadius(startR, startR),
+                        bottomLeftCornerRadius = CornerRadius(startR, startR),
+                        topRightCornerRadius = CornerRadius(endR, endR),
+                        bottomRightCornerRadius = CornerRadius(endR, endR),
+                    ),
+                )
+                drawPath(path = playPath, color = bg)
+            }
+            Icon(
+                imageVector = if (isPlaying) SimpIcons.Pause else SimpIcons.PlayArrow,
+                contentDescription = null,
+                tint = lerpColor(playStartContent, playEndContent, progress.value.coerceIn(0f, 1f)),
+                modifier = Modifier.graphicsLayer {
+                    val scale = lerp(1f, 1.35f, progress.value.coerceIn(0f, 1f))
+                    scaleX = scale
+                    scaleY = scale
+                }.size(24.dp),
             )
         }
     }
 }
 
+/**
+ * Full-only controls fade in and slide up 24dp over the last 45% (0.55..1.00).
+ * Collapse reverses it smoothly because everything reads the single morph progress.
+ */
 fun nowPlayingContentAlpha(progress: Float): Float =
-    ((progress - 0.05f) / 0.95f).coerceIn(0f, 1f)
+    PlayerMorphCurves.fullControlsProgress(progress)
 
 fun lerp(start: Float, stop: Float, fraction: Float): Float =
     start + (stop - start) * fraction

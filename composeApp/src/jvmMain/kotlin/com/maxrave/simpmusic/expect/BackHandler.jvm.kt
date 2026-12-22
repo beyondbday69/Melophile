@@ -9,3 +9,13 @@ actual fun BackHandler(
 ) {
     // Desktop has no system back button
 }
+
+@Composable
+actual fun PredictiveBackHandler(
+    enabled: Boolean,
+    onProgress: (Float) -> Unit,
+    onCancel: () -> Unit,
+    onBack: () -> Unit,
+) {
+    // Desktop has no system predictive back gesture
+}

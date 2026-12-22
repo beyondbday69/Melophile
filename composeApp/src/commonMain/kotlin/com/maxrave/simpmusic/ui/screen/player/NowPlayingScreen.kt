@@ -127,21 +127,31 @@ fun NowPlayingScreen(
     navController: NavController,
     onDismiss: () -> Unit = {},
 ) {
+    val morphController = LocalPlayerMorphController.current
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     val animatedOffsetY by animateFloatAsState(
         targetValue = dragOffsetY,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
+            dampingRatio = 0.85f,
+            stiffness = 230f,
         ),
         label = "sheetDismissOffset",
     )
     val density = LocalDensity.current
     val dismissThreshold = with(density) { 120.dp.toPx() }
+    val dragSpanPx = with(density) { 420.dp.toPx() }.coerceAtLeast(360f)
 
-    val nestedScrollConnection = remember {
+    val nestedScrollConnection = remember(morphController, dragSpanPx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (morphController != null && morphController.isGestureActive.value) {
+                    if (available.y != 0f) {
+                        val deltaProgress = -available.y / dragSpanPx
+                        val nextP = (morphController.progress + deltaProgress).coerceIn(0f, 1f)
+                        morphController.seekToProgress(nextP)
+                        return Offset(0f, available.y)
+                    }
+                }
                 // If user dragged down and now scrolls back up, consume upward scroll first
                 if (available.y < 0 && dragOffsetY > 0f) {
                     val consumed = available.y.coerceAtLeast(-dragOffsetY)
@@ -156,16 +166,36 @@ fun NowPlayingScreen(
                 available: Offset,
                 source: NestedScrollSource,
             ): Offset {
-                // When content is at top of scroll and user pulls downwards with rubber-band resistance
                 if (available.y > 0 && source == NestedScrollSource.UserInput) {
-                    val resistance = (1f - (dragOffsetY / 1600f)).coerceIn(0.4f, 1f)
-                    dragOffsetY = (dragOffsetY + available.y * resistance).coerceAtLeast(0f)
-                    return Offset(0f, available.y)
+                    if (morphController != null) {
+                        val deltaProgress = -available.y / dragSpanPx
+                        val nextP = (morphController.progress + deltaProgress).coerceIn(0f, 1f)
+                        morphController.seekToProgress(nextP)
+                        return Offset(0f, available.y)
+                    } else {
+                        val resistance = (1f - (dragOffsetY / 1600f)).coerceIn(0.4f, 1f)
+                        dragOffsetY = (dragOffsetY + available.y * resistance).coerceAtLeast(0f)
+                        return Offset(0f, available.y)
+                    }
                 }
                 return Offset.Zero
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
+                if (morphController != null && morphController.isGestureActive.value) {
+                    val velocityProgressPerSec = -available.y / dragSpanPx
+                    val shouldExpand = PlayerMorphCurves.shouldExpandOnRelease(
+                        morphController.progress,
+                        velocityProgressPerSec,
+                    )
+                    if (!shouldExpand) {
+                        onDismiss()
+                        morphController.animateTo(false, velocityProgressPerSec)
+                    } else {
+                        morphController.animateTo(true, velocityProgressPerSec)
+                    }
+                    return available
+                }
                 if (dragOffsetY > dismissThreshold || (dragOffsetY > 40f && available.y > 1000f)) {
                     onDismiss()
                 }
@@ -175,7 +205,7 @@ fun NowPlayingScreen(
         }
     }
 
-    val isDragging = animatedOffsetY > 0.5f
+    val isDragging = morphController == null && animatedOffsetY > 0.5f
     val dragProgress = if (isDragging) (animatedOffsetY / (dismissThreshold * 2.5f)).coerceIn(0f, 1f) else 0f
     val currentCorner = (32 * dragProgress).dp
     val currentScale = 1f - (dragProgress * 0.08f)
@@ -187,8 +217,8 @@ fun NowPlayingScreen(
                 .background(if (isDragging) Color.Black.copy(alpha = (1f - dragProgress * 0.5f).coerceIn(0f, 1f)) else Color.Black)
                 .nestedScroll(nestedScrollConnection)
                 .graphicsLayer {
-                    translationY = animatedOffsetY.coerceAtLeast(0f)
                     if (isDragging) {
+                        translationY = animatedOffsetY.coerceAtLeast(0f)
                         scaleX = currentScale
                         scaleY = currentScale
                         clip = true

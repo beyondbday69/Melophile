@@ -284,6 +284,7 @@ internal fun ExpressiveArtworkCardPage(
             // layout slot occupied — Classic's exact approach, so nothing below moves.
             val morphProgress = LocalNowPlayingMorphProgress.current
             val artworkBoundsHolder = LocalNowPlayingArtworkBounds.current
+            val fullBounds = com.maxrave.simpmusic.ui.screen.player.LocalPlayerFullBounds.current
             Box(
                 modifier =
                     Modifier
@@ -297,7 +298,9 @@ internal fun ExpressiveArtworkCardPage(
                         .background(colorScheme.surfaceContainer)
                         .onGloballyPositioned { coordinates ->
                             if (isCurrentArtworkPage) {
-                                artworkBoundsHolder?.value = coordinates.boundsInRoot()
+                                val rect = coordinates.boundsInRoot()
+                                artworkBoundsHolder?.value = rect
+                                fullBounds?.art = rect
                             }
                         },
             ) {

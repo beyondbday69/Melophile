@@ -104,6 +104,9 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import com.maxrave.simpmusic.ui.screen.player.LocalPlayerMiniBounds
+import com.maxrave.simpmusic.ui.screen.player.LocalPlayerMorphController
+import com.maxrave.simpmusic.ui.screen.player.PlayerMorphCurves
 import com.maxrave.simpmusic.ui.screen.player.content.LocalNowPlayingMorphProgress
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -232,6 +235,8 @@ fun MiniPlayer(
     val offsetX = remember { Animatable(initialValue = 0f) }
     val offsetY = remember { Animatable(0f) }
     val morphProgress = LocalNowPlayingMorphProgress.current
+    val morphController = LocalPlayerMorphController.current
+    val miniBounds = LocalPlayerMiniBounds.current
 
     var loading by rememberSaveable {
         mutableStateOf(true)
@@ -400,6 +405,19 @@ fun MiniPlayer(
                 label = "miniPlayerMainPillPressScale",
             )
 
+            val cardSurfaceColor = MaterialTheme.colorScheme.surfaceContainer
+            LaunchedEffect(cardSurfaceColor, sliceContainerColor, sliceContentColor, sliceCutCorner, textColor, isLandscape) {
+                if (!isLandscape && miniBounds != null) {
+                    miniBounds.cardColor = cardSurfaceColor
+                    miniBounds.playColor = sliceContainerColor
+                    miniBounds.playContentColor = sliceContentColor
+                    miniBounds.playCornerStart = sliceCutCorner
+                    miniBounds.playCornerEnd = 29.dp
+                    miniBounds.heartTint = textColor
+                    miniBounds.titleColor = textColor
+                }
+            }
+
             Row(
                 modifier =
                     Modifier
@@ -407,10 +425,10 @@ fun MiniPlayer(
                         .height(58.dp)
                         .offset { IntOffset(0, offsetY.value.roundToInt()) }
                         .graphicsLayer {
-                            // Smooth continuous fade-out in portrait: 1.0 at rest, 0.0 at 0.15 progress.
+                            // Zero-duplicate handoff in portrait: visible only at rest (p <= 0.001f).
                             // In landscape, visibility and motion are handled by AppMiniPlayer's AnimatedVisibility.
                             val progress = morphProgress.value
-                            alpha = if (isLandscape || progress <= 0.001f) 1f else (1f - (progress / 0.15f)).coerceIn(0f, 1f)
+                            alpha = if (isLandscape || PlayerMorphCurves.isMiniRest(progress)) 1f else 0f
                         },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(animatedSpacing),
@@ -424,13 +442,18 @@ fun MiniPlayer(
                             topEnd = mainPillEndCorner,
                             bottomEnd = mainPillEndCorner,
                         ),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    color = cardSurfaceColor,
                     shadowElevation = 0.dp,
                     tonalElevation = 0.dp,
                     modifier =
                         Modifier
                             .weight(1f)
-                            .height(58.dp),
+                            .height(58.dp)
+                            .onGloballyPositioned { coordinates ->
+                                if (!isLandscape) {
+                                    miniBounds?.card = coordinates.boundsInRoot()
+                                }
+                            },
                 ) {
                     Box(
                         modifier =
@@ -452,13 +475,41 @@ fun MiniPlayer(
                                         }
                                     },
                                 )
-                                .pointerInput(Unit) {
+                                .pointerInput(isLandscape, morphController) {
+                                    var isExpandingDrag = false
+                                    var dragStartProgress = 0f
+                                    var lastDelta = 0f
+                                    var lastVelocity = 0f
+                                    val dragSpanPx = (size.height * 9f).coerceAtLeast(360f)
+                                    var accumulatedUp = 0f
+                                    var lastTimeNanos = 0L
+
                                     detectVerticalDragGestures(
                                         onDragStart = {
                                             userInteractionCount++
+                                            isExpandingDrag = false
+                                            dragStartProgress = morphController?.progress ?: 0f
+                                            accumulatedUp = 0f
+                                            lastDelta = 0f
+                                            lastVelocity = 0f
+                                            lastTimeNanos = 0L
                                         },
                                         onVerticalDrag = { change: PointerInputChange, dragAmount: Float ->
-                                            if (offsetY.value + dragAmount > 0f) {
+                                            val nowNanos = change.uptimeMillis * 1_000_000L
+                                            if (lastTimeNanos != 0L && nowNanos > lastTimeNanos) {
+                                                val dtSec = ((nowNanos - lastTimeNanos) / 1_000_000_000f).coerceAtLeast(0.008f)
+                                                lastVelocity = (-dragAmount / dragSpanPx) / dtSec
+                                            }
+                                            lastTimeNanos = nowNanos
+                                            lastDelta = dragAmount
+
+                                            if (!isLandscape && morphController != null && (isExpandingDrag || dragAmount < 0f || morphController.progress > 0.001f)) {
+                                                isExpandingDrag = true
+                                                change.consume()
+                                                accumulatedUp -= dragAmount
+                                                val nextP = (dragStartProgress + accumulatedUp / dragSpanPx).coerceIn(0f, 1f)
+                                                morphController.seekToProgress(nextP)
+                                            } else if (offsetY.value + dragAmount > 0f) {
                                                 change.consume()
                                                 coroutineScope.launch {
                                                     val current = offsetY.value
@@ -468,6 +519,16 @@ fun MiniPlayer(
                                             }
                                         },
                                         onDragCancel = {
+                                            if (isExpandingDrag && morphController != null) {
+                                                val shouldExpand = PlayerMorphCurves.shouldExpandOnRelease(morphController.progress, 0f)
+                                                if (shouldExpand) {
+                                                    onClick()
+                                                    morphController.animateTo(true, 0f)
+                                                } else {
+                                                    morphController.animateTo(false, 0f)
+                                                }
+                                            }
+                                            isExpandingDrag = false
                                             coroutineScope.launch {
                                                 offsetY.animateTo(
                                                     targetValue = 0f,
@@ -476,15 +537,26 @@ fun MiniPlayer(
                                             }
                                         },
                                         onDragEnd = {
-                                            coroutineScope.launch {
-                                                if (offsetY.value > 70f) {
-                                                    onClose()
+                                            if (isExpandingDrag && morphController != null) {
+                                                val shouldExpand = PlayerMorphCurves.shouldExpandOnRelease(morphController.progress, lastVelocity)
+                                                if (shouldExpand) {
+                                                    onClick()
+                                                    morphController.animateTo(true, lastVelocity)
+                                                } else {
+                                                    morphController.animateTo(false, lastVelocity)
                                                 }
-                                                offsetY.animateTo(
-                                                    targetValue = 0f,
-                                                    animationSpec = motionScheme.defaultSpatialSpec(),
-                                                )
+                                            } else {
+                                                coroutineScope.launch {
+                                                    if (offsetY.value > 70f) {
+                                                        onClose()
+                                                    }
+                                                    offsetY.animateTo(
+                                                        targetValue = 0f,
+                                                        animationSpec = motionScheme.defaultSpatialSpec(),
+                                                    )
+                                                }
                                             }
+                                            isExpandingDrag = false
                                         },
                                     )
                                 },
@@ -562,7 +634,11 @@ fun MiniPlayer(
                                             .size(28.dp)
                                             .clip(CircleShape)
                                             .onGloballyPositioned { coordinates ->
-                                                onArtworkPositioned?.invoke(coordinates.boundsInRoot())
+                                                val rect = coordinates.boundsInRoot()
+                                                onArtworkPositioned?.invoke(rect)
+                                                if (!isLandscape) {
+                                                    miniBounds?.art = rect
+                                                }
                                             },
                                 )
                             }
@@ -673,6 +749,11 @@ fun MiniPlayer(
                                                             Modifier
                                                                 .fillMaxWidth()
                                                                 .wrapContentHeight(Alignment.CenterVertically)
+                                                                .onGloballyPositioned { coordinates ->
+                                                                    if (!isLandscape) {
+                                                                        miniBounds?.title = coordinates.boundsInRoot()
+                                                                    }
+                                                                }
                                                                 .basicMarquee(
                                                                     iterations = Int.MAX_VALUE,
                                                                     animationMode = MarqueeAnimationMode.Immediately,
@@ -684,7 +765,12 @@ fun MiniPlayer(
                                                                 modifier =
                                                                     Modifier
                                                                         .size(20.dp)
-                                                                        .padding(end = 4.dp),
+                                                                        .padding(end = 4.dp)
+                                                                        .onGloballyPositioned { coordinates ->
+                                                                            if (!isLandscape) {
+                                                                                miniBounds?.badge = coordinates.boundsInRoot()
+                                                                            }
+                                                                        },
                                                             )
                                                         }
                                                         Text(
@@ -696,6 +782,11 @@ fun MiniPlayer(
                                                                 Modifier
                                                                     .weight(1f)
                                                                     .wrapContentHeight(Alignment.CenterVertically)
+                                                                    .onGloballyPositioned { coordinates ->
+                                                                        if (!isLandscape) {
+                                                                            miniBounds?.artist = coordinates.boundsInRoot()
+                                                                        }
+                                                                    }
                                                                     .basicMarquee(
                                                                         iterations = Int.MAX_VALUE,
                                                                         animationMode = MarqueeAnimationMode.Immediately,
@@ -716,6 +807,11 @@ fun MiniPlayer(
                                             .size(36.dp)
                                             .graphicsLayer {
                                                 alpha = contentAlpha
+                                            }
+                                            .onGloballyPositioned { coordinates ->
+                                                if (!isLandscape) {
+                                                    miniBounds?.heart = coordinates.boundsInRoot()
+                                                }
                                             },
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -749,7 +845,12 @@ fun MiniPlayer(
                                 .graphicsLayer {
                                     alpha = contentAlpha
                                 }
-                                .clipToBounds(),
+                                .clipToBounds()
+                                .onGloballyPositioned { coordinates ->
+                                    if (!isLandscape) {
+                                        miniBounds?.play = coordinates.boundsInRoot()
+                                    }
+                                },
                     ) {
                         Box(
                             modifier =

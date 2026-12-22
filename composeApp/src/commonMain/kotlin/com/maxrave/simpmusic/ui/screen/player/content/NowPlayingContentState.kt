@@ -28,7 +28,7 @@ val LocalNowPlayingTextBounds = compositionLocalOf<MutableState<Rect?>?> { null 
 val LocalNowPlayingMorphProgress = compositionLocalOf<State<Float>> { mutableFloatStateOf(1f) }
 
 internal fun restingNowPlayingAlpha(progress: Float): Float =
-    ((progress - 0.85f) / 0.15f).coerceIn(0f, 1f)
+    if (progress >= 0.999f) 1f else 0f
 
 /**
  * Whether the lyrics currently on screen can be rated.

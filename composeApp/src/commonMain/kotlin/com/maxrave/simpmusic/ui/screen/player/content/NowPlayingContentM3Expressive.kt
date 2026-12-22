@@ -203,6 +203,10 @@ internal fun NowPlayingExpressiveTheme(
         LocalAppFontFamily provides googleSans,
     ) {
         MaterialExpressiveTheme(colorScheme = derivedScheme) {
+            val fullBounds = com.maxrave.simpmusic.ui.screen.player.LocalPlayerFullBounds.current
+            LaunchedEffect(derivedScheme.background) {
+                fullBounds?.cardColor = derivedScheme.background
+            }
             content()
         }
     }
@@ -717,6 +721,7 @@ internal fun ExpressiveTrackInfoRow(
 
         val morphProgress = LocalNowPlayingMorphProgress.current
         val textBoundsHolder = LocalNowPlayingTextBounds.current
+        val fullBounds = com.maxrave.simpmusic.ui.screen.player.LocalPlayerFullBounds.current
         Column(
             modifier =
                 Modifier
@@ -742,6 +747,9 @@ internal fun ExpressiveTrackInfoRow(
                     Modifier
                         .fillMaxWidth()
                         .wrapContentHeight(align = Alignment.CenterVertically)
+                        .onGloballyPositioned { coordinates ->
+                            fullBounds?.title = coordinates.boundsInRoot()
+                        }
                         .basicMarquee(
                             iterations = Int.MAX_VALUE,
                             animationMode = MarqueeAnimationMode.Immediately,
@@ -757,7 +765,10 @@ internal fun ExpressiveTrackInfoRow(
                         modifier =
                             Modifier
                                 .size(20.dp)
-                                .padding(end = 4.dp),
+                                .padding(end = 4.dp)
+                                .onGloballyPositioned { coordinates ->
+                                    fullBounds?.badge = coordinates.boundsInRoot()
+                                },
                     )
                 }
                 Text(
@@ -774,6 +785,9 @@ internal fun ExpressiveTrackInfoRow(
                         Modifier
                             .weight(1f)
                             .wrapContentHeight(align = Alignment.CenterVertically)
+                            .onGloballyPositioned { coordinates ->
+                                fullBounds?.artist = coordinates.boundsInRoot()
+                            }
                             .basicMarquee(
                                 iterations = Int.MAX_VALUE,
                                 animationMode = MarqueeAnimationMode.Immediately,
@@ -806,6 +820,12 @@ internal fun ExpressiveTrackInfoRow(
         }
         Spacer(modifier = Modifier.size(8.dp))
         val likeBurst = rememberHeartBurstState()
+        val heartBg = if (state.controllerState.isLiked) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh
+        val heartFg = if (state.controllerState.isLiked) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
+        LaunchedEffect(heartBg, heartFg) {
+            fullBounds?.heartContainerColor = heartBg
+            fullBounds?.heartTint = heartFg
+        }
         FilledIconToggleButton(
             checked = state.controllerState.isLiked,
             onCheckedChange = {
@@ -823,7 +843,14 @@ internal fun ExpressiveTrackInfoRow(
                 ),
             // The burst draws outside the 48dp bounds; the button's own shape clip is internal
             // (on its Surface), so sparks fired from this outer modifier are not trimmed.
-            modifier = Modifier.size(48.dp).heartBurst(likeBurst),
+            modifier =
+                Modifier
+                    .size(48.dp)
+                    .graphicsLayer { alpha = restingNowPlayingAlpha(morphProgress.value) }
+                    .onGloballyPositioned { coordinates ->
+                        fullBounds?.heart = coordinates.boundsInRoot()
+                    }
+                    .heartBurst(likeBurst),
         ) {
             Crossfade(targetState = state.controllerState.isLiked) { liked ->
                 Icon(
@@ -851,11 +878,15 @@ internal fun ColumnScope.ExpressivePlaybackControls(
     val colorScheme = MaterialTheme.colorScheme
     val sharedViewModel = koinInject<SharedViewModel>()
     val waveStyle by sharedViewModel.getWaveStyle().collectAsStateWithLifecycle(SharedViewModel.WAVE_STYLE_EXPRESSIVE)
+    val morphProgress = LocalNowPlayingMorphProgress.current
     Box(
         Modifier
             .padding(
                 top = 15.dp,
             ).padding(horizontal = 20.dp)
+            .graphicsLayer {
+                alpha = com.maxrave.simpmusic.ui.screen.player.PlayerMorphCurves.seekBarAlpha(morphProgress.value)
+            }
             .then(sliderModifier),
     ) {
         WavySeekBar(

@@ -1,11 +1,14 @@
 package com.maxrave.simpmusic
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -26,6 +29,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.graphics.graphicsLayer
 import com.maxrave.simpmusic.expect.BackHandler
+import com.maxrave.simpmusic.expect.PredictiveBackHandler
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -119,15 +123,20 @@ import com.maxrave.simpmusic.ui.navigation.destination.player.FullscreenDestinat
 import com.maxrave.simpmusic.ui.navigation.graph.AppNavigationGraph
 import com.maxrave.simpmusic.ui.screen.MiniPlayer
 import com.maxrave.simpmusic.ui.screen.other.UnofficialBuildScreen
-import com.maxrave.simpmusic.ui.screen.player.MorphingArtworkOverlay
-import com.maxrave.simpmusic.ui.screen.player.MorphingTextOverlay
+import com.maxrave.simpmusic.ui.screen.player.LocalPlayerFullBounds
+import com.maxrave.simpmusic.ui.screen.player.LocalPlayerMiniBounds
+import com.maxrave.simpmusic.ui.screen.player.LocalPlayerMorphController
 import com.maxrave.simpmusic.ui.screen.player.NowPlayingScreen
 import com.maxrave.simpmusic.ui.screen.player.NowPlayingScreenContent
+import com.maxrave.simpmusic.ui.screen.player.PlayerElementBounds
+import com.maxrave.simpmusic.ui.screen.player.PlayerMorphCurves
+import com.maxrave.simpmusic.ui.screen.player.SharedPlayerMorphLayer
 import com.maxrave.simpmusic.ui.screen.player.content.LocalNowPlayingArtworkBounds
 import com.maxrave.simpmusic.ui.screen.player.content.LocalNowPlayingMorphProgress
 import com.maxrave.simpmusic.ui.screen.player.content.LocalNowPlayingTextBounds
 import com.maxrave.simpmusic.ui.screen.player.lerp
 import com.maxrave.simpmusic.ui.screen.player.nowPlayingContentAlpha
+import com.maxrave.simpmusic.ui.screen.player.rememberPlayerMorphController
 import com.maxrave.domain.utils.connectArtists
 import com.maxrave.simpmusic.ui.theme.AppTheme
 import com.maxrave.simpmusic.ui.theme.ForceDarkContent
@@ -215,7 +224,7 @@ fun AppMiniPlayer(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalTime::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalTime::class, ExperimentalFoundationApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun App(
     viewModel: SharedViewModel = koinInject(),
@@ -383,45 +392,34 @@ fun App(
             windowSize.isHeightAtLeastBreakpoint(HEIGHT_DP_MEDIUM_LOWER_BOUND)
     val isTabletLandscape = (isTablet || isDesktopShell) && isLandscapeOrientation
 
-    val morphProgress = remember { Animatable(0f) }
-    val morphProgressState = morphProgress.asState()
-    var isMorphActive by remember { mutableStateOf(false) }
+    val morphController = rememberPlayerMorphController(initialExpanded = false)
+    val morphProgressState = morphController.progressState
+    val miniElementBounds = remember { PlayerElementBounds() }
+    val fullElementBounds = remember { PlayerElementBounds() }
+    val isMorphActive by remember {
+        derivedStateOf {
+            !isTabletLandscape && (isShowNowPlaylistScreen || morphController.progress > 0.001f || morphController.isGestureActive.value)
+        }
+    }
 
     LaunchedEffect(isShowNowPlaylistScreen, isTabletLandscape) {
         when {
             isTabletLandscape -> {
-                morphProgress.snapTo(0f)
-                isMorphActive = false
+                morphController.snapTo(false)
             }
 
             isShowNowPlaylistScreen -> {
-                isMorphActive = true
-                // Give the expensive Now Playing subtree one frame to compose and report its
-                // destination bounds before the visible morph starts.
-                withFrameNanos { }
-                morphProgress.animateTo(
-                    targetValue = 1f,
-                    animationSpec =
-                        spring(
-                            dampingRatio = 0.88f,
-                            stiffness = Spring.StiffnessMediumLow,
-                        ),
-                )
+                // Only trigger spring expand if not already targeting expanded (avoids resetting an active drag settle)
+                if (!morphController.isExpandedTarget.value) {
+                    morphController.expand()
+                }
             }
 
-            isMorphActive -> {
-                morphProgress.animateTo(
-                    targetValue = 0f,
-                    animationSpec =
-                        spring(
-                            dampingRatio = 0.88f,
-                            stiffness = Spring.StiffnessMediumLow,
-                        ),
-                )
-                isMorphActive = false
+            else -> {
+                if (morphController.isExpandedTarget.value || morphController.progress > 0.001f) {
+                    morphController.collapse()
+                }
             }
-
-            else -> morphProgress.snapTo(0f)
         }
     }
 
@@ -479,8 +477,14 @@ fun App(
             LocalNowPlayingMorphProgress provides morphProgressState,
             LocalNowPlayingArtworkBounds provides nowPlayingArtworkBoundsState,
             LocalNowPlayingTextBounds provides nowPlayingTextBoundsState,
+            LocalPlayerMorphController provides morphController,
+            LocalPlayerMiniBounds provides miniElementBounds,
+            LocalPlayerFullBounds provides fullElementBounds,
         ) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
+            SharedTransitionLayout(Modifier.fillMaxSize()) {
+                val playerSharedTransitionScope = this
+                val morphTransition = rememberTransition(morphController.transitionState, label = "PlayerMorphTransition")
+                BoxWithConstraints(Modifier.fillMaxSize()) {
                 val density = LocalDensity.current
                 val screenWidthPx = with(density) { maxWidth.toPx() }
                 val screenHeightPx = with(density) { maxHeight.toPx() }
@@ -565,6 +569,22 @@ fun App(
                         ?: lastKnownMiniPlayerTextBounds
 
                 Scaffold(
+                    modifier =
+                        Modifier.graphicsLayer {
+                            if (!isTabletLandscape) {
+                                val p = morphProgressState.value
+                                if (p > 0.001f) {
+                                    val s = PlayerMorphCurves.behindScale(p)
+                                    scaleX = s
+                                    scaleY = s
+                                    alpha = PlayerMorphCurves.behindAlpha(p)
+                                } else {
+                                    scaleX = 1f
+                                    scaleY = 1f
+                                    alpha = 1f
+                                }
+                            }
+                        },
                     containerColor =
                         if (isDesktopShell) desktopWindow else MaterialTheme.colorScheme.background,
                     bottomBar = {
@@ -814,15 +834,25 @@ fun App(
                 }
 
                 if (isMorphActive && !isTabletLandscape) {
-                    BackHandler(enabled = isShowNowPlaylistScreen) {
-                        isShowNowPlaylistScreen = false
-                    }
+                    PredictiveBackHandler(
+                        enabled = isShowNowPlaylistScreen || morphController.progress > 0.001f,
+                        onProgress = { backProgress ->
+                            morphController.seekToProgress(1f - backProgress)
+                        },
+                        onCancel = {
+                            morphController.expand()
+                        },
+                        onBack = {
+                            isShowNowPlaylistScreen = false
+                            morphController.collapse()
+                        },
+                    )
                     ForceDarkContent {
                         if (isTablet) {
                             Box(
                                 Modifier
                                     .fillMaxSize()
-                                    .graphicsLayer { alpha = nowPlayingContentAlpha(morphProgress.value) }
+                                    .graphicsLayer { alpha = PlayerMorphCurves.fullControlsProgress(morphProgressState.value) }
                                     .background(Color.Black.copy(alpha = 0.55f))
                                     .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
@@ -836,7 +866,9 @@ fun App(
                                         .fillMaxHeight()
                                         .widthIn(max = 600.dp)
                                         .graphicsLayer {
-                                            val progress = morphProgress.value.coerceIn(0f, 1f)
+                                            val progress = morphProgressState.value.coerceIn(0f, 1f)
+                                            val f = PlayerMorphCurves.fullControlsProgress(progress)
+                                            translationY = (1f - f) * 24.dp.toPx()
                                             clip = true
                                             shape = RoundedCornerShape(lerp(28f, 16f, progress).dp)
                                         }
@@ -858,10 +890,12 @@ fun App(
                                 Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {
-                                        val progress = morphProgress.value.coerceIn(0f, 1f)
-                                        alpha = nowPlayingContentAlpha(progress)
+                                        val progress = morphProgressState.value
+                                        val f = PlayerMorphCurves.fullControlsProgress(progress)
+                                        alpha = f
+                                        translationY = (1f - f) * 24.dp.toPx()
                                         clip = true
-                                        shape = RoundedCornerShape(lerp(28f, 0f, progress).dp)
+                                        shape = RoundedCornerShape(lerp(28f, 0f, progress.coerceIn(0f, 1f)).dp)
                                     },
                             ) {
                                 NowPlayingScreen(
@@ -1030,12 +1064,6 @@ fun App(
                     nowPlayingDataState.value?.songEntity?.thumbnails
                         ?: nowPlayingDataState.value?.mediaItem?.metadata?.artworkUri
                 if (!isTabletLandscape) {
-                    MorphingArtworkOverlay(
-                        artworkUrl = currentArtworkUrl,
-                        progress = morphProgressState,
-                        fromBounds = sourceArtworkBounds,
-                        toBounds = targetArtworkBounds,
-                    )
                     val currentSong = nowPlayingDataState.value?.songEntity
                     val currentTitle =
                         currentSong?.title
@@ -1044,14 +1072,44 @@ fun App(
                         currentSong?.artistName?.connectArtists()
                             ?: nowPlayingDataState.value?.mediaItem?.metadata?.artist?.toString()
                     val isExplicit = currentSong?.isExplicit == true
-                    MorphingTextOverlay(
+                    val controllerSnapshot by viewModel.controllerState.collectAsStateWithLifecycle()
+                    val timelineSnapshot = viewModel.timeline.collectAsStateWithLifecycle()
+                    val trackProgressState = remember {
+                        derivedStateOf {
+                            val tl = timelineSnapshot.value
+                            if (tl.total > 0L && tl.current >= 0L) {
+                                (tl.current.toFloat() / tl.total.toFloat()).coerceIn(0f, 1f)
+                            } else {
+                                0f
+                            }
+                        }
+                    }
+                    SharedPlayerMorphLayer(
+                        progress = morphProgressState,
+                        miniBounds = miniElementBounds,
+                        fullBounds = fullElementBounds,
+                        artworkUrl = currentArtworkUrl,
                         title = currentTitle,
                         artist = currentArtist,
                         isExplicit = isExplicit,
-                        progress = morphProgressState,
-                        fromBounds = sourceTextBounds,
-                        toBounds = targetTextBounds,
+                        isLiked = controllerSnapshot.isLiked,
+                        isPlaying = controllerSnapshot.isPlaying,
+                        trackProgress = trackProgressState,
+                        screenWidthPx = screenWidthPx,
+                        screenHeightPx = screenHeightPx,
+                        defaultCardStartColor = MaterialTheme.colorScheme.surfaceContainer,
+                        defaultCardEndColor = Color(0xFF121212),
+                        defaultPlayStartColor = if (!controllerSnapshot.isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
+                        defaultPlayEndColor = MaterialTheme.colorScheme.primary,
+                        defaultPlayStartContentColor = if (!controllerSnapshot.isPlaying) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                        defaultPlayEndContentColor = MaterialTheme.colorScheme.onPrimary,
+                        defaultHeartStartTint = MaterialTheme.colorScheme.onSurface,
+                        defaultHeartEndTint = Color.White,
+                        defaultRingColor = MaterialTheme.colorScheme.primary,
+                        defaultRingTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        sharedTransitionScope = playerSharedTransitionScope,
                     )
+                }
                 }
             }
         }

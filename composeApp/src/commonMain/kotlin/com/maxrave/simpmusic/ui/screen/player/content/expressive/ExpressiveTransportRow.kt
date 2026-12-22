@@ -26,7 +26,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import com.maxrave.domain.mediaservice.handler.ControlState
 import com.maxrave.domain.mediaservice.handler.RepeatState
@@ -156,6 +159,12 @@ fun ExpressiveTransportRow(
             }
         }
         // Play / Pause — primary container, corner radius morphs with playback state.
+        val morphProgress = com.maxrave.simpmusic.ui.screen.player.content.LocalNowPlayingMorphProgress.current
+        val fullBounds = com.maxrave.simpmusic.ui.screen.player.LocalPlayerFullBounds.current
+        androidx.compose.runtime.LaunchedEffect(colorScheme.primary, colorScheme.onPrimary) {
+            fullBounds?.playColor = colorScheme.primary
+            fullBounds?.playContentColor = colorScheme.onPrimary
+        }
         Surface(
             onClick = {
                 if (!loading) {
@@ -168,7 +177,13 @@ fun ExpressiveTransportRow(
             modifier =
                 Modifier
                     .weight(playWeight)
-                    .fillMaxHeight(),
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        alpha = if (morphProgress.value >= 0.999f) 1f else 0f
+                    }
+                    .onGloballyPositioned { coordinates ->
+                        fullBounds?.play = coordinates.boundsInRoot()
+                    },
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                 Crossfade(

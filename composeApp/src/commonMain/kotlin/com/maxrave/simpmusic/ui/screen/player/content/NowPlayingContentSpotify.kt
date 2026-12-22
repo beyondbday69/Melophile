@@ -509,6 +509,7 @@ fun NowPlayingContentSpotify(
                             )
                             val morphProgress = LocalNowPlayingMorphProgress.current
                             val artworkBoundsHolder = LocalNowPlayingArtworkBounds.current
+                            val fullBounds = com.maxrave.simpmusic.ui.screen.player.LocalPlayerFullBounds.current
                             Box(
                                 modifier =
                                     Modifier
@@ -520,7 +521,9 @@ fun NowPlayingContentSpotify(
                                         .aspectRatio(1f)
                                         .onGloballyPositioned { coordinates ->
                                             if (isCurrentArtworkPage) {
-                                                artworkBoundsHolder?.value = coordinates.boundsInRoot()
+                                                val rect = coordinates.boundsInRoot()
+                                                artworkBoundsHolder?.value = rect
+                                                fullBounds?.art = rect
                                             }
                                         },
                             ) {
@@ -1726,6 +1729,7 @@ internal fun NowPlayingTrackInfoRow(
 
         val morphProgress = LocalNowPlayingMorphProgress.current
         val textBoundsHolder = LocalNowPlayingTextBounds.current
+        val fullBounds = com.maxrave.simpmusic.ui.screen.player.LocalPlayerFullBounds.current
         Column(
             modifier =
                 Modifier
@@ -1744,6 +1748,9 @@ internal fun NowPlayingTrackInfoRow(
                     Modifier
                         .fillMaxWidth()
                         .wrapContentHeight(align = Alignment.CenterVertically)
+                        .onGloballyPositioned { coordinates ->
+                            fullBounds?.title = coordinates.boundsInRoot()
+                        }
                         .basicMarquee(
                             iterations = Int.MAX_VALUE,
                             animationMode = MarqueeAnimationMode.Immediately,
@@ -1761,7 +1768,10 @@ internal fun NowPlayingTrackInfoRow(
                                 Modifier
                                     .size(20.dp)
                                     .padding(end = 4.dp)
-                                    .weight(1f),
+                                    .weight(1f)
+                                    .onGloballyPositioned { coordinates ->
+                                        fullBounds?.badge = coordinates.boundsInRoot()
+                                    },
                         )
                     }
                 }

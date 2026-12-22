@@ -9,3 +9,13 @@ actual fun BackHandler(
 ) {
     // iOS has no system back button
 }
+
+@Composable
+actual fun PredictiveBackHandler(
+    enabled: Boolean,
+    onProgress: (Float) -> Unit,
+    onCancel: () -> Unit,
+    onBack: () -> Unit,
+) {
+    // iOS has no Android-style predictive back gesture
+}
