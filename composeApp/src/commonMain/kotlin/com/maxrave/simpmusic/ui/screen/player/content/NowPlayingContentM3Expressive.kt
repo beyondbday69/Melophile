@@ -743,10 +743,9 @@ internal fun ExpressiveTrackInfoRow(
             Text(
                 text = state.screenData.nowPlayingTitle,
                 style =
-                    typo().titleLarge.copy(
+                    typo().titleSmall.copy(
                         fontSize = 22.sp,
-                        fontFamily = displayFont,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.SemiBold,
                         letterSpacing = (-0.3f).sp,
                         lineHeight = 28.sp,
                     ),
@@ -783,9 +782,9 @@ internal fun ExpressiveTrackInfoRow(
                 Text(
                     text = state.screenData.artistName,
                     style =
-                        typo().titleSmall.copy(
+                        typo().bodySmall.copy(
                             fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.Normal,
                             letterSpacing = 0.1f.sp,
                             color = Color.White.copy(alpha = 0.8f),
                         ),

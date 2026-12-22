@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -378,20 +379,21 @@ fun SharedPlayerMorphLayer(
                 right = fallbackArtistTo.left + with(density) { 16.dp.toPx() },
                 bottom = fallbackArtistTo.top + with(density) { 17.dp.toPx() },
             )
-            val badgeBasePx = with(density) { 16.dp.toPx() }
+            val badgeBasePx = with(density) { 20.dp.toPx() }
             ExplicitBadge(
                 modifier = Modifier
-                    .size(16.dp)
+                    .size(20.dp)
                     .graphicsLayer {
                         val p = progress.value
                         val targetW = lerp(badgeFrom.width.coerceAtLeast(1f), badgeTo.width.coerceAtLeast(1f), p)
-                        val scale = (targetW / badgeBasePx).coerceIn(0.75f, 1.5f)
+                        val scale = (targetW / badgeBasePx).coerceIn(0.8f, 1.3f)
                         transformOrigin = TransformOrigin(0f, 0f)
                         translationX = lerp(badgeFrom.left, badgeTo.left, p)
                         translationY = lerp(badgeFrom.top, badgeTo.top, p)
                         scaleX = scale
                         scaleY = scale
-                    },
+                    }
+                    .padding(end = 4.dp),
             )
         }
 
