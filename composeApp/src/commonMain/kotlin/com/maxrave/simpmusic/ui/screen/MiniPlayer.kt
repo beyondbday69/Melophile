@@ -280,13 +280,22 @@ fun MiniPlayer(
     var isCollapsed by rememberSaveable { mutableStateOf(false) }
     var userInteractionCount by remember { mutableStateOf(0) }
 
+    val isPlayerExpandedOrMorphing =
+        !isLandscape && (morphController?.isExpandedTarget?.value == true || !PlayerMorphCurves.isMiniRest(morphProgress.value))
+
     LaunchedEffect(songEntity?.videoId) {
         // Automatically expand when a new track starts playing
         isCollapsed = false
     }
 
-    LaunchedEffect(songEntity?.videoId, isCollapsed, userInteractionCount) {
-        if (!isCollapsed) {
+    LaunchedEffect(isPlayerExpandedOrMorphing) {
+        if (isPlayerExpandedOrMorphing) {
+            isCollapsed = false
+        }
+    }
+
+    LaunchedEffect(songEntity?.videoId, isCollapsed, userInteractionCount, isPlayerExpandedOrMorphing) {
+        if (!isCollapsed && !isPlayerExpandedOrMorphing) {
             delay(5000)
             isCollapsed = true
         }
@@ -450,7 +459,7 @@ fun MiniPlayer(
                             .weight(1f)
                             .height(58.dp)
                             .onGloballyPositioned { coordinates ->
-                                if (!isLandscape) {
+                                if (!isLandscape && !isCollapsed && PlayerMorphCurves.isMiniRest(morphProgress.value)) {
                                     miniBounds?.card = coordinates.boundsInRoot()
                                 }
                             },
@@ -636,7 +645,7 @@ fun MiniPlayer(
                                             .onGloballyPositioned { coordinates ->
                                                 val rect = coordinates.boundsInRoot()
                                                 onArtworkPositioned?.invoke(rect)
-                                                if (!isLandscape) {
+                                                if (!isLandscape && !isCollapsed && PlayerMorphCurves.isMiniRest(morphProgress.value)) {
                                                     miniBounds?.art = rect
                                                 }
                                             },
@@ -750,7 +759,7 @@ fun MiniPlayer(
                                                                 .fillMaxWidth()
                                                                 .wrapContentHeight(Alignment.CenterVertically)
                                                                 .onGloballyPositioned { coordinates ->
-                                                                    if (!isLandscape) {
+                                                                    if (!isLandscape && !isCollapsed && PlayerMorphCurves.isMiniRest(morphProgress.value)) {
                                                                         miniBounds?.title = coordinates.boundsInRoot()
                                                                     }
                                                                 }
@@ -767,7 +776,7 @@ fun MiniPlayer(
                                                                         .size(20.dp)
                                                                         .padding(end = 4.dp)
                                                                         .onGloballyPositioned { coordinates ->
-                                                                            if (!isLandscape) {
+                                                                            if (!isLandscape && !isCollapsed && PlayerMorphCurves.isMiniRest(morphProgress.value)) {
                                                                                 miniBounds?.badge = coordinates.boundsInRoot()
                                                                             }
                                                                         },
@@ -783,7 +792,7 @@ fun MiniPlayer(
                                                                     .weight(1f)
                                                                     .wrapContentHeight(Alignment.CenterVertically)
                                                                     .onGloballyPositioned { coordinates ->
-                                                                        if (!isLandscape) {
+                                                                        if (!isLandscape && !isCollapsed && PlayerMorphCurves.isMiniRest(morphProgress.value)) {
                                                                             miniBounds?.artist = coordinates.boundsInRoot()
                                                                         }
                                                                     }
@@ -809,7 +818,7 @@ fun MiniPlayer(
                                                 alpha = contentAlpha
                                             }
                                             .onGloballyPositioned { coordinates ->
-                                                if (!isLandscape) {
+                                                if (!isLandscape && !isCollapsed && PlayerMorphCurves.isMiniRest(morphProgress.value)) {
                                                     miniBounds?.heart = coordinates.boundsInRoot()
                                                 }
                                             },
@@ -847,7 +856,11 @@ fun MiniPlayer(
                                 }
                                 .clipToBounds()
                                 .onGloballyPositioned { coordinates ->
-                                    if (!isLandscape) {
+                                    if (!isLandscape &&
+                                        !isCollapsed &&
+                                        animatedSliceWidth >= sliceBaseWidth - 1.dp &&
+                                        PlayerMorphCurves.isMiniRest(morphProgress.value)
+                                    ) {
                                         miniBounds?.play = coordinates.boundsInRoot()
                                     }
                                 },
