@@ -456,34 +456,25 @@ fun SharedPlayerMorphLayer(
             )
         }
 
-        // 8. Shared Play/Pause Pill (position, size, asymmetric corners, fill color, icon color)
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .layout { measurable, _ ->
-                    val p = progress.value
-                    val w = lerp(fallbackPlayFrom.width, fallbackPlayTo.width, p).coerceAtLeast(1f).roundToInt()
-                    val h = lerp(fallbackPlayFrom.height, fallbackPlayTo.height, p).coerceAtLeast(1f).roundToInt()
-                    val x = lerp(fallbackPlayFrom.left, fallbackPlayTo.left, p).roundToInt()
-                    val y = lerp(fallbackPlayFrom.top, fallbackPlayTo.top, p).roundToInt()
-                    val placeable = measurable.measure(Constraints.fixed(w, h))
-                    layout(screenWidthPx.roundToInt().coerceAtLeast(1), screenHeightPx.roundToInt().coerceAtLeast(1)) {
-                        placeable.place(x, y)
-                    }
-                },
-        ) {
+        // 8. Shared Play/Pause Pill (sub-pixel Canvas rect + GPU-transformed Icon, zero re-measure jitter, exact 24dp -> 36dp icon)
+        Box(modifier = Modifier.fillMaxSize()) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val q = progress.value.coerceIn(0f, 1f)
+                val p = progress.value
+                val q = p.coerceIn(0f, 1f)
+                val left = lerp(fallbackPlayFrom.left, fallbackPlayTo.left, p)
+                val top = lerp(fallbackPlayFrom.top, fallbackPlayTo.top, p)
+                val width = lerp(fallbackPlayFrom.width, fallbackPlayTo.width, p).coerceAtLeast(1f)
+                val height = lerp(fallbackPlayFrom.height, fallbackPlayTo.height, p).coerceAtLeast(1f)
                 val startR = lerp(miniPlayStartRadiusPx, fullPlayRadiusPx, q).coerceAtLeast(0f)
                 val endR = lerp(miniPlayEndRadiusPx, fullPlayRadiusPx, q).coerceAtLeast(0f)
                 val bg = lerpColor(playStartColor, playEndColor, q)
                 playPath.reset()
                 playPath.addRoundRect(
                     androidx.compose.ui.geometry.RoundRect(
-                        left = 0f,
-                        top = 0f,
-                        right = size.width,
-                        bottom = size.height,
+                        left = left,
+                        top = top,
+                        right = left + width,
+                        bottom = top + height,
                         topLeftCornerRadius = CornerRadius(startR, startR),
                         bottomLeftCornerRadius = CornerRadius(startR, startR),
                         topRightCornerRadius = CornerRadius(endR, endR),
@@ -492,15 +483,25 @@ fun SharedPlayerMorphLayer(
                 )
                 drawPath(path = playPath, color = bg)
             }
+            val iconBasePx = with(density) { 24.dp.toPx() }
             Icon(
                 imageVector = if (isPlaying) SimpIcons.Pause else SimpIcons.PlayArrow,
                 contentDescription = null,
                 tint = lerpColor(playStartContent, playEndContent, progress.value.coerceIn(0f, 1f)),
-                modifier = Modifier.graphicsLayer {
-                    val scale = lerp(1f, 1.35f, progress.value.coerceIn(0f, 1f))
-                    scaleX = scale
-                    scaleY = scale
-                }.size(24.dp),
+                modifier = Modifier
+                    .size(24.dp)
+                    .graphicsLayer {
+                        val p = progress.value
+                        val q = p.coerceIn(0f, 1f)
+                        val cx = lerp(fallbackPlayFrom.center.x, fallbackPlayTo.center.x, p)
+                        val cy = lerp(fallbackPlayFrom.center.y, fallbackPlayTo.center.y, p)
+                        val scale = lerp(1f, 1.5f, q)
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                        translationX = cx - iconBasePx / 2f
+                        translationY = cy - iconBasePx / 2f
+                        scaleX = scale
+                        scaleY = scale
+                    },
             )
         }
     }

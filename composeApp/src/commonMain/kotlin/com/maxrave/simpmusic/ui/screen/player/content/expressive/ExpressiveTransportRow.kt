@@ -165,6 +165,7 @@ fun ExpressiveTransportRow(
             fullBounds?.playColor = colorScheme.primary
             fullBounds?.playContentColor = colorScheme.onPrimary
         }
+        val density = androidx.compose.ui.platform.LocalDensity.current
         Surface(
             onClick = {
                 if (!loading) {
@@ -182,7 +183,13 @@ fun ExpressiveTransportRow(
                         alpha = if (morphProgress.value >= 0.999f) 1f else 0f
                     }
                     .onGloballyPositioned { coordinates ->
-                        fullBounds?.play = coordinates.boundsInRoot()
+                        val offsetPx = with(density) {
+                            com.maxrave.simpmusic.ui.screen.player.PlayerMorphCurves
+                                .fullControlsOffsetDp(morphProgress.value)
+                                .dp
+                                .toPx()
+                        }
+                        fullBounds?.play = coordinates.boundsInRoot().translate(0f, -offsetPx)
                     },
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
