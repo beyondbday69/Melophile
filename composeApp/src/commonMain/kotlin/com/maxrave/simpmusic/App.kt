@@ -130,6 +130,7 @@ import com.maxrave.simpmusic.ui.screen.player.NowPlayingScreen
 import com.maxrave.simpmusic.ui.screen.player.NowPlayingScreenContent
 import com.maxrave.simpmusic.ui.screen.player.PlayerElementBounds
 import com.maxrave.simpmusic.ui.screen.player.PlayerMorphCurves
+import com.maxrave.simpmusic.ui.screen.player.SharedPlayerCardLayer
 import com.maxrave.simpmusic.ui.screen.player.SharedPlayerMorphLayer
 import com.maxrave.simpmusic.ui.screen.player.content.LocalNowPlayingArtworkBounds
 import com.maxrave.simpmusic.ui.screen.player.content.LocalNowPlayingMorphProgress
