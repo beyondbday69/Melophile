@@ -190,7 +190,7 @@ class PlayerMorphController(
                     )
                 }
 
-                if (kotlin.math.abs(target - p) < 0.001f && kotlin.math.abs(v) < 0.005f) {
+                if (kotlin.math.abs(target - p) < 0.0005f && kotlin.math.abs(v) < 0.002f) {
                     break
                 }
             }

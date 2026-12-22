@@ -191,8 +191,9 @@ fun SharedPlayerMorphLayer(
     }
 
     val targetArtCornerPx = with(density) { 28.dp.toPx() }
-    val ringOffsetPx = with(density) { 8.dp.toPx() }
     val ringStrokePx = with(density) { 3.dp.toPx() }
+    // Match MiniPlayer's exact 44dp ring container with 3dp stroke (centerline radius = 20.5dp)
+    val miniRingCenterRadiusPx = with(density) { (44.dp - 3.dp).toPx() / 2f }
     val miniCardStartRadiusPx = with(density) { 29.dp.toPx() }
     val miniCardEndRadiusPx = with(density) { 16.dp.toPx() }
     val miniPlayStartRadiusPx = with(density) { miniBounds.playCornerStart.toPx() }
@@ -210,17 +211,17 @@ fun SharedPlayerMorphLayer(
             },
     ) {
 
-        // 2. Non-shared Progress Ring (follows morphed art, fades out in first 25%)
+        // 2. Non-shared Progress Ring (follows morphed art, fades out in first 25%, exact 44dp mini diameter)
         Canvas(modifier = Modifier.fillMaxSize()) {
             val p = progress.value
             val ringAlpha = PlayerMorphCurves.ringAlpha(p)
             if (ringAlpha > 0.001f) {
-                val size = lerp(fallbackArtFrom.width, fallbackArtTo.width, p).coerceAtLeast(1f)
+                val artSize = lerp(fallbackArtFrom.width, fallbackArtTo.width, p).coerceAtLeast(1f)
                 val ax = lerp(fallbackArtFrom.left, fallbackArtTo.left, p)
                 val ay = lerp(fallbackArtFrom.top, fallbackArtTo.top, p)
-                val cx = ax + size / 2f
-                val cy = ay + size / 2f
-                val radius = size / 2f + ringOffsetPx
+                val cx = ax + artSize / 2f
+                val cy = ay + artSize / 2f
+                val radius = (miniRingCenterRadiusPx + (artSize - fallbackArtFrom.width) / 2f).coerceAtLeast(1f)
                 val sweep = (trackProgress.value.coerceIn(0f, 1f) * 360f)
                 val topLeft = Offset(cx - radius, cy - radius)
                 val diameter = Size(radius * 2f, radius * 2f)
@@ -248,26 +249,37 @@ fun SharedPlayerMorphLayer(
             }
         }
 
-        // 3. Shared Album Art (single AsyncImage, morphs circle -> rounded rect with q*q corner easing)
+        // 3. Shared Album Art (single AsyncImage, GPU sub-pixel scale+translate with q*q corner easing, zero re-measure jitter)
+        val artBaseW = fallbackArtTo.width.coerceAtLeast(1f)
+        val artBaseH = fallbackArtTo.height.coerceAtLeast(1f)
         Box(
             modifier = Modifier
                 .layout { measurable, _ ->
-                    val p = progress.value
-                    val w = lerp(fallbackArtFrom.width, fallbackArtTo.width, p).coerceAtLeast(1f).roundToInt()
-                    val h = lerp(fallbackArtFrom.height, fallbackArtTo.height, p).coerceAtLeast(1f).roundToInt()
-                    val x = lerp(fallbackArtFrom.left, fallbackArtTo.left, p).roundToInt()
-                    val y = lerp(fallbackArtFrom.top, fallbackArtTo.top, p).roundToInt()
-                    val placeable = measurable.measure(Constraints.fixed(w, h))
+                    val placeable = measurable.measure(
+                        Constraints.fixed(
+                            artBaseW.roundToInt().coerceAtLeast(1),
+                            artBaseH.roundToInt().coerceAtLeast(1),
+                        ),
+                    )
                     layout(screenWidthPx.roundToInt().coerceAtLeast(1), screenHeightPx.roundToInt().coerceAtLeast(1)) {
-                        placeable.place(x, y)
+                        placeable.place(0, 0)
                     }
                 }
                 .graphicsLayer {
                     val p = progress.value
                     val w = lerp(fallbackArtFrom.width, fallbackArtTo.width, p).coerceAtLeast(1f)
-                    val radiusPx = PlayerMorphCurves.artCornerRadiusPx(w, targetArtCornerPx, p)
+                    val h = lerp(fallbackArtFrom.height, fallbackArtTo.height, p).coerceAtLeast(1f)
+                    val sx = w / artBaseW
+                    val sy = h / artBaseH
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    translationX = lerp(fallbackArtFrom.left, fallbackArtTo.left, p)
+                    translationY = lerp(fallbackArtFrom.top, fallbackArtTo.top, p)
+                    scaleX = sx
+                    scaleY = sy
+                    val visualRadiusPx = PlayerMorphCurves.artCornerRadiusPx(w, targetArtCornerPx, p)
+                    val unscaledRadiusPx = (visualRadiusPx / sx.coerceAtLeast(0.01f)).coerceAtLeast(0f)
                     clip = true
-                    shape = RoundedCornerShape(with(density) { radiusPx.toDp() })
+                    shape = RoundedCornerShape(with(density) { unscaledRadiusPx.toDp() })
                 },
         ) {
             AsyncImage(
