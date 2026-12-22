@@ -206,7 +206,7 @@ class PlayerMorphController(
         val clamped = newProgress.coerceIn(0f, 1f)
         _progress.floatValue = clamped
         isGestureActive.value = true
-        val targetState = if (clamped >= 0.5f) true else !transitionState.currentState
+        val targetState = !transitionState.currentState
         val fraction = if (targetState) clamped else (1f - clamped)
         activeJob = scope.launch {
             transitionState.seekTo(

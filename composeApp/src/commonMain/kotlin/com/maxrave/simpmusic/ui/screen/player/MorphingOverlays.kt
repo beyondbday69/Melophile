@@ -199,7 +199,6 @@ fun SharedPlayerMorphLayer(
     val miniPlayEndRadiusPx = with(density) { miniBounds.playCornerEnd.toPx() }
     val fullPlayRadiusPx = with(density) { if (isPlaying) 22.dp.toPx() else 34.dp.toPx() }
 
-    val cardPath = remember { Path() }
     val playPath = remember { Path() }
 
     Box(
@@ -210,50 +209,6 @@ fun SharedPlayerMorphLayer(
                 alpha = if (PlayerMorphCurves.isMorphing(progress.value)) 1f else 0f
             },
     ) {
-        // 1. Shared Card Background (asymmetric corners -> 0dp, color morph)
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(
-                    if (sharedTransitionScope != null && animatedVisibilityScope != null) {
-                        with(sharedTransitionScope) {
-                            Modifier.sharedElement(
-                                sharedContentState = rememberSharedContentState(PlayerSharedKeys.CARD),
-                                animatedVisibilityScope = animatedVisibilityScope,
-                            )
-                        }
-                    } else {
-                        Modifier
-                    },
-                ),
-        ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val p = progress.value
-                val q = p.coerceIn(0f, 1f)
-                val left = lerp(fallbackCardFrom.left, fallbackCardTo.left, p)
-                val top = lerp(fallbackCardFrom.top, fallbackCardTo.top, p)
-                val width = lerp(fallbackCardFrom.width, fallbackCardTo.width, p).coerceAtLeast(1f)
-                val height = lerp(fallbackCardFrom.height, fallbackCardTo.height, p).coerceAtLeast(1f)
-                val startR = lerp(miniCardStartRadiusPx, 0f, q).coerceAtLeast(0f)
-                val endR = lerp(miniCardEndRadiusPx, 0f, q).coerceAtLeast(0f)
-                val color = lerpColor(cardStartColor, cardEndColor, q)
-
-                cardPath.reset()
-                cardPath.addRoundRect(
-                    androidx.compose.ui.geometry.RoundRect(
-                        left = left,
-                        top = top,
-                        right = left + width,
-                        bottom = top + height,
-                        topLeftCornerRadius = CornerRadius(startR, startR),
-                        bottomLeftCornerRadius = CornerRadius(startR, startR),
-                        topRightCornerRadius = CornerRadius(endR, endR),
-                        bottomRightCornerRadius = CornerRadius(endR, endR),
-                    ),
-                )
-                drawPath(path = cardPath, color = color)
-            }
-        }
 
         // 2. Non-shared Progress Ring (follows morphed art, fades out in first 25%)
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -503,6 +458,86 @@ fun SharedPlayerMorphLayer(
                     scaleY = scale
                 }.size(24.dp),
             )
+        }
+    }
+}
+
+/**
+ * Expanding card background layer rendered strictly BEHIND [NowPlayingScreen] while 0 < p < 1,
+ * so full-only controls (header, down button, seek bar, prev/next, action row) visibly fade in
+ * and slide up on top of it during the last 45%.
+ */
+@Composable
+fun SharedPlayerCardLayer(
+    progress: State<Float>,
+    miniBounds: PlayerElementBounds,
+    fullBounds: PlayerElementBounds,
+    screenWidthPx: Float,
+    screenHeightPx: Float,
+    defaultCardStartColor: Color,
+    defaultCardEndColor: Color,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val fallbackCardFrom = miniBounds.card ?: Rect(
+        left = with(density) { 11.dp.toPx() },
+        top = screenHeightPx - with(density) { 130.dp.toPx() },
+        right = screenWidthPx - with(density) { 74.dp.toPx() },
+        bottom = screenHeightPx - with(density) { 72.dp.toPx() },
+    )
+    val fallbackCardTo = fullBounds.card ?: Rect(0f, 0f, screenWidthPx, screenHeightPx)
+    val cardStartColor = if (miniBounds.cardColor != Color.Unspecified) miniBounds.cardColor else defaultCardStartColor
+    val cardEndColor = if (fullBounds.cardColor != Color.Unspecified) fullBounds.cardColor else defaultCardEndColor
+    val miniCardStartRadiusPx = with(density) { 29.dp.toPx() }
+    val miniCardEndRadiusPx = with(density) { 16.dp.toPx() }
+    val cardPath = remember { Path() }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                alpha = if (PlayerMorphCurves.isMorphing(progress.value)) 1f else 0f
+            }
+            .then(
+                if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+                    with(sharedTransitionScope) {
+                        Modifier.sharedElement(
+                            sharedContentState = rememberSharedContentState(PlayerSharedKeys.CARD),
+                            animatedVisibilityScope = animatedVisibilityScope,
+                        )
+                    }
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val p = progress.value
+            val q = p.coerceIn(0f, 1f)
+            val left = lerp(fallbackCardFrom.left, fallbackCardTo.left, p)
+            val top = lerp(fallbackCardFrom.top, fallbackCardTo.top, p)
+            val width = lerp(fallbackCardFrom.width, fallbackCardTo.width, p).coerceAtLeast(1f)
+            val height = lerp(fallbackCardFrom.height, fallbackCardTo.height, p).coerceAtLeast(1f)
+            val startR = lerp(miniCardStartRadiusPx, 0f, q).coerceAtLeast(0f)
+            val endR = lerp(miniCardEndRadiusPx, 0f, q).coerceAtLeast(0f)
+            val color = lerpColor(cardStartColor, cardEndColor, q)
+
+            cardPath.reset()
+            cardPath.addRoundRect(
+                androidx.compose.ui.geometry.RoundRect(
+                    left = left,
+                    top = top,
+                    right = left + width,
+                    bottom = top + height,
+                    topLeftCornerRadius = CornerRadius(startR, startR),
+                    bottomLeftCornerRadius = CornerRadius(startR, startR),
+                    topRightCornerRadius = CornerRadius(endR, endR),
+                    bottomRightCornerRadius = CornerRadius(endR, endR),
+                ),
+            )
+            drawPath(path = cardPath, color = color)
         }
     }
 }

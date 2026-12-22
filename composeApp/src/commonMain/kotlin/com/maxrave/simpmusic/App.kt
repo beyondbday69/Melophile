@@ -569,22 +569,6 @@ fun App(
                         ?: lastKnownMiniPlayerTextBounds
 
                 Scaffold(
-                    modifier =
-                        Modifier.graphicsLayer {
-                            if (!isTabletLandscape) {
-                                val p = morphProgressState.value
-                                if (p > 0.001f) {
-                                    val s = PlayerMorphCurves.behindScale(p)
-                                    scaleX = s
-                                    scaleY = s
-                                    alpha = PlayerMorphCurves.behindAlpha(p)
-                                } else {
-                                    scaleX = 1f
-                                    scaleY = 1f
-                                    alpha = 1f
-                                }
-                            }
-                        },
                     containerColor =
                         if (isDesktopShell) desktopWindow else MaterialTheme.colorScheme.background,
                     bottomBar = {
@@ -658,12 +642,29 @@ fun App(
                                         onArtworkPositioned = { miniPlayerArtworkBoundsState.value = it },
                                         onTextPositioned = { miniPlayerTextBoundsState.value = it },
                                     )
-                                    AppBottomDock(
-                                        navController = navController,
-                                        showAnalyticsTab = showAnalyticsTab,
-                                        reloadDestinationIfNeeded = reloadDestination,
-                                        onItemClick = { isShowNowPlaylistScreen = false },
-                                    )
+                                    Box(
+                                        modifier =
+                                            Modifier.graphicsLayer {
+                                                val p = morphProgressState.value
+                                                if (p > 0.001f) {
+                                                    val s = PlayerMorphCurves.behindScale(p)
+                                                    scaleX = s
+                                                    scaleY = s
+                                                    alpha = PlayerMorphCurves.behindAlpha(p)
+                                                } else {
+                                                    scaleX = 1f
+                                                    scaleY = 1f
+                                                    alpha = 1f
+                                                }
+                                            },
+                                    ) {
+                                        AppBottomDock(
+                                            navController = navController,
+                                            showAnalyticsTab = showAnalyticsTab,
+                                            reloadDestinationIfNeeded = reloadDestination,
+                                            onItemClick = { isShowNowPlaylistScreen = false },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -672,6 +673,21 @@ fun App(
                 Box(
                     Modifier
                         .fillMaxSize()
+                        .graphicsLayer {
+                            if (!isTabletLandscape) {
+                                val p = morphProgressState.value
+                                if (p > 0.001f) {
+                                    val s = PlayerMorphCurves.behindScale(p)
+                                    scaleX = s
+                                    scaleY = s
+                                    alpha = PlayerMorphCurves.behindAlpha(p)
+                                } else {
+                                    scaleX = 1f
+                                    scaleY = 1f
+                                    alpha = 1f
+                                }
+                            }
+                        }
                         .then(
                             if (isLiquidGlassEnabled == TRUE && !isTablet) {
                                 Modifier.layerBackdrop(backdrop)
@@ -831,6 +847,19 @@ fun App(
                             }
                         }
                     }
+                }
+
+                if (!isTabletLandscape && isMorphActive) {
+                    SharedPlayerCardLayer(
+                        progress = morphProgressState,
+                        miniBounds = miniElementBounds,
+                        fullBounds = fullElementBounds,
+                        screenWidthPx = screenWidthPx,
+                        screenHeightPx = screenHeightPx,
+                        defaultCardStartColor = MaterialTheme.colorScheme.surfaceContainer,
+                        defaultCardEndColor = Color(0xFF121212),
+                        sharedTransitionScope = playerSharedTransitionScope,
+                    )
                 }
 
                 if (isMorphActive && !isTabletLandscape) {

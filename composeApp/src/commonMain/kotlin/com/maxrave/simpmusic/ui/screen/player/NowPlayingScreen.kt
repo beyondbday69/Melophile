@@ -210,11 +210,19 @@ fun NowPlayingScreen(
     val currentCorner = (32 * dragProgress).dp
     val currentScale = 1f - (dragProgress * 0.08f)
 
+    val isMorphingNow = morphController != null && !PlayerMorphCurves.isFullRest(morphController.progress)
+
     Box(
         modifier =
             Modifier
                 .fillMaxSize()
-                .background(if (isDragging) Color.Black.copy(alpha = (1f - dragProgress * 0.5f).coerceIn(0f, 1f)) else Color.Black)
+                .background(
+                    when {
+                        isMorphingNow -> Color.Transparent
+                        isDragging -> Color.Black.copy(alpha = (1f - dragProgress * 0.5f).coerceIn(0f, 1f))
+                        else -> Color.Black
+                    },
+                )
                 .nestedScroll(nestedScrollConnection)
                 .graphicsLayer {
                     if (isDragging) {
