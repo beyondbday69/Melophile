@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -15,6 +17,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -213,6 +216,36 @@ fun SearchScreen(
     val focusRequester = remember { FocusRequester() }
 
     var isFocused by rememberSaveable { mutableStateOf(false) }
+    var isPanelOpen by rememberSaveable { mutableStateOf(false) }
+    val panelProgress = remember { Animatable(0f) }
+
+    LaunchedEffect(isFocused, isExpanded, isSearchSubmitted) {
+        if (isFocused || isExpanded || isSearchSubmitted) {
+            isPanelOpen = true
+        }
+    }
+
+    LaunchedEffect(isPanelOpen) {
+        if (isPanelOpen) {
+            // Reference open: 300ms cubic ease-out 1 - (1 - t)^3
+            panelProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 300, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)),
+            )
+        } else {
+            // Reference close: 380ms smoothstep t*t*(3 - 2*t)
+            panelProgress.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 380, easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)),
+            )
+            // Clear query and results only AFTER the panel finishes shrinking
+            if (!isPanelOpen && searchText.isNotEmpty()) {
+                isSearchSubmitted = false
+                isExpanded = false
+                searchText = ""
+            }
+        }
+    }
 
     // The bar floats OVER the content (a Box, not a Column) so there is something behind it to
     // blur — same arrangement HomeScreen uses. Each branch owns a scroll state, hoisted here so
@@ -402,9 +435,29 @@ fun SearchScreen(
         // equal to the bar's measured height to keep its first item clear of it.
         Crossfade(
             targetState = searchUIType,
-            animationSpec = motionScheme.fastEffectsSpec(),
+            animationSpec = tween(durationMillis = 160, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)),
             modifier = Modifier.fillMaxSize(),
         ) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val s = panelProgress.value
+                            if (it == SearchUIType.EMPTY) {
+                                // Dim moods grid behind while search panel is open: 1 - 0.7 * s
+                                alpha = (1f - 0.7f * s).coerceIn(0.3f, 1f)
+                            } else {
+                                // Suggestions/results fade cleanly inside the expanding panel
+                                alpha =
+                                    if (isPanelOpen) {
+                                        ((s - 0.2f) / 0.8f).coerceIn(0f, 1f)
+                                    } else {
+                                        ((s - 0.2f) / 0.65f).coerceIn(0f, 1f)
+                                    }
+                            }
+                        },
+            ) {
             when (it) {
                 SearchUIType.SEARCH_SUGGESTIONS -> {
                     val suggestSongs = remember(searchScreenState.suggestYTItems) {
@@ -1300,26 +1353,22 @@ fun SearchScreen(
                     }
                 }
             }
+            }
         }
         val motionScheme = MaterialTheme.motionScheme
 
-        // Material 3 Expressive SearchBar morphing physics:
-        // Pill (28dp) when idle -> softly rounded (16dp) when focused
+        // Reference search box geometry:
+        // Pill (28dp) when closed -> softly rounded header (20dp) when open, consistent 24dp side inset.
         val searchBarCorner by animateDpAsState(
-            targetValue = if (isFocused) 16.dp else 28.dp,
-            animationSpec = motionScheme.defaultSpatialSpec(),
+            targetValue = if (isPanelOpen) 20.dp else 28.dp,
+            animationSpec = tween(durationMillis = 300, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)),
             label = "searchBarCorner",
         )
-        // Horizontal padding eases in/out: expands outward from 16dp to 8dp on focus
-        val searchBarPaddingHorizontal by animateDpAsState(
-            targetValue = if (isFocused) 8.dp else 16.dp,
-            animationSpec = motionScheme.defaultSpatialSpec(),
-            label = "searchBarPaddingHorizontal",
-        )
+        val searchBarPaddingHorizontal = if (isMobilePortrait) 24.dp else 16.dp
         // M3 tonal container color transition
         val searchBarContainerColor by animateColorAsState(
             targetValue =
-                if (isFocused) {
+                if (isPanelOpen) {
                     MaterialTheme.colorScheme.surfaceContainerHighest
                 } else if (!isContentAtTop) {
                     MaterialTheme.colorScheme.surfaceContainerHigh
@@ -1422,44 +1471,44 @@ fun SearchScreen(
                                 }
                             },
                             leadingIcon = {
-                                AnimatedContent(
-                                    targetState = isFocused,
-                                    transitionSpec = {
-                                        (
-                                            fadeIn(animationSpec = motionScheme.fastEffectsSpec()) +
-                                                scaleIn(animationSpec = motionScheme.fastSpatialSpec(), initialScale = 0.8f)
-                                        ).togetherWith(
-                                            fadeOut(animationSpec = motionScheme.fastEffectsSpec()) +
-                                                scaleOut(animationSpec = motionScheme.fastSpatialSpec(), targetScale = 0.8f)
-                                        )
-                                    },
-                                    label = "search_leading_icon",
-                                ) { focused ->
-                                    if (focused) {
-                                        IconButton(
-                                            onClick = {
-                                                focusManager.clearFocus()
-                                                isExpanded = false
-                                            },
-                                        ) {
-                                            Icon(
-                                                imageVector = SimpIcons.ArrowBackIosNew,
-                                                contentDescription = "Back",
-                                                tint = MaterialTheme.colorScheme.onSurface,
-                                            )
-                                        }
+                                val magAndChevClick: () -> Unit = {
+                                    if (isPanelOpen) {
+                                        isPanelOpen = false
+                                        isExpanded = false
+                                        focusManager.clearFocus()
                                     } else {
-                                        Box(
-                                            modifier = Modifier.size(48.dp),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Icon(
-                                                imageVector = SimpIcons.Search,
-                                                contentDescription = "Search",
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
+                                        focusRequester.requestFocus()
+                                        isPanelOpen = true
                                     }
+                                }
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .size(48.dp)
+                                            .clip(CircleShape)
+                                            .clickable(onClick = magAndChevClick),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = SimpIcons.Search,
+                                        contentDescription = "Search",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier =
+                                            Modifier.graphicsLayer {
+                                                val s = panelProgress.value
+                                                alpha = if (isSearchSubmitted && isPanelOpen) 1f else (1f - s).coerceIn(0f, 1f)
+                                            },
+                                    )
+                                    Icon(
+                                        imageVector = SimpIcons.ArrowBackIosNew,
+                                        contentDescription = "Back",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier =
+                                            Modifier.graphicsLayer {
+                                                val s = panelProgress.value
+                                                alpha = if (isSearchSubmitted && isPanelOpen) 0f else s.coerceIn(0f, 1f)
+                                            },
+                                    )
                                 }
                             },
                             trailingIcon = {
@@ -1477,6 +1526,8 @@ fun SearchScreen(
                                         onClick = {
                                             searchText = ""
                                             isSearchSubmitted = false
+                                            isExpanded = true
+                                            focusRequester.requestFocus()
                                         },
                                     ) {
                                         Icon(
@@ -1500,6 +1551,9 @@ fun SearchScreen(
                             .focusRequester(focusRequester)
                             .onFocusChanged {
                                 isFocused = it.isFocused
+                                if (it.isFocused) {
+                                    isPanelOpen = true
+                                }
                             },
                     shape = RoundedCornerShape(searchBarCorner),
                     colors =
@@ -1516,10 +1570,24 @@ fun SearchScreen(
                 AnimatedVisibility(
                     visible = searchUIType == SearchUIType.SEARCH_RESULTS,
                     enter =
-                        fadeIn(animationSpec = motionScheme.fastEffectsSpec()) +
-                            expandVertically(animationSpec = motionScheme.defaultSpatialSpec()),
+                        fadeIn(
+                            animationSpec =
+                                tween(
+                                    durationMillis = 420,
+                                    delayMillis = 40,
+                                    easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f),
+                                ),
+                        ) +
+                            slideInHorizontally(
+                                animationSpec =
+                                    tween(
+                                        durationMillis = 420,
+                                        delayMillis = 40,
+                                        easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f),
+                                    ),
+                            ) { (it * 0.08f).toInt().coerceAtLeast(32) },
                     exit =
-                        fadeOut(animationSpec = motionScheme.fastEffectsSpec()) +
+                        fadeOut(animationSpec = tween(durationMillis = 160)) +
                             shrinkVertically(animationSpec = motionScheme.defaultSpatialSpec()),
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 ) {
