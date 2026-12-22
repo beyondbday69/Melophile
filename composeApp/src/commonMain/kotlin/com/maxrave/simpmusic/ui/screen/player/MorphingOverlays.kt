@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -71,6 +74,7 @@ import kotlin.math.sin
  *
  * Plus the non-shared mini progress ring following the art and fading out in the first 25%.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SharedPlayerMorphLayer(
     progress: State<Float>,
@@ -95,6 +99,7 @@ fun SharedPlayerMorphLayer(
     defaultHeartEndTint: Color,
     defaultRingColor: Color,
     defaultRingTrackColor: Color,
+    waveStyle: String = com.maxrave.simpmusic.viewModel.SharedViewModel.WAVE_STYLE_EXPRESSIVE,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
     modifier: Modifier = Modifier,
@@ -211,39 +216,66 @@ fun SharedPlayerMorphLayer(
             },
     ) {
 
-        // 2. Non-shared Progress Ring (follows morphed art, fades out in first 25%, exact 44dp mini diameter)
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val p = progress.value
-            val ringAlpha = PlayerMorphCurves.ringAlpha(p)
-            if (ringAlpha > 0.001f) {
-                val artSize = lerp(fallbackArtFrom.width, fallbackArtTo.width, p).coerceAtLeast(1f)
-                val ax = lerp(fallbackArtFrom.left, fallbackArtTo.left, p)
-                val ay = lerp(fallbackArtFrom.top, fallbackArtTo.top, p)
-                val cx = ax + artSize / 2f
-                val cy = ay + artSize / 2f
-                val radius = (miniRingCenterRadiusPx + (artSize - fallbackArtFrom.width) / 2f).coerceAtLeast(1f)
-                val sweep = (trackProgress.value.coerceIn(0f, 1f) * 360f)
-                val topLeft = Offset(cx - radius, cy - radius)
-                val diameter = Size(radius * 2f, radius * 2f)
-
-                drawArc(
-                    color = defaultRingTrackColor.copy(alpha = defaultRingTrackColor.alpha * ringAlpha),
-                    startAngle = -90f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = diameter,
-                    style = Stroke(width = ringStrokePx, cap = StrokeCap.Round),
-                )
-                if (sweep > 0f) {
-                    drawArc(
-                        color = defaultRingColor.copy(alpha = defaultRingColor.alpha * ringAlpha),
-                        startAngle = -90f,
-                        sweepAngle = sweep,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = diameter,
-                        style = Stroke(width = ringStrokePx, cap = StrokeCap.Round),
+        // 2. Non-shared Progress Ring: uses the exact same CircularWavyProgressIndicator / waveStyle
+        // as MiniPlayer so the wave never snaps from flat to wavy when returning to MiniPlayer.
+        val ringStroke = remember(density) {
+            Stroke(width = with(density) { 3.dp.toPx() }, cap = StrokeCap.Round)
+        }
+        val ringBaseSizePx = with(density) { 44.dp.toPx() }
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .graphicsLayer {
+                    val p = progress.value
+                    val ringAlpha = PlayerMorphCurves.ringAlpha(p)
+                    alpha = ringAlpha
+                    if (ringAlpha > 0.001f) {
+                        val artSize = lerp(fallbackArtFrom.width, fallbackArtTo.width, p).coerceAtLeast(1f)
+                        val ax = lerp(fallbackArtFrom.left, fallbackArtTo.left, p)
+                        val ay = lerp(fallbackArtFrom.top, fallbackArtTo.top, p)
+                        val cx = ax + artSize / 2f
+                        val cy = ay + artSize / 2f
+                        val targetDiameter = (miniRingCenterRadiusPx + (artSize - fallbackArtFrom.width) / 2f) * 2f + ringStrokePx
+                        val scale = (targetDiameter / ringBaseSizePx).coerceAtLeast(0.01f)
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                        translationX = cx - ringBaseSizePx / 2f
+                        translationY = cy - ringBaseSizePx / 2f
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                },
+        ) {
+            when (waveStyle) {
+                com.maxrave.simpmusic.viewModel.SharedViewModel.WAVE_STYLE_FLAT -> {
+                    CircularProgressIndicator(
+                        progress = { trackProgress.value },
+                        modifier = Modifier.fillMaxSize(),
+                        color = defaultRingColor,
+                        trackColor = defaultRingTrackColor,
+                        strokeWidth = 3.dp,
+                        strokeCap = StrokeCap.Round,
+                    )
+                }
+                com.maxrave.simpmusic.viewModel.SharedViewModel.WAVE_STYLE_GENTLE -> {
+                    CircularWavyProgressIndicator(
+                        progress = { trackProgress.value },
+                        modifier = Modifier.fillMaxSize(),
+                        color = defaultRingColor,
+                        trackColor = defaultRingTrackColor,
+                        stroke = ringStroke,
+                        trackStroke = ringStroke,
+                        amplitude = { p -> if (p > 0f && isPlaying) 0.5f else 0f },
+                    )
+                }
+                else -> {
+                    CircularWavyProgressIndicator(
+                        progress = { trackProgress.value },
+                        modifier = Modifier.fillMaxSize(),
+                        color = defaultRingColor,
+                        trackColor = defaultRingTrackColor,
+                        stroke = ringStroke,
+                        trackStroke = ringStroke,
+                        amplitude = { p -> if (p > 0f && isPlaying) 1f else 0f },
                     )
                 }
             }

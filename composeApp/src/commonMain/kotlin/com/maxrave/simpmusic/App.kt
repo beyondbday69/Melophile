@@ -1114,6 +1114,7 @@ fun App(
                             }
                         }
                     }
+                    val waveStyle by viewModel.getWaveStyle().collectAsStateWithLifecycle(SharedViewModel.WAVE_STYLE_EXPRESSIVE)
                     SharedPlayerMorphLayer(
                         progress = morphProgressState,
                         miniBounds = miniElementBounds,
@@ -1137,6 +1138,7 @@ fun App(
                         defaultHeartEndTint = Color.White,
                         defaultRingColor = MaterialTheme.colorScheme.primary,
                         defaultRingTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        waveStyle = waveStyle,
                         sharedTransitionScope = playerSharedTransitionScope,
                     )
                 }
