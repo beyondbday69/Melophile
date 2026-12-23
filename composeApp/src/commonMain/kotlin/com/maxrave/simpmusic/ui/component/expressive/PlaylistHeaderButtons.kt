@@ -268,7 +268,7 @@ internal fun PlaylistHeaderActions(
             ) { label ->
                 Text(
                     text = label,
-                    style = typo().titleSmall.copy(fontWeight = FontWeight.Bold),
+                    style = typo().jakarta().titleSmall.copy(fontWeight = FontWeight.Bold),
                     maxLines = 1,
                 )
             }

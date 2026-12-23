@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.screen.library
 
+import com.maxrave.simpmusic.ui.component.expressive.jakarta
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.spring
@@ -624,7 +625,7 @@ fun LocalPlaylistScreen(
                                     ) {
                                         Text(
                                             text = uiState.title,
-                                            style = typo().titleLarge,
+                                            style = typo().jakarta().titleLarge,
                                             color = MaterialTheme.colorScheme.onSurface,
                                             maxLines = 2,
                                             textAlign = TextAlign.Center,
@@ -632,14 +633,14 @@ fun LocalPlaylistScreen(
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
                                             text = if (uiState.syncState == LocalPlaylistEntity.YouTubeSyncState.Synced) "YouTube Synced" else "Local Playlist",
-                                            style = typo().titleSmall,
+                                            style = typo().jakarta().titleSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             textAlign = TextAlign.Center,
                                         )
                                         Spacer(modifier = Modifier.height(2.dp))
                                         Text(
                                             text = "${stringResource(Res.string.playlist)} • ${uiState.trackCount} ${if (uiState.trackCount == 1) "track" else "tracks"}",
-                                            style = typo().bodyMedium,
+                                            style = typo().jakarta().bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             textAlign = TextAlign.Center,
                                         )
@@ -807,20 +808,20 @@ fun LocalPlaylistScreen(
                                         ) {
                                             Text(
                                                 text = uiState.title,
-                                                style = typo().headlineSmall,
+                                                style = typo().jakarta().headlineSmall,
                                                 color = MaterialTheme.colorScheme.onSurface,
                                                 maxLines = 2,
                                             )
                                             Spacer(modifier = Modifier.height(4.dp))
                                             Text(
                                                 text = if (uiState.syncState == LocalPlaylistEntity.YouTubeSyncState.Synced) "YouTube Synced" else "Local Playlist",
-                                                style = typo().titleMedium,
+                                                style = typo().jakarta().titleMedium,
                                                 color = seed,
                                             )
                                             Spacer(modifier = Modifier.height(6.dp))
                                             Text(
                                                 text = "${stringResource(Res.string.playlist)} • ${uiState.trackCount} ${if (uiState.trackCount == 1) "track" else "tracks"}",
-                                                style = typo().labelMedium,
+                                                style = typo().jakarta().labelMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                             Spacer(modifier = Modifier.height(20.dp))
@@ -961,7 +962,7 @@ fun LocalPlaylistScreen(
                                             Text(
                                                 text = stringResource(Res.string.suggest),
                                                 color = MaterialTheme.colorScheme.onSurface,
-                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                                style = MaterialTheme.typography.jakarta().titleMedium.copy(fontWeight = FontWeight.Bold),
                                                 modifier =
                                                     Modifier
                                                         .padding(vertical = 8.dp)
@@ -974,6 +975,7 @@ fun LocalPlaylistScreen(
                                                 Text(
                                                     text = stringResource(Res.string.reload),
                                                     color = MaterialTheme.colorScheme.primary,
+                                                    fontFamily = searchFontFamily(),
                                                 )
                                             }
                                         }
@@ -1038,7 +1040,7 @@ fun LocalPlaylistScreen(
                                             )
                                             Text(
                                                 text = stringResource(Res.string.sort_by) + ": " + stringResource(uiState.filterState.displayNameRes()),
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                style = MaterialTheme.typography.jakarta().labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                                 color = MaterialTheme.colorScheme.onSurface,
                                             )
                                         }
@@ -1069,7 +1071,7 @@ fun LocalPlaylistScreen(
                                                 )
                                                 Text(
                                                     text = if (changingOrder) "Done" else "Reorder",
-                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                    style = MaterialTheme.typography.jakarta().labelMedium.copy(fontWeight = FontWeight.Bold),
                                                     color = if (changingOrder) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                                                 )
                                             }
@@ -1163,13 +1165,13 @@ fun LocalPlaylistScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
                             text = "This playlist is empty",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.jakarta().titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "Add songs to start listening",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.jakarta().bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -1293,22 +1295,22 @@ fun LocalPlaylistScreen(
             containerColor = rememberSurfaceDarkColors().container,
             titleContentColor = rememberSurfaceDarkColors().content,
             textContentColor = rememberSurfaceDarkColors().content,
-            title = { Text(text = stringResource(Res.string.warning)) },
-            text = { Text(text = stringResource(Res.string.sync_playlist_warning)) },
+            title = { Text(text = stringResource(Res.string.warning), fontFamily = searchFontFamily()) },
+            text = { Text(text = stringResource(Res.string.sync_playlist_warning), fontFamily = searchFontFamily()) },
             onDismissRequest = { showSyncAlertDialog = false },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.syncPlaylistWithYouTubePlaylist(uiState.id)
                     showSyncAlertDialog = false
                 }) {
-                    Text(text = stringResource(Res.string.yes))
+                    Text(text = stringResource(Res.string.yes), fontFamily = searchFontFamily())
                 }
             },
             dismissButton = {
                 TextButton(onClick = {
                     showSyncAlertDialog = false
                 }) {
-                    Text(text = stringResource(Res.string.cancel))
+                    Text(text = stringResource(Res.string.cancel), fontFamily = searchFontFamily())
                 }
             },
         )
@@ -1318,22 +1320,22 @@ fun LocalPlaylistScreen(
             containerColor = rememberSurfaceDarkColors().container,
             titleContentColor = rememberSurfaceDarkColors().content,
             textContentColor = rememberSurfaceDarkColors().content,
-            title = { Text(text = stringResource(Res.string.warning)) },
-            text = { Text(text = stringResource(Res.string.unsync_playlist_warning)) },
+            title = { Text(text = stringResource(Res.string.warning), fontFamily = searchFontFamily()) },
+            text = { Text(text = stringResource(Res.string.unsync_playlist_warning), fontFamily = searchFontFamily()) },
             onDismissRequest = { showUnsyncAlertDialog = false },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.unsyncPlaylistWithYouTubePlaylist(uiState.id)
                     showUnsyncAlertDialog = false
                 }) {
-                    Text(text = stringResource(Res.string.yes))
+                    Text(text = stringResource(Res.string.yes), fontFamily = searchFontFamily())
                 }
             },
             dismissButton = {
                 TextButton(onClick = {
                     showUnsyncAlertDialog = false
                 }) {
-                    Text(text = stringResource(Res.string.cancel))
+                    Text(text = stringResource(Res.string.cancel), fontFamily = searchFontFamily())
                 }
             },
         )
@@ -1426,7 +1428,7 @@ fun LocalPlaylistScreen(
                         item(key = "search-header", contentType = "header") {
                             Text(
                                 text = stringResource(Res.string.songs),
-                                style = typo().labelLarge.copy(fontFamily = searchFontFamily()),
+                                style = typo().jakarta().labelLarge.copy(fontFamily = searchFontFamily()),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier =
                                     Modifier.padding(
@@ -1533,7 +1535,7 @@ fun LocalPlaylistScreen(
             title = {
                 Text(
                     text = uiState.title,
-                    style = typo().titleMedium,
+                    style = typo().jakarta().titleMedium,
                     maxLines = 1,
                     modifier =
                         Modifier
@@ -1626,7 +1628,7 @@ private fun PlaylistSearchMessage(
             Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = title,
-                style = typo().titleMedium,
+                style = typo().jakarta().titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
@@ -1634,7 +1636,7 @@ private fun PlaylistSearchMessage(
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = subtitle,
-                    style = typo().bodyMedium,
+                    style = typo().jakarta().bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.widthIn(max = 280.dp),

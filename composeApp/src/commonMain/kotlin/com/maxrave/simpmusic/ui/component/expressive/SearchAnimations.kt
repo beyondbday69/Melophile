@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +53,29 @@ internal fun searchFontFamily(): FontFamily =
         Font(Res.font.plus_jakarta_sans_medium, FontWeight.Medium),
         Font(Res.font.plus_jakarta_sans_semibold, FontWeight.SemiBold),
     )
+
+/** The same text styles, set in Plus Jakarta Sans. */
+@Composable
+internal fun Typography.jakarta(): Typography {
+    val font = searchFontFamily()
+    return copy(
+        displayLarge = displayLarge.copy(fontFamily = font),
+        displayMedium = displayMedium.copy(fontFamily = font),
+        displaySmall = displaySmall.copy(fontFamily = font),
+        headlineLarge = headlineLarge.copy(fontFamily = font),
+        headlineMedium = headlineMedium.copy(fontFamily = font),
+        headlineSmall = headlineSmall.copy(fontFamily = font),
+        titleLarge = titleLarge.copy(fontFamily = font),
+        titleMedium = titleMedium.copy(fontFamily = font),
+        titleSmall = titleSmall.copy(fontFamily = font),
+        bodyLarge = bodyLarge.copy(fontFamily = font),
+        bodyMedium = bodyMedium.copy(fontFamily = font),
+        bodySmall = bodySmall.copy(fontFamily = font),
+        labelLarge = labelLarge.copy(fontFamily = font),
+        labelMedium = labelMedium.copy(fontFamily = font),
+        labelSmall = labelSmall.copy(fontFamily = font),
+    )
+}
 
 /** Magnifier whose handle retracts while the lens spins as a loader. */
 @Composable

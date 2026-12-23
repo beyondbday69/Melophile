@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic.ui.screen.library
 
+import com.maxrave.simpmusic.ui.component.expressive.searchFontFamily
+import com.maxrave.simpmusic.ui.component.expressive.jakarta
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -515,7 +517,7 @@ fun LibraryDynamicPlaylistScreen(
                                 Box(Modifier.padding(horizontal = 8.dp)) {
                                     Text(
                                         text = "${artist.first.playCount} ${stringResource(Res.string.lower_plays)}",
-                                        style = typo().bodySmall,
+                                        style = typo().jakarta().bodySmall,
                                     )
                                 }
                             },
@@ -550,7 +552,7 @@ fun LibraryDynamicPlaylistScreen(
                                 Box(Modifier.padding(horizontal = 8.dp)) {
                                     Text(
                                         text = "${album.first.playCount} ${stringResource(Res.string.lower_plays)}",
-                                        style = typo().bodySmall,
+                                        style = typo().jakarta().bodySmall,
                                     )
                                 }
                             },
@@ -624,11 +626,11 @@ fun LibraryDynamicPlaylistScreen(
                                 ) {
                                     Text(
                                         text = "${song.first.totalListeningTime} ${stringResource(Res.string.seconds)}",
-                                        style = typo().bodySmall,
+                                        style = typo().jakarta().bodySmall,
                                     )
                                     Text(
                                         text = "${song.first.playCount} ${stringResource(Res.string.lower_plays)}",
-                                        style = typo().bodySmall,
+                                        style = typo().jakarta().bodySmall,
                                     )
                                 }
                             },
@@ -839,14 +841,14 @@ fun LibraryDynamicPlaylistScreen(
                         Column {
                             Text(
                                 text = type.title(),
-                                style = typo().titleMedium,
+                                style = typo().jakarta().titleMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             if (subtitle != null) {
                                 Text(
                                     text = subtitle,
-                                    style = typo().bodySmall,
+                                    style = typo().jakarta().bodySmall,
                                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -975,7 +977,7 @@ fun LibraryDynamicPlaylistScreen(
                             .height(45.dp)
                             .padding(horizontal = 12.dp),
                     inputField = {
-                        CompositionLocalProvider(LocalTextStyle provides typo().bodySmall) {
+                        CompositionLocalProvider(LocalTextStyle provides typo().jakarta().bodySmall) {
                             SearchBarDefaults.InputField(
                                 query = query,
                                 onQueryChange = { query = it },
@@ -985,7 +987,7 @@ fun LibraryDynamicPlaylistScreen(
                                 placeholder = {
                                     Text(
                                         stringResource(Res.string.search),
-                                        style = typo().bodySmall,
+                                        style = typo().jakarta().bodySmall,
                                     )
                                 },
                                 leadingIcon = { Icon(SimpIcons.Search, contentDescription = null) },
@@ -1160,7 +1162,7 @@ private fun FavoritesTitleBlock(
                 Text(
                     text = stringResource(Res.string.favorite),
                     style =
-                        MaterialTheme.typography.headlineMedium.copy(
+                        MaterialTheme.typography.jakarta().headlineMedium.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.25).sp,
                         ),
@@ -1240,7 +1242,7 @@ private fun songCountLabel(count: Int): String {
 private fun FavoritesMetaRow(count: Int) {
     Text(
         text = songCountLabel(count),
-        style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.jakarta().bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -1281,7 +1283,7 @@ private fun FavoritesActionRow(
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "Play",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.jakarta().titleMedium.copy(fontWeight = FontWeight.Bold),
                 maxLines = 1,
             )
         }
@@ -1333,7 +1335,7 @@ private fun FavoritesSearchField(
         placeholder = {
             Text(
                 text = stringResource(Res.string.search),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.jakarta().bodyLarge,
             )
         },
         leadingIcon = {
@@ -1354,7 +1356,7 @@ private fun FavoritesSearchField(
         },
         singleLine = true,
         shape = RoundedCornerShape(28.dp),
-        textStyle = MaterialTheme.typography.bodyLarge,
+        textStyle = MaterialTheme.typography.jakarta().bodyLarge,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
         colors =
@@ -1384,14 +1386,14 @@ private fun FavoritesEmptyState(
         if (isSearching) {
             Text(
                 text = stringResource(Res.string.no_songs_match_search),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.jakarta().titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 text = stringResource(Res.string.no_songs_match_search_description),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.jakarta().bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(max = 320.dp),
@@ -1410,14 +1412,14 @@ private fun FavoritesEmptyState(
             Spacer(Modifier.height(16.dp))
             Text(
                 text = "No favorite songs yet",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.jakarta().titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "Tap the heart on any song to save it here for quick access.",
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.jakarta().bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(max = 320.dp),
@@ -1430,7 +1432,7 @@ private fun FavoritesEmptyState(
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.size(8.dp))
-                Text(stringResource(Res.string.back_to_library))
+                Text(stringResource(Res.string.back_to_library), fontFamily = searchFontFamily())
             }
         }
     }
@@ -1565,13 +1567,13 @@ private fun FavoritesCollapsedTopAppBar(
             Column {
                 Text(
                     text = stringResource(Res.string.favorite),
-                    style = typo().titleMedium.copy(fontWeight = FontWeight.Bold),
+                    style = typo().jakarta().titleMedium.copy(fontWeight = FontWeight.Bold),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = songCountLabel(count),
-                    style = typo().bodySmall,
+                    style = typo().jakarta().bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1712,7 +1714,7 @@ private fun DownloadedTitleBlock(
                 Text(
                     text = stringResource(Res.string.downloaded),
                     style =
-                        MaterialTheme.typography.headlineMedium.copy(
+                        MaterialTheme.typography.jakarta().headlineMedium.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.25).sp,
                         ),
@@ -1792,7 +1794,7 @@ private fun DownloadedMetaRow(count: Int) {
             } else {
                 countText
             },
-        style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.jakarta().bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -1902,7 +1904,7 @@ private fun DownloadedActionRow(
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "Play",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.jakarta().titleMedium.copy(fontWeight = FontWeight.Bold),
                 maxLines = 1,
             )
         }
@@ -1954,7 +1956,7 @@ private fun DownloadedSearchField(
         placeholder = {
             Text(
                 text = stringResource(Res.string.search_downloaded_songs),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.jakarta().bodyLarge,
             )
         },
         leadingIcon = {
@@ -1975,7 +1977,7 @@ private fun DownloadedSearchField(
         },
         singleLine = true,
         shape = RoundedCornerShape(28.dp),
-        textStyle = MaterialTheme.typography.bodyLarge,
+        textStyle = MaterialTheme.typography.jakarta().bodyLarge,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
         colors =
@@ -2005,14 +2007,14 @@ private fun DownloadedEmptyState(
         if (isSearching) {
             Text(
                 text = stringResource(Res.string.no_songs_match_search),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.jakarta().titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 text = stringResource(Res.string.no_songs_match_search_description),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.jakarta().bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(max = 320.dp),
@@ -2031,14 +2033,14 @@ private fun DownloadedEmptyState(
             Spacer(Modifier.height(16.dp))
             Text(
                 text = stringResource(Res.string.no_downloaded_songs),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.jakarta().titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 text = stringResource(Res.string.no_downloaded_songs_description),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.jakarta().bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(max = 320.dp),
@@ -2051,7 +2053,7 @@ private fun DownloadedEmptyState(
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.size(8.dp))
-                Text(stringResource(Res.string.back_to_library))
+                Text(stringResource(Res.string.back_to_library), fontFamily = searchFontFamily())
             }
         }
     }
@@ -2072,13 +2074,13 @@ private fun DownloadedCollapsedTopAppBar(
             Column {
                 Text(
                     text = stringResource(Res.string.downloaded),
-                    style = typo().titleMedium.copy(fontWeight = FontWeight.Bold),
+                    style = typo().jakarta().titleMedium.copy(fontWeight = FontWeight.Bold),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = songCountLabel(count),
-                    style = typo().bodySmall,
+                    style = typo().jakarta().bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -2211,7 +2213,7 @@ private fun FollowedTitleBlock(
                 Text(
                     text = stringResource(Res.string.followed),
                     style =
-                        MaterialTheme.typography.headlineMedium.copy(
+                        MaterialTheme.typography.jakarta().headlineMedium.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.25).sp,
                         ),
@@ -2221,7 +2223,7 @@ private fun FollowedTitleBlock(
                 )
                 Text(
                     text = "$count ${stringResource(Res.string.artists)}",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.jakarta().bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -2307,7 +2309,7 @@ private fun FollowedSearchField(
         placeholder = {
             Text(
                 text = stringResource(Res.string.search),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.jakarta().bodyLarge,
             )
         },
         leadingIcon = {
@@ -2328,7 +2330,7 @@ private fun FollowedSearchField(
         },
         singleLine = true,
         shape = RoundedCornerShape(28.dp),
-        textStyle = MaterialTheme.typography.bodyLarge,
+        textStyle = MaterialTheme.typography.jakarta().bodyLarge,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
         colors =
@@ -2358,14 +2360,14 @@ private fun FollowedEmptyState(
         if (isSearching) {
             Text(
                 text = stringResource(Res.string.no_songs_match_search),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.jakarta().titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 text = stringResource(Res.string.no_songs_match_search_description),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.jakarta().bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(max = 320.dp),
@@ -2384,14 +2386,14 @@ private fun FollowedEmptyState(
             Spacer(Modifier.height(16.dp))
             Text(
                 text = "No followed artists yet",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.jakarta().titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "Follow artists you love to keep up with their latest releases.",
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.jakarta().bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(max = 320.dp),
@@ -2404,7 +2406,7 @@ private fun FollowedEmptyState(
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.size(8.dp))
-                Text(stringResource(Res.string.back_to_library))
+                Text(stringResource(Res.string.back_to_library), fontFamily = searchFontFamily())
             }
         }
     }
@@ -2423,13 +2425,13 @@ private fun FollowedCollapsedTopAppBar(
             Column {
                 Text(
                     text = stringResource(Res.string.followed),
-                    style = typo().titleMedium.copy(fontWeight = FontWeight.Bold),
+                    style = typo().jakarta().titleMedium.copy(fontWeight = FontWeight.Bold),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = "$count ${stringResource(Res.string.artists)}",
-                    style = typo().bodySmall,
+                    style = typo().jakarta().bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

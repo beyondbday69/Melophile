@@ -132,7 +132,7 @@ internal fun PlaylistSearchBar(
                 value = query,
                 onValueChange = onQueryChange,
                 singleLine = true,
-                textStyle = typo().bodyMedium.copy(color = onContainer, fontFamily = font),
+                textStyle = typo().jakarta().bodyMedium.copy(color = onContainer, fontFamily = font),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSearch() }),
@@ -147,7 +147,7 @@ internal fun PlaylistSearchBar(
                         if (query.isEmpty()) {
                             Text(
                                 text = placeholder,
-                                style = typo().bodyMedium.copy(fontFamily = font),
+                                style = typo().jakarta().bodyMedium.copy(fontFamily = font),
                                 color = muted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

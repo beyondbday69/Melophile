@@ -307,6 +307,7 @@ fun ExpressivePlaylistCover(
                         color = Color.White,
                         fontSize = (size.value * 0.42f).sp,
                         fontWeight = FontWeight.Bold,
+                        fontFamily = searchFontFamily(),
                     )
                 } else {
                     Icon(
@@ -372,7 +373,7 @@ fun ExpressivePlaylistCard(
             ) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium.copy(
+                    style = MaterialTheme.typography.jakarta().titleMedium.copy(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.2).sp,
                     ),
@@ -397,7 +398,7 @@ fun ExpressivePlaylistCard(
                         ) {
                             Text(
                                 text = tag,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                style = MaterialTheme.typography.jakarta().labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = if (tag == "Local") MaterialTheme.colorScheme.onPrimaryContainer
                                 else MaterialTheme.colorScheme.onSecondaryContainer,
                                 fontSize = 10.sp,
@@ -406,7 +407,7 @@ fun ExpressivePlaylistCard(
                     }
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.jakarta().bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -495,14 +496,14 @@ fun ExpressiveCreatePlaylistCard(
             ) {
                 Text(
                     text = "Create Playlist",
-                    style = MaterialTheme.typography.titleMedium.copy(
+                    style = MaterialTheme.typography.jakarta().titleMedium.copy(
                         fontWeight = FontWeight.Bold,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = "New list with Material 3 shape cover",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.jakarta().bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -585,7 +586,7 @@ fun PlaylistCoverCustomizerSheet(
             ) {
                 Text(
                     text = "Customize Cover",
-                    style = MaterialTheme.typography.titleLarge.copy(
+                    style = MaterialTheme.typography.jakarta().titleLarge.copy(
                         fontWeight = FontWeight.Bold,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
@@ -636,7 +637,7 @@ fun PlaylistCoverCustomizerSheet(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = playlistTitle,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.jakarta().titleSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -655,7 +656,7 @@ fun PlaylistCoverCustomizerSheet(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Material 3 Shape",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.jakarta().labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary,
                         )
                         LazyRow(
@@ -700,7 +701,7 @@ fun PlaylistCoverCustomizerSheet(
                                         )
                                         Text(
                                             text = preset.displayName,
-                                            style = MaterialTheme.typography.labelSmall,
+                                            style = MaterialTheme.typography.jakarta().labelSmall,
                                             color = if (isSelected) {
                                                 MaterialTheme.colorScheme.onPrimaryContainer
                                             } else {
@@ -719,7 +720,7 @@ fun PlaylistCoverCustomizerSheet(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Accent Color",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.jakarta().labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary,
                         )
                         LazyRow(
@@ -765,7 +766,7 @@ fun PlaylistCoverCustomizerSheet(
                         ) {
                             Text(
                                 text = "Cover Image (From Songs)",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.jakarta().labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.primary,
                             )
 
@@ -780,7 +781,7 @@ fun PlaylistCoverCustomizerSheet(
                                         modifier = Modifier.size(16.dp),
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Photo", style = MaterialTheme.typography.labelSmall)
+                                    Text("Photo", style = MaterialTheme.typography.jakarta().labelSmall)
                                 }
 
                                 if (!selectedThumbnail.isNullOrEmpty()) {
@@ -788,7 +789,7 @@ fun PlaylistCoverCustomizerSheet(
                                         onClick = { selectedThumbnail = null },
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                     ) {
-                                        Text("Reset", style = MaterialTheme.typography.labelSmall)
+                                        Text("Reset", style = MaterialTheme.typography.jakarta().labelSmall)
                                     }
                                 }
                             }
@@ -811,7 +812,7 @@ fun PlaylistCoverCustomizerSheet(
                             ) {
                                 Text(
                                     text = "No songs in this playlist yet. Add songs to set their artwork as the cover, or choose a photo above.",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.jakarta().bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(12.dp),
                                 )
@@ -884,7 +885,7 @@ fun PlaylistCoverCustomizerSheet(
                                             Spacer(modifier = Modifier.height(4.dp))
                                             Text(
                                                 text = song.title,
-                                                style = MaterialTheme.typography.labelSmall,
+                                                style = MaterialTheme.typography.jakarta().labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurface,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
@@ -914,7 +915,7 @@ fun PlaylistCoverCustomizerSheet(
                     },
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Cancel")
+                    Text("Cancel", fontFamily = searchFontFamily())
                 }
 
                 Button(
@@ -927,7 +928,7 @@ fun PlaylistCoverCustomizerSheet(
                     },
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Save Cover")
+                    Text("Save Cover", fontFamily = searchFontFamily())
                 }
             }
         }
