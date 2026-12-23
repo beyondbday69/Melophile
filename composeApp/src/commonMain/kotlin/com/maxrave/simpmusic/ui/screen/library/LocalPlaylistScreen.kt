@@ -68,6 +68,9 @@ import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderDownloadButto
 import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderGroupButton
 import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderIconButton
 import com.maxrave.simpmusic.ui.component.expressive.PlaylistSearchBar
+import com.maxrave.simpmusic.ui.component.expressive.SearchSkeleton
+import com.maxrave.simpmusic.ui.component.expressive.searchEntrance
+import com.maxrave.simpmusic.ui.component.expressive.searchFontFamily
 import com.maxrave.simpmusic.ui.component.expressive.rememberPlaylistBackgroundColor
 import com.maxrave.simpmusic.ui.icon.Album
 import com.maxrave.simpmusic.ui.icon.Check
@@ -1382,11 +1385,14 @@ fun LocalPlaylistScreen(
                     .background(playlistBg)
                     .imePadding(),
         ) {
+            val trimmedSearch = searchQuery.trim()
+            val seenResults = remember { mutableSetOf<String>() }
             // Same padding as the header row, so the bar starts exactly on the search button.
             PlaylistSearchBar(
                 query = searchQuery,
                 placeholder = "Search in ${uiState.title}",
                 progress = { barProgress },
+                searching = trimmedSearch.length >= 2 && !searchSettled,
                 focusRequester = searchFocusRequester,
                 onQueryChange = { viewModel.setSearchQuery(it) },
                 onSearch = { keyboardController?.hide() },
@@ -1420,7 +1426,7 @@ fun LocalPlaylistScreen(
                         item(key = "search-header", contentType = "header") {
                             Text(
                                 text = stringResource(Res.string.songs),
-                                style = typo().labelLarge,
+                                style = typo().labelLarge.copy(fontFamily = searchFontFamily()),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier =
                                     Modifier.padding(
@@ -1435,7 +1441,7 @@ fun LocalPlaylistScreen(
                             searchResults,
                             key = { (song, pair) -> song.videoId + "_" + pair.position },
                             contentType = { "search-song" },
-                        ) { (song, _) ->
+                        ) { (song, pair) ->
                             val isThisSongPlaying = playingTrack?.videoId == song.videoId && isPlaying
                             SongFullWidthItems(
                                 songEntity = song,
@@ -1458,22 +1464,18 @@ fun LocalPlaylistScreen(
                                 },
                                 onLongClick = if (selectionState.isActive) null else ({ selectionState.start(it) }),
                                 onSelectToggle = { selectionState.toggle(it) },
-                                modifier = Modifier,
+                                modifier =
+                                    Modifier.searchEntrance(
+                                        key = song.videoId + "_" + pair.position,
+                                        index = searchResults.indexOfFirst { it.second.position == pair.position },
+                                        seen = seenResults,
+                                        dimmed = !searchSettled,
+                                    ),
                             )
                         }
                     }
 
-                !searchSettled ->
-                    Box(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(36.dp),
-                            strokeWidth = 3.dp,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
+                !searchSettled -> SearchSkeleton(Modifier.weight(1f))
 
                 else ->
                     PlaylistSearchMessage(

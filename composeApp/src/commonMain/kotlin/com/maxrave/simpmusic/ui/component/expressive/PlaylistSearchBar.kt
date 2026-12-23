@@ -57,7 +57,9 @@ internal fun PlaylistSearchBar(
     onSearch: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    searching: Boolean = false,
 ) {
+    val font = searchFontFamily()
     val container = MaterialTheme.colorScheme.surfaceContainerHigh
     val onContainer = MaterialTheme.colorScheme.onSurface
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -119,10 +121,10 @@ internal fun PlaylistSearchBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Spacer(Modifier.width(12.dp))
-            Icon(
-                imageVector = SimpIcons.Search,
-                contentDescription = null,
-                tint = muted,
+            SearchingGlass(
+                searching = searching,
+                idleColor = muted,
+                activeColor = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(22.dp),
             )
             Spacer(Modifier.width(10.dp))
@@ -130,7 +132,7 @@ internal fun PlaylistSearchBar(
                 value = query,
                 onValueChange = onQueryChange,
                 singleLine = true,
-                textStyle = typo().bodyMedium.copy(color = onContainer),
+                textStyle = typo().bodyMedium.copy(color = onContainer, fontFamily = font),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSearch() }),
@@ -145,7 +147,7 @@ internal fun PlaylistSearchBar(
                         if (query.isEmpty()) {
                             Text(
                                 text = placeholder,
-                                style = typo().bodyMedium,
+                                style = typo().bodyMedium.copy(fontFamily = font),
                                 color = muted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
