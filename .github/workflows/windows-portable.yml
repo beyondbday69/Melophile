@@ -51,9 +51,22 @@ jobs:
       - name: Export Library Definitions
         run: ./gradlew exportLibraryDefinitions --no-configuration-cache
 
-      - name: Stage mpv-natives (windows-x64) & Write Conveyor Config (No ProGuard)
+      - name: Stage mpv-natives (windows-x64)
         run: |
-          ./gradlew :composeApp:mpvSetupWindowsX64Ci :desktopApp:writeConveyorConfig -PskipProguard=true --no-configuration-cache
+          set -euo pipefail
+          if [ ! -d mpv-natives/windows-x64 ]; then
+            mkdir -p mpv-natives
+            ARCHIVE="mpv-natives-windows-x64.tar.gz"
+            curl -fsSL -o "$ARCHIVE" "https://github.com/maxrave-dev/simpmusic-files/releases/download/abc/mpv-natives-windows-x64.tar.gz"
+            echo "256f17cf402c7583b8684d5a7cf585ad1b59695469219671f4887b9d8d272a99  $ARCHIVE" | sha256sum -c -
+            tar -xzf "$ARCHIVE" -C mpv-natives
+            rm -f "$ARCHIVE"
+          fi
+          ls -lh mpv-natives/windows-x64
+
+      - name: Write Conveyor Config (No ProGuard)
+        run: |
+          ./gradlew :desktopApp:writeConveyorConfig -PskipProguard=true --no-configuration-cache
 
       - name: Build Desktop JAR
         run: |
