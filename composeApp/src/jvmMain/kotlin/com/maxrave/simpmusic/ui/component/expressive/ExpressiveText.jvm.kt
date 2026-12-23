@@ -17,22 +17,23 @@ actual fun rememberExpressiveFontFamily(
     slant: Float,
     opticalSize: Float?,
 ): FontFamily {
-    return remember(weight, width, slant, opticalSize) {
-        val safeWeight = weight.coerceIn(100, 1000)
-        FontFamily(
-            Font(
-                resource = Res.font.google_sans_flex,
-                weight = FontWeight(safeWeight),
-                variationSettings =
-                    FontVariation.Settings(
-                        FontVariation.weight(safeWeight),
-                        FontVariation.width((width ?: 100f).coerceIn(25f, 151f)),
-                        FontVariation.slant(slant.coerceIn(-10f, 0f)),
-                        FontVariation.opticalSizing((opticalSize ?: 14f).coerceIn(6f, 144f).sp),
-                    ),
+    val safeWeight = weight.coerceIn(100, 1000)
+    val variationSettings =
+        remember(safeWeight, width, slant, opticalSize) {
+            FontVariation.Settings(
+                FontVariation.weight(safeWeight),
+                FontVariation.width((width ?: 100f).coerceIn(25f, 151f)),
+                FontVariation.slant(slant.coerceIn(-10f, 0f)),
+                FontVariation.opticalSizing((opticalSize ?: 14f).coerceIn(6f, 144f).sp),
             )
+        }
+    val font =
+        Font(
+            resource = Res.font.google_sans_flex,
+            weight = FontWeight(safeWeight),
+            variationSettings = variationSettings,
         )
-    }
+    return remember(font) { FontFamily(font) }
 }
 
 @Composable
