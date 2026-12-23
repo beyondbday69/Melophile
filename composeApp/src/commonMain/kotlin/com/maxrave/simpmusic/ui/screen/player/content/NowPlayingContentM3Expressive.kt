@@ -740,14 +740,16 @@ internal fun ExpressiveTrackInfoRow(
                         textBoundsHolder?.value = coordinates.boundsInRoot().translate(0f, -restingOffsetY())
                     },
         ) {
+            androidx.compose.runtime.SideEffect {
+                fullBounds?.titleSp = 22f
+                fullBounds?.artistSp = 15f
+            }
             Text(
                 text = state.screenData.nowPlayingTitle,
                 style =
                     typo().titleSmall.copy(
                         fontSize = 22.sp,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.3f).sp,
-                        lineHeight = 28.sp,
                     ),
                 color = Color.White,
                 maxLines = 1,
@@ -785,7 +787,6 @@ internal fun ExpressiveTrackInfoRow(
                         typo().bodySmall.copy(
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Normal,
-                            letterSpacing = 0.1f.sp,
                             color = Color.White.copy(alpha = 0.8f),
                         ),
                     maxLines = 1,

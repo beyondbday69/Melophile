@@ -126,6 +126,8 @@ class PlayerElementBounds {
     var playCornerEnd: Dp by mutableStateOf(29.dp)
     var heartTint: Color by mutableStateOf(Color.Unspecified)
     var heartContainerColor: Color by mutableStateOf(Color.Transparent)
+    var titleSp: Float by mutableStateOf(22f)
+    var artistSp: Float by mutableStateOf(15f)
     var titleColor: Color by mutableStateOf(Color.White)
     var artistColor: Color by mutableStateOf(Color.White)
 }

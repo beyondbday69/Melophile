@@ -327,13 +327,7 @@ fun SharedPlayerMorphLayer(
 
         // 4. Shared Title (keeps mini player font typo().titleSmall in BOTH states, scaled smoothly without premature ellipsis)
         if (!title.isNullOrBlank()) {
-            val titleScaleTarget = remember(fallbackTitleFrom.height, fallbackTitleTo.height) {
-                if (fallbackTitleFrom.height > 1f && fallbackTitleTo.height > 1f) {
-                    (fallbackTitleTo.height / fallbackTitleFrom.height).coerceIn(1f, 1.8f)
-                } else {
-                    1.5f
-                }
-            }
+            val titleScaleTarget = fullBounds.titleSp / 13f
             val titleMeasureMaxW = remember(fallbackTitleFrom.width, fallbackTitleTo.width, titleScaleTarget) {
                 val unscaledFullW = fallbackTitleTo.width / titleScaleTarget.coerceAtLeast(1f)
                 maxOf(fallbackTitleFrom.width, unscaledFullW).coerceAtLeast(1f).roundToInt()
@@ -399,13 +393,7 @@ fun SharedPlayerMorphLayer(
 
         // 6. Shared Artist (keeps mini player font typo().bodySmall(10sp) in BOTH states, scaled smoothly with exact badge gap & color morph)
         if (!artist.isNullOrBlank()) {
-            val artistScaleTarget = remember(fallbackArtistFrom.height, fallbackArtistTo.height) {
-                if (fallbackArtistFrom.height > 1f && fallbackArtistTo.height > 1f) {
-                    (fallbackArtistTo.height / fallbackArtistFrom.height).coerceIn(1f, 1.5f)
-                } else {
-                    1.2f
-                }
-            }
+            val artistScaleTarget = fullBounds.artistSp / 10f
             val artistMeasureMaxW = remember(fallbackArtistFrom.width, fallbackArtistTo.width, artistScaleTarget) {
                 val unscaledFullW = fallbackArtistTo.width / artistScaleTarget.coerceAtLeast(1f)
                 maxOf(fallbackArtistFrom.width, unscaledFullW).coerceAtLeast(1f).roundToInt()

@@ -1169,7 +1169,7 @@ fun MiniPlayer(
                                 text = (songEntity?.title ?: "").toString(),
                                 // labelSmall is 14sp — oversized against a 40dp artwork; keep its
                                 // weight, drop the size a notch.
-                                style = typo().labelSmall.copy(fontSize = 12.sp),
+                                style = typo().titleSmall,
                                 color = textColor,
                                 maxLines = 1,
                                 modifier =
@@ -1193,7 +1193,7 @@ fun MiniPlayer(
                                 }
                                 Text(
                                     text = (songEntity?.artistName?.connectArtists() ?: ""),
-                                    style = typo().bodySmall,
+                                    style = typo().bodySmall.copy(fontSize = 10.sp),
                                     color = textColor.copy(alpha = 0.7f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -1420,7 +1420,7 @@ fun MiniPlayer(
                                 ) {
                                     Text(
                                         text = (volumeValue * 100).roundToInt().toString(),
-                                        style = typo().bodySmall,
+                                        style = typo().bodySmall.copy(fontSize = 10.sp),
                                         color = textColor.copy(alpha = 0.7f),
                                         maxLines = 1,
                                     )
