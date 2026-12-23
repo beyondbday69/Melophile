@@ -51,9 +51,9 @@ jobs:
       - name: Export Library Definitions
         run: ./gradlew exportLibraryDefinitions --no-configuration-cache
 
-      - name: Stage mpv-natives & Write Conveyor Config (No ProGuard)
+      - name: Stage mpv-natives (windows-x64) & Write Conveyor Config (No ProGuard)
         run: |
-          ./gradlew :composeApp:mpvSetupAll :desktopApp:writeConveyorConfig -PskipProguard=true --no-configuration-cache
+          ./gradlew :composeApp:mpvSetupWindowsX64Ci :desktopApp:writeConveyorConfig -PskipProguard=true --no-configuration-cache
 
       - name: Build Desktop JAR
         run: |
