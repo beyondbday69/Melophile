@@ -1,0 +1,104 @@
+name: Windows Portable ZIP (Melophile.exe)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  windows-portable-zip:
+    name: Build Portable Windows ZIP (Melophile.exe)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          submodules: 'recursive'
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: 21
+          distribution: 'microsoft'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Setup local.properties
+        run: |
+          touch ./local.properties
+          echo 'SENTRY_DSN=""' >> ./local.properties
+          echo "SENTRY_AUTH_TOKEN=" >> ./local.properties
+          echo "LASTFM_API_KEY=" >> ./local.properties
+          echo "LASTFM_SECRET=" >> ./local.properties
+          echo "isFullBuild=false" >> ./gradle.properties
+
+      - name: Cache mpv-natives
+        uses: actions/cache@v4
+        with:
+          path: mpv-natives
+          key: mpv-natives-${{ hashFiles('composeApp/build.gradle.kts') }}
+          restore-keys: |
+            mpv-natives-
+
+      - name: Export Library Definitions
+        run: ./gradlew exportLibraryDefinitions --no-configuration-cache
+
+      - name: Stage mpv-natives & Write Conveyor Config (No ProGuard)
+        run: |
+          ./gradlew :composeApp:mpvSetupAll :desktopApp:writeConveyorConfig -PskipProguard=true --no-configuration-cache
+
+      - name: Build Desktop JAR
+        run: |
+          ./gradlew :desktopApp:jvmJar --no-configuration-cache --no-daemon
+
+      - name: Download & Run Conveyor CLI (windows-zip)
+        run: |
+          echo "Downloading Conveyor CLI..."
+          curl -fsSL -o conveyor.tar.gz https://downloads.hydraulic.dev/conveyor/conveyor-22.0-linux-amd64.tar.gz
+          tar -xzf conveyor.tar.gz
+          export PATH="$PWD/conveyor-22.0/bin:$PATH"
+          export CONVEYOR_AGREE_TO_LICENSE=1
+          echo "Generating non-interactive key..."
+          conveyor keys generate --no-passphrase
+          echo "Running Conveyor windows-zip..."
+          conveyor -Kapp.machines=windows.amd64 make windows-zip
+          ls -lh output/
+
+      - name: Package Portable ZIP
+        run: |
+          set -euo pipefail
+          mkdir -p dist_windows
+          ZIP_FILE=$(find output -maxdepth 2 -name "*.zip" | head -n 1)
+          if [ -z "$ZIP_FILE" ] || [ ! -f "$ZIP_FILE" ]; then
+            echo "::error::No .zip file generated in output directory!"
+            find output -maxdepth 3
+            exit 1
+          fi
+          VERSION=$(grep '^version-name' gradle/libs.versions.toml | head -1 | cut -d'"' -f2)
+          PORTABLE_NAME="Melophile-${VERSION}-windows-x64-portable.zip"
+          cp "$ZIP_FILE" "dist_windows/${PORTABLE_NAME}"
+          echo "ZIP_PATH=dist_windows/${PORTABLE_NAME}" >> $GITHUB_ENV
+          echo "APP_VERSION=$VERSION" >> $GITHUB_ENV
+          ls -lh dist_windows/
+
+      - name: Upload Windows Portable ZIP Artifact
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: Melophile-Windows-Portable-ZIP
+          path: ${{ env.ZIP_PATH }}
+          if-no-files-found: warn
+
+      - name: Publish to GitHub Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RELEASE_TAG="v${{ env.APP_VERSION }}-windows-preview"
+          gh release create "$RELEASE_TAG" "${{ env.ZIP_PATH }}" \
+            --title "Melophile v${{ env.APP_VERSION }} Windows" \
+            --notes "Portable Windows x64 ZIP (extract and run Melophile.exe)" \
+            --prerelease || \
+          gh release upload "$RELEASE_TAG" "${{ env.ZIP_PATH }}" --clobber
