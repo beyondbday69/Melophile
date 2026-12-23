@@ -1,6 +1,8 @@
 package com.maxrave.simpmusic.ui.screen.library
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -65,6 +67,7 @@ import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderActions
 import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderDownloadButton
 import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderGroupButton
 import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderIconButton
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistSearchBar
 import com.maxrave.simpmusic.ui.component.expressive.rememberPlaylistBackgroundColor
 import com.maxrave.simpmusic.ui.icon.Album
 import com.maxrave.simpmusic.ui.icon.Check
@@ -72,8 +75,6 @@ import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.DragHandle
 import com.maxrave.simpmusic.ui.icon.Search
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material3.SearchBarDefaults
-import androidx.compose.material3.SearchBar
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -141,8 +142,6 @@ import com.maxrave.simpmusic.extension.displayNameRes
 import com.maxrave.simpmusic.extension.getColorFromPalette
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.getPlatform
-import com.maxrave.simpmusic.ui.component.SearchBarExit
-import com.maxrave.simpmusic.ui.component.SearchBarEnter
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.rememberSurfaceDarkColors
@@ -1345,9 +1344,16 @@ fun LocalPlaylistScreen(
     // filtering trackPagingItems would only ever search the pages already scrolled through.
     AnimatedVisibility(
         visible = showSearchBar,
-        enter = SearchBarEnter,
-        exit = SearchBarExit,
+        enter = fadeIn(tween(180)),
+        // Stays opaque briefly so the bar can be seen shrinking back into its button.
+        exit = fadeOut(tween(durationMillis = 220, delayMillis = 80)),
     ) {
+        // this.transition: the screen already has a local InfiniteTransition of the same name.
+        @OptIn(androidx.compose.animation.ExperimentalAnimationApi::class)
+        val barProgress by this.transition.animateFloat(
+            transitionSpec = { spring(dampingRatio = 1f, stiffness = 385f) },
+            label = "playlistSearchMorph",
+        ) { state -> if (state == EnterExitState.Visible) 1f else 0f }
         val searchFocusRequester = remember { FocusRequester() }
         val keyboardController = LocalSoftwareKeyboardController.current
         var searchSettled by remember { mutableStateOf(false) }
@@ -1363,7 +1369,8 @@ fun LocalPlaylistScreen(
             }
         }
         LaunchedEffect(Unit) {
-            delay(150)
+            // Open the keyboard after most of the morph, so the two do not compete.
+            delay(280)
             searchFocusRequester.requestFocus()
             keyboardController?.show()
         }
@@ -1375,72 +1382,25 @@ fun LocalPlaylistScreen(
                     .background(playlistBg)
                     .imePadding(),
         ) {
-            Row(
+            // Same padding as the header row, so the bar starts exactly on the search button.
+            PlaylistSearchBar(
+                query = searchQuery,
+                placeholder = "Search in ${uiState.title}",
+                progress = { barProgress },
+                focusRequester = searchFocusRequester,
+                onQueryChange = { viewModel.setSearchQuery(it) },
+                onSearch = { keyboardController?.hide() },
+                onBack = {
+                    showSearchBar = false
+                    viewModel.setSearchQuery("")
+                    keyboardController?.hide()
+                },
                 modifier =
                     Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
+                        .padding(horizontal = 20.dp, vertical = 4.dp)
                         .windowInsetsPadding(WindowInsets.statusBars),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PlaylistHeaderIconButton(
-                    imageVector = SimpIcons.ArrowBack,
-                    contentDescription = "Back",
-                    onClick = {
-                        showSearchBar = false
-                        viewModel.setSearchQuery("")
-                        keyboardController?.hide()
-                    },
-                )
-                SearchBar(
-                    modifier =
-                        Modifier
-                            .padding(horizontal = 12.dp)
-                            .weight(1f)
-                            .focusRequester(searchFocusRequester),
-                    colors = SearchBarDefaults.colors().copy(containerColor = Color.Transparent),
-                    inputField = {
-                        CompositionLocalProvider(LocalTextStyle provides typo().bodySmall) {
-                            SearchBarDefaults.InputField(
-                                query = searchQuery,
-                                onQueryChange = { viewModel.setSearchQuery(it) },
-                                onSearch = { keyboardController?.hide() },
-                                expanded = false,
-                                onExpandedChange = {},
-                                placeholder = {
-                                    Text(
-                                        text = stringResource(Res.string.search),
-                                        style = typo().bodyMedium,
-                                    )
-                                },
-                                trailingIcon = {
-                                    if (searchQuery.isNotEmpty()) {
-                                        IconButton(onClick = { viewModel.setSearchQuery("") }) {
-                                            Icon(
-                                                imageVector = SimpIcons.Close,
-                                                contentDescription = "Clear search",
-                                            )
-                                        }
-                                    }
-                                },
-                            )
-                        }
-                    },
-                    expanded = false,
-                    onExpandedChange = {},
-                    windowInsets = WindowInsets(0, 0, 0, 0),
-                    content = {},
-                )
-                PlaylistHeaderIconButton(
-                    imageVector = SimpIcons.Close,
-                    contentDescription = "Close search",
-                    onClick = {
-                        showSearchBar = false
-                        viewModel.setSearchQuery("")
-                        keyboardController?.hide()
-                    },
-                )
-            }
+            )
+            Spacer(Modifier.height(8.dp))
 
             val trimmedQuery = searchQuery.trim()
             when {
