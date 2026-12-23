@@ -28,7 +28,8 @@ import kotlinx.coroutines.launch
 
 /** Spring physics matching the reference motion: damping 0.85, stiffness 230; no linear tweens. */
 const val PLAYER_MORPH_DAMPING = 0.85f
-const val PLAYER_MORPH_STIFFNESS = 230f
+const val PLAYER_MORPH_STIFFNESS = 158f
+const val PLAYER_MORPH_CLOSE_DAMPING = 1f
 
 fun playerMorphSpring() = spring<Float>(
     dampingRatio = PLAYER_MORPH_DAMPING,
@@ -91,7 +92,13 @@ object PlayerMorphCurves {
 
     /** Velocity-aware settle decision matching reference: p + v * 0.15 > 0.5. */
     fun shouldExpandOnRelease(progress: Float, velocityPerSec: Float): Boolean =
-        (progress + velocityPerSec * 0.15f) > 0.5f
+        (progress + velocityPerSec.coerceIn(-6f, 6f) * 0.499f) > 0.5f
+
+    /** Art leads upward (ease-out) so it never covers the travelling title. */
+    fun artTop(start: Float, stop: Float, progress: Float): Float {
+        val q = progress.coerceIn(0f, 1f)
+        return start + (stop - start) * (1f - (1f - q) * (1f - q))
+    }
 
     /** Linear interpolation for Floats (unclamped to allow spring overshoot where appropriate). */
     fun lerpUnclamped(start: Float, stop: Float, fraction: Float): Float =
@@ -151,9 +158,10 @@ class PlayerMorphController(
         activeJob = scope.launch {
             val target = if (expand) 1f else 0f
             var p = _progress.floatValue
-            var v = velocity
+            var v = velocity.coerceIn(-6f, 6f)
             val stiffness = PLAYER_MORPH_STIFFNESS
-            val damping = 2f * PLAYER_MORPH_DAMPING * kotlin.math.sqrt(stiffness)
+            val ratio = if (expand) PLAYER_MORPH_DAMPING else PLAYER_MORPH_CLOSE_DAMPING
+            val damping = 2f * ratio * kotlin.math.sqrt(stiffness)
             var lastNanos = 0L
 
             // Ensure SeekableTransitionState points toward the new target without restarting

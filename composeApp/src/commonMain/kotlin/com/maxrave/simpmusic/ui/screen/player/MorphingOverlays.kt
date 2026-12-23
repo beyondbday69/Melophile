@@ -235,7 +235,7 @@ fun SharedPlayerMorphLayer(
                     if (ringAlpha > 0.001f) {
                         val artSize = lerp(fallbackArtFrom.width, fallbackArtTo.width, p).coerceAtLeast(1f)
                         val ax = lerp(fallbackArtFrom.left, fallbackArtTo.left, p)
-                        val ay = lerp(fallbackArtFrom.top, fallbackArtTo.top, p)
+                        val ay = PlayerMorphCurves.artTop(fallbackArtFrom.top, fallbackArtTo.top, p)
                         val cx = ax + artSize / 2f
                         val cy = ay + artSize / 2f
                         val targetDiameter = (miniRingCenterRadiusPx + (artSize - fallbackArtFrom.width) / 2f) * 2f + ringStrokePx
@@ -308,7 +308,7 @@ fun SharedPlayerMorphLayer(
                     val sy = h / artBaseH
                     transformOrigin = TransformOrigin(0f, 0f)
                     translationX = lerp(fallbackArtFrom.left, fallbackArtTo.left, p)
-                    translationY = lerp(fallbackArtFrom.top, fallbackArtTo.top, p)
+                    translationY = PlayerMorphCurves.artTop(fallbackArtFrom.top, fallbackArtTo.top, p)
                     scaleX = sx
                     scaleY = sy
                     val visualRadiusPx = PlayerMorphCurves.artCornerRadiusPx(w, targetArtCornerPx, p)
