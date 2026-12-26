@@ -56,7 +56,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -116,9 +115,7 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.ExpressiveFunctionButtonGroup
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.ExpressiveTransportRow
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.WavySeekBar
-import com.maxrave.simpmusic.ui.theme.LocalAppFontFamily
 import com.maxrave.simpmusic.ui.theme.LocalForcedDarkColorScheme
-import com.maxrave.simpmusic.ui.theme.googleSansFlexFamily
 import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.UIEvent
@@ -198,17 +195,15 @@ internal fun NowPlayingExpressiveTheme(
             isAmoled = false,
             style = PaletteStyle.Vibrant,
         )
-    val googleSans = googleSansFlexFamily()
-    CompositionLocalProvider(
-        LocalAppFontFamily provides googleSans,
+    MaterialExpressiveTheme(
+        colorScheme = derivedScheme,
+        typography = typo(derivedScheme, forceDark = true),
     ) {
-        MaterialExpressiveTheme(colorScheme = derivedScheme) {
-            val fullBounds = com.maxrave.simpmusic.ui.screen.player.LocalPlayerFullBounds.current
-            LaunchedEffect(derivedScheme.background) {
-                fullBounds?.cardColor = derivedScheme.background
-            }
-            content()
+        val fullBounds = com.maxrave.simpmusic.ui.screen.player.LocalPlayerFullBounds.current
+        LaunchedEffect(derivedScheme.background) {
+            fullBounds?.cardColor = derivedScheme.background
         }
+        content()
     }
 }
 
