@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Check the shared Home and Library heading style and its bundled font."""
+"""Check the Home and Library heading styles and their bundled fonts."""
 import struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 COMMON = ROOT / "composeApp/src/commonMain"
 UI = COMMON / "kotlin/com/maxrave/simpmusic/ui"
-FONT = COMMON / "composeResources/font/plus_jakarta_sans_extrabold.ttf"
+FONTS = COMMON / "composeResources/font"
 
 
 def check_heading_style():
@@ -21,7 +21,10 @@ def check_heading_style():
         source = (UI / f"screen/{name.lower()}/{name}Screen.kt").read_text()
         title = source.split(f"text = stringResource(Res.string.{name.lower()}),", 1)[1]
         if name == "Home":
-            assert "val headingStyle = typo().displaySmall" in source
+            assert "val headingStyle = typo().displaySmall.copy(" in source
+            assert "val maximumWeight = FontWeight(1000)" in source
+            assert "Font(Res.font.google_sans_flex_max, maximumWeight)" in source
+            assert "fontWeight = maximumWeight" in source
             assert title.lstrip().startswith("style = headingStyle,")
             assert "maxFontSize = headingStyle.fontSize" in title
             assert "TextAutoSize.StepBased" in title.split("modifier =", 1)[0]
@@ -33,14 +36,19 @@ def check_heading_style():
 
 
 def check_font_face():
-    data = FONT.read_bytes()
+    check_face("google_sans_flex_max.ttf", "Google Sans Flex", 1000)
+    check_face("plus_jakarta_sans_extrabold.ttf", "Plus Jakarta Sans", 800)
+
+
+def check_face(filename, family, weight):
+    data = (FONTS / filename).read_bytes()
     count = struct.unpack_from(">H", data, 4)[0]
     tables = {}
     for index in range(count):
         tag, _, offset, length = struct.unpack_from(">4sIII", data, 12 + 16 * index)
         tables[tag] = data[offset:offset + length]
     assert b"fvar" not in tables and b"gvar" not in tables, "Expected a fully instanced font"
-    assert struct.unpack_from(">H", tables[b"OS/2"], 4)[0] == 800, "Expected ExtraBold weight 800"
+    assert struct.unpack_from(">H", tables[b"OS/2"], 4)[0] == weight, f"Expected {family} weight {weight}"
     assert struct.unpack_from(">i", tables[b"post"], 4)[0] / 65536 == 0, "Expected upright text"
     assert struct.unpack_from(">H", tables[b"OS/2"], 62)[0] & 1 == 0, "Unexpected italic flag"
     names = tables[b"name"]
@@ -50,7 +58,7 @@ def check_font_face():
         platform, _, _, name_id, length, offset = struct.unpack_from(">6H", names, 6 + 12 * index)
         if platform in (0, 3) and name_id in (1, 16):
             values.append(names[strings + offset:strings + offset + length].decode("utf-16-be"))
-    assert any("Plus Jakarta Sans" in name for name in values), "Expected the Plus Jakarta Sans family"
+    assert any(family in name for name in values), f"Expected the {family} family"
 
 
 if __name__ == "__main__":

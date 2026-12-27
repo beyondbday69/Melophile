@@ -76,6 +76,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -143,6 +144,7 @@ import dev.chrisbanes.haze.blur.hazeBlur
 import com.maxrave.simpmusic.utils.rememberPaletteNetworkLoader
 import io.ktor.http.Url
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -150,6 +152,7 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.cancel
 import simpmusic.composeapp.generated.resources.do_not_show_again
 import simpmusic.composeapp.generated.resources.go_to_log_in_page
+import simpmusic.composeapp.generated.resources.google_sans_flex_max
 import simpmusic.composeapp.generated.resources.home
 import simpmusic.composeapp.generated.resources.home_next_quick_picks
 import simpmusic.composeapp.generated.resources.home_previous_quick_picks
@@ -604,7 +607,11 @@ fun HomeTopAppBar(navController: NavController) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val headingStyle = typo().displaySmall
+        val maximumWeight = FontWeight(1000)
+        val headingStyle = typo().displaySmall.copy(
+            fontFamily = FontFamily(Font(Res.font.google_sans_flex_max, maximumWeight)),
+            fontWeight = maximumWeight,
+        )
         Text(
             text = stringResource(Res.string.home),
             style = headingStyle,

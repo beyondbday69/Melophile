@@ -48,6 +48,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -89,6 +90,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
@@ -109,12 +111,16 @@ import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.hsvToColor
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.expressive.ExpressiveDragHandle
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderGroupButton
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderIconButton
 import com.maxrave.simpmusic.ui.component.expressive.isReducedMotionEnabled
 import com.maxrave.simpmusic.ui.component.lyrics.ShareLyricsSheet
 import com.maxrave.simpmusic.ui.component.lyrics.toShareLyricsLines
 import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.Info
-import com.maxrave.simpmusic.ui.icon.KeyboardArrowDown
+import com.maxrave.simpmusic.ui.icon.ArrowBack
+import com.maxrave.simpmusic.ui.icon.Favorite
+import com.maxrave.simpmusic.ui.icon.FavoriteBorder
 import com.maxrave.simpmusic.ui.icon.MoreVert
 import com.maxrave.simpmusic.ui.icon.PictureInPictureAlt
 import com.maxrave.simpmusic.ui.icon.QueueMusic
@@ -136,6 +142,7 @@ import com.maxrave.simpmusic.ui.screen.player.content.applemusic.AppleMusicPlayb
 import com.maxrave.simpmusic.ui.screen.player.content.applemusic.rememberAppleMusicTypography
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.ExpressiveTransportRow
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.WavySeekBar
+import com.maxrave.simpmusic.ui.theme.ForceDarkContent
 import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.trackArtist
 import com.maxrave.simpmusic.ui.theme.trackTitle
@@ -148,6 +155,10 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.crossfading
+import simpmusic.composeapp.generated.resources.like
+import simpmusic.composeapp.generated.resources.liked
+import simpmusic.composeapp.generated.resources.lyrics
+import simpmusic.composeapp.generated.resources.more
 import simpmusic.composeapp.generated.resources.share_lyrics
 import simpmusic.composeapp.generated.resources.unavailable
 import kotlin.math.PI
@@ -252,6 +263,17 @@ fun FullscreenLyricsContent(
     // the render-feedback loop that crashes the RuntimeShader.
     val backdrop = rememberBackdrop(Color.Black)
 
+    val header: @Composable () -> Unit = {
+        LyricsHeader(
+            isLiked = controllerState.isLiked,
+            canShare = screenDataState.lyricsData != null,
+            onBack = onDismiss,
+            onLike = { sharedViewModel.onUIEvent(UIEvent.ToggleLike) },
+            onShare = { showShareLyricsSheet = true },
+            onMore = { showNowPlayingSheet = true },
+        )
+    }
+
     Box(
         modifier =
             Modifier
@@ -269,6 +291,7 @@ fun FullscreenLyricsContent(
     ) {
         if (isLandscape) {
             FullscreenLyricsLandscape(
+                header = header,
                 sharedViewModel = sharedViewModel,
                 color = color,
                 state = state,
@@ -324,34 +347,13 @@ fun FullscreenLyricsContent(
                         )
                     }
 
-                    // Material 3 Expressive Header
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        header()
+                    }
                     Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // Collapse / Dismiss Button for mobile
-                        if (!isDesktop) {
-                            IconButton(
-                                onClick = onDismiss,
-                                modifier =
-                                    Modifier
-                                        .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.12f)),
-                            ) {
-                                Icon(
-                                    imageVector = SimpIcons.KeyboardArrowDown,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(24.dp),
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                        }
-
                         // Song Artwork Thumbnail (Squircle with smooth container)
                         Box(
                             modifier =
@@ -439,59 +441,6 @@ fun FullscreenLyricsContent(
                                                 iterations = Int.MAX_VALUE,
                                                 animationMode = MarqueeAnimationMode.Immediately,
                                             ).focusable(),
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.width(10.dp))
-
-                        // Frosted Glass Action Pill (Like, Share, More)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier =
-                                Modifier
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.12f))
-                                    .padding(horizontal = 4.dp, vertical = 2.dp),
-                        ) {
-                            // Like Button (Heart)
-                            Box(
-                                modifier = Modifier.size(34.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                HeartCheckBox(
-                                    checked = controllerState.isLiked,
-                                    size = 22,
-                                ) {
-                                    sharedViewModel.onUIEvent(UIEvent.ToggleLike)
-                                }
-                            }
-
-                            // Share lyrics — only when there are lyrics to share
-                            if (screenDataState.lyricsData != null) {
-                                IconButton(
-                                    onClick = { showShareLyricsSheet = true },
-                                    modifier = Modifier.size(34.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = SimpIcons.Share,
-                                        contentDescription = stringResource(Res.string.share_lyrics),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
-
-                            // Three Dot Menu
-                            IconButton(
-                                onClick = { showNowPlayingSheet = true },
-                                modifier = Modifier.size(34.dp),
-                            ) {
-                                Icon(
-                                    imageVector = SimpIcons.MoreVert,
-                                    contentDescription = "",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp),
                                 )
                             }
                         }
@@ -584,6 +533,76 @@ fun FullscreenLyricsContent(
     }
 }
 
+@Composable
+private fun LyricsHeader(
+    isLiked: Boolean,
+    canShare: Boolean,
+    onBack: () -> Unit,
+    onLike: () -> Unit,
+    onShare: () -> Unit,
+    onMore: () -> Unit,
+) {
+    val burst = rememberHeartBurstState()
+    ForceDarkContent {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PlaylistHeaderIconButton(
+                imageVector = SimpIcons.ArrowBack,
+                contentDescription = "Back",
+                onClick = onBack,
+            )
+            val heading = typo().displaySmall
+            Text(
+                text = stringResource(Res.string.lyrics),
+                style = heading,
+                color = Color.White,
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = heading.fontSize),
+                modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                PlaylistHeaderGroupButton(
+                    contentDescription = stringResource(if (isLiked) Res.string.liked else Res.string.like),
+                    onClick = {
+                        if (!isLiked) burst.fire()
+                        onLike()
+                    },
+                    isFirst = true,
+                    isLast = false,
+                    modifier = Modifier.heartBurst(burst),
+                ) {
+                    Icon(
+                        imageVector = if (isLiked) SimpIcons.Favorite else SimpIcons.FavoriteBorder,
+                        contentDescription = null,
+                        tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                if (canShare) {
+                    PlaylistHeaderGroupButton(
+                        contentDescription = stringResource(Res.string.share_lyrics),
+                        onClick = onShare,
+                        isFirst = false,
+                        isLast = false,
+                    ) {
+                        Icon(SimpIcons.Share, contentDescription = null, modifier = Modifier.size(22.dp))
+                    }
+                }
+                PlaylistHeaderGroupButton(
+                    contentDescription = stringResource(Res.string.more),
+                    onClick = onMore,
+                    isFirst = false,
+                    isLast = true,
+                ) {
+                    Icon(SimpIcons.MoreVert, contentDescription = null, modifier = Modifier.size(22.dp))
+                }
+            }
+        }
+    }
+}
+
 /**
  * Landscape: the artwork with the current Now Playing style's track row and playback controls under
  * it on the left, the lyrics on the right. Only the row and the controls come from the style — its
@@ -591,6 +610,7 @@ fun FullscreenLyricsContent(
  */
 @Composable
 private fun FullscreenLyricsLandscape(
+    header: @Composable () -> Unit,
     sharedViewModel: SharedViewModel,
     color: Color,
     state: NowPlayingContentState,
@@ -737,13 +757,15 @@ private fun FullscreenLyricsLandscape(
                     }
                 }
             }
-            Box(
+            Column(
                 modifier =
                     Modifier
                         .weight(0.55f)
                         .fillMaxHeight()
                         .padding(end = 32.dp),
             ) {
+                header()
+                Spacer(Modifier.height(8.dp))
                 FullscreenLyricsList(
                     lyricsData = state.screenData.lyricsData,
                     playing = state.controllerState.isPlaying,
