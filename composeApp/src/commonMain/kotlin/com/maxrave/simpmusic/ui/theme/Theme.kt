@@ -15,6 +15,7 @@ import androidx.compose.material3.RippleConfiguration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -74,6 +75,13 @@ val LocalLiquidGlassEnabled = staticCompositionLocalOf { true }
  * Provided by [AppTheme], consumed by [ForceDarkContent]; null only outside of [AppTheme].
  */
 val LocalForcedDarkColorScheme = staticCompositionLocalOf<ColorScheme?> { null }
+
+internal val LocalArtworkSeed = compositionLocalOf<Color?> { null }
+
+internal fun artworkPaletteStyle(color: Color): PaletteStyle {
+    val chroma = maxOf(color.red, color.green, color.blue) - minOf(color.red, color.green, color.blue)
+    return if (chroma < 0.055f) PaletteStyle.Monochrome else PaletteStyle.Fidelity
+}
 
 /** Parses "RRGGBB" or "AARRGGBB" (optionally "#"-prefixed) into a [Color]; null if malformed. */
 fun parseThemeColorHex(hex: String): Color? {
@@ -204,10 +212,10 @@ fun AppTheme(
     val effectiveSeedColor = dynamicSeedColor ?: baseSeedColor
     val animatedSeedColor by animateColorAsState(
         targetValue = effectiveSeedColor,
-        animationSpec = tween(durationMillis = 800),
+        animationSpec = tween(durationMillis = if (dynamicSeedColor != null) 480 else 800),
         label = "appThemeSeedColor",
     )
-    val paletteStyle = if (dynamicSeedColor != null) PaletteStyle.Vibrant else PaletteStyle.TonalSpot
+    val paletteStyle = if (dynamicSeedColor != null) artworkPaletteStyle(animatedSeedColor) else PaletteStyle.TonalSpot
     val colorScheme =
         wallpaperScheme
             ?: rememberDynamicColorScheme(
@@ -254,6 +262,7 @@ fun AppTheme(
                 LocalAppColors provides if (isDark) DarkAppColors else LightAppColors,
                 LocalIsDarkTheme provides isDark,
                 LocalForcedDarkColorScheme provides forcedDarkScheme,
+                LocalArtworkSeed provides animatedSeedColor.takeIf { dynamicSeedColor != null },
                 LocalLiquidGlassEnabled provides liquidGlassEnabled,
                 content = content,
             )

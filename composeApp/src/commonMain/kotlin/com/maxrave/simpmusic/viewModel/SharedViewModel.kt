@@ -363,6 +363,10 @@ class SharedViewModel(
                 }.collectLatest { state ->
                     Logger.w(tag, "NowPlayingState is $state")
                     canvasJob?.cancel()
+                    val previousArtwork = _nowPlayingScreenData.value.bitmap.takeIf {
+                        val previous = _nowPlayingState.value?.songEntity?.thumbnails
+                        !previous.isNullOrBlank() && previous == state.songEntity?.thumbnails
+                    }
                     _nowPlayingState.value = state
 
                     // Seed the timeline from METADATA as soon as the track is known, instead of
@@ -415,6 +419,7 @@ class SharedViewModel(
                         _nowPlayingScreenData.update {
                             it.copy(
                                 thumbnailURL = now.metadata.artworkUri,
+                                bitmap = previousArtwork,
                                 isVideo = now.isVideo(),
                             )
                         }
@@ -2102,9 +2107,17 @@ class SharedViewModel(
         }
     }
 
-    fun setBitmap(bitmap: ImageBitmap?) {
-        _nowPlayingScreenData.update {
-            it.copy(bitmap = bitmap)
+    fun setBitmap(videoId: String?, bitmap: ImageBitmap) {
+        val playing = _nowPlayingState.value ?: return
+        if (videoId == null || videoId != (playing.songEntity?.videoId ?: playing.mediaItem.mediaId)) return
+        _nowPlayingScreenData.update { data ->
+            // A late mini-player thumbnail must not replace the larger full-player artwork.
+            val previous = data.bitmap
+            if (previous != null && minOf(previous.width, previous.height) >= minOf(bitmap.width, bitmap.height)) {
+                data
+            } else {
+                data.copy(bitmap = bitmap)
+            }
         }
     }
 
@@ -2112,8 +2125,8 @@ class SharedViewModel(
     private val _trackArtworkColor = MutableStateFlow<Color?>(null)
     val trackArtworkColor: StateFlow<Color?> = _trackArtworkColor.asStateFlow()
 
-    fun setTrackArtworkColor(color: Color?) {
-        _trackArtworkColor.value = color
+    fun setTrackArtworkColor(artwork: ImageBitmap?, color: Color?) {
+        if (_nowPlayingScreenData.value.bitmap === artwork) _trackArtworkColor.value = color
     }
 
     // Vote state for translated lyrics

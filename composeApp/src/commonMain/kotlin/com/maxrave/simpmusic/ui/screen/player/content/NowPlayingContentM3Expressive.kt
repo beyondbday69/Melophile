@@ -2,7 +2,6 @@ package com.maxrave.simpmusic.ui.screen.player.content
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -10,7 +9,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -85,7 +83,6 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
 import com.maxrave.domain.mediaservice.handler.RepeatState
 import com.maxrave.simpmusic.Platform
@@ -114,8 +111,9 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.ExpressiveFunctionButtonGroup
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.ExpressiveTransportRow
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.WavySeekBar
+import com.maxrave.simpmusic.ui.theme.LocalArtworkSeed
 import com.maxrave.simpmusic.ui.theme.LocalForcedDarkColorScheme
-import com.maxrave.simpmusic.ui.theme.seed
+import com.maxrave.simpmusic.ui.theme.artworkPaletteStyle
 import com.maxrave.simpmusic.ui.theme.trackArtist
 import com.maxrave.simpmusic.ui.theme.trackTitle
 import com.maxrave.simpmusic.ui.theme.typo
@@ -133,7 +131,7 @@ import simpmusic.composeapp.generated.resources.now_playing_upper
 /**
  * The Material 3 Expressive ("Tonal pills") Now Playing style.
  *
- * A full dark tonal scheme is derived from the artwork palette (materialKolor Vibrant) and
+ * A full dark tonal scheme is derived from the artwork palette and
  * everything renders through Material color roles — no black gradient, no hardcoded whites
  * on semantic surfaces. Layout skeleton (scroll, artwork pager sync, vertical rhythm,
  * below-the-fold cards, sticky toolbar) mirrors [NowPlayingContentSpotify] one-to-one so
@@ -167,34 +165,17 @@ internal fun NowPlayingExpressiveTheme(
     state: NowPlayingContentState,
     content: @Composable () -> Unit,
 ) {
-    // === 1. Color system: full dark scheme derived from the artwork ===
-    // startColor is animated by the shell from the track's cached palette color (or fallback)
-    // to any subsequent track palette; fall back to the active theme's primary while unseeded.
-    val paletteColor = state.startColor.value
+    // Reuse the dock's animated seed. With app-wide dynamic colors off, only the player follows the cover.
     val activeDarkScheme = LocalForcedDarkColorScheme.current ?: MaterialTheme.colorScheme
-    val fallbackSeed = activeDarkScheme.primary
-    val seedColor = if (paletteColor == Color.Black) fallbackSeed else paletteColor
-
-    var hasReceivedTrackColor by remember { mutableStateOf(paletteColor != Color.Black) }
-    LaunchedEffect(paletteColor) {
-        if (paletteColor != Color.Black) {
-            hasReceivedTrackColor = true
-        }
-    }
-
-    // Track changes must GLIDE between palettes: 800ms matches the palette crossfade feel.
-    // Initial color application snaps immediately so opening the player never flashes default colors.
-    val animatedSeedColor by animateColorAsState(
-        targetValue = seedColor,
-        animationSpec = if (!hasReceivedTrackColor) snap() else tween(durationMillis = 800),
-        label = "m3eSeedColor",
-    )
+    val seedColor = LocalArtworkSeed.current
+        ?: state.startColor.value.takeUnless { it == Color.Black }
+        ?: activeDarkScheme.primary
     val derivedScheme =
         rememberDynamicColorScheme(
-            seedColor = animatedSeedColor,
+            seedColor = seedColor,
             isDark = true,
             isAmoled = false,
-            style = PaletteStyle.Vibrant,
+            style = artworkPaletteStyle(seedColor),
         )
     MaterialExpressiveTheme(
         colorScheme = derivedScheme,

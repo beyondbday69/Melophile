@@ -71,7 +71,6 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 fun Modifier.shimmer(): Modifier =
     composed {
@@ -532,156 +531,41 @@ fun hslToColor(h: Float, s: Float, l: Float, alpha: Float = 1.0f): Color {
     )
 }
 
-/**
- * Harmonizes the extracted raw color so it serves as an ideal seed for Material 3
- * dynamic theming (MaterialKolor Vibrant) and now-playing backgrounds:
- * - Lifts very dark hues (e.g. navy, deep forest, dark maroon) so their rich color is visible.
- * - Deepens over-bright / washed-out pastels so icons and text maintain strong contrast.
- * - Gently enhances moderate saturation so the color feels vibrant and alive rather than dull/muddy.
- */
-fun Color.tuneForTheming(): Color {
-    val hsl = toHsl()
-    val h = hsl[0]
-    var s = hsl[1]
-    var l = hsl[2]
-
-    if (s > 0.10f) {
-        // Boost moderate saturation so the theme is rich and expressive
-        if (s in 0.15f..0.70f) {
-            s = (s * 1.25f).coerceAtMost(0.92f)
-        }
-        // Balance lightness into optimal M3 seed range (0.32 .. 0.70)
-        if (l < 0.32f) {
-            l = (0.32f + l * 0.25f).coerceIn(0.32f, 0.46f)
-        } else if (l > 0.75f) {
-            l = (0.62f + (l - 0.75f) * 0.35f).coerceIn(0.55f, 0.70f)
-        }
-    }
-    return hslToColor(h, s, l, alpha = 1.0f)
+/** Use measured swatches only. Palette can synthesize vibrant profiles with no pixels. */
+fun Palette?.getColorFromPalette(): Color {
+    if (this == null) return Color.Black
+    return artworkSeed(swatches.map { Color(it.rgb) to it.population })
 }
 
-/**
- * Extracts the most representative, vibrant, and visually accurate signature color
- * from a [Palette] for music artwork.
- *
- * Evaluates all candidate swatches across saturation, perceptual luminance,
- * pixel population, and specialized profile targets (vibrant, dominant, etc.).
- *
- * Prevents letterbox borders (black/white bars) and dark muddy shadows from hijacking
- * the song's theme, and guarantees the extracted tone matches what human eyes perceive
- * on the album cover.
- */
-fun Palette?.getColorFromPalette(): Color {
-    val p = this ?: return Color.Black
+private class ArtworkTone(val color: Color, val population: Int) {
+    val hue = color.toHsl()[0]
+    val chroma = maxOf(color.red, color.green, color.blue) - minOf(color.red, color.green, color.blue)
+}
 
-    data class SwatchCandidate(
-        val color: Color,
-        val population: Int,
-        val profileBonus: Float,
-    )
-
-    val candidates = mutableListOf<SwatchCandidate>()
-
-    fun addCandidate(colorInt: Int, population: Int, bonus: Float) {
-        if (colorInt == 0) return
-        val c = Color(colorInt)
-        // Ensure not transparent
-        if (c.alpha < 0.5f) return
-        // Avoid duplicate colors (within minimal delta)
-        val existingIndex = candidates.indexOfFirst {
-            val dR = abs(it.color.red - c.red)
-            val dG = abs(it.color.green - c.green)
-            val dB = abs(it.color.blue - c.blue)
-            dR < 0.04f && dG < 0.04f && dB < 0.04f
+/** Group related shades before ranking so a small, bright logo cannot beat a shaded cover. */
+internal fun artworkSeed(samples: List<Pair<Color, Int>>): Color {
+    val tones = samples.mapNotNull { (color, count) ->
+        if (count > 0 && color.alpha >= 0.5f) ArtworkTone(color, count) else null
+    }
+    // Fully black/white covers can leave no swatches after the palette library filters borders.
+    if (tones.isEmpty()) return Color.DarkGray
+    val total = tones.sumOf { it.population }
+    val colored = tones.filter { it.chroma >= 0.055f }
+    val best = colored.maxByOrNull { candidate ->
+        var support = 0f
+        for (tone in colored) {
+            val delta = abs(candidate.hue - tone.hue)
+            val distance = minOf(delta, 360f - delta)
+            support += tone.population * (1f - distance / 35f).coerceAtLeast(0f)
         }
-        if (existingIndex >= 0) {
-            val ex = candidates[existingIndex]
-            candidates[existingIndex] = ex.copy(
-                population = maxOf(ex.population, population),
-                profileBonus = maxOf(ex.profileBonus, bonus),
-            )
-        } else {
-            candidates.add(SwatchCandidate(c, population, bonus))
-        }
+        // Prefer a representative swatch within the winning hue, with a small chroma bonus.
+        (support + candidate.population * 0.35f) * (1f + candidate.chroma * 0.25f)
     }
+    if (best != null && colored.sumOf { it.population } >= total * 0.06f) return best.color
 
-    // 1. Collect profile swatches
-    p.vibrantSwatch?.let { addCandidate(it.rgb, it.population, bonus = 3.5f) }
-    p.dominantSwatch?.let { addCandidate(it.rgb, it.population, bonus = 2.2f) }
-    p.lightVibrantSwatch?.let { addCandidate(it.rgb, it.population, bonus = 1.8f) }
-    p.darkVibrantSwatch?.let { addCandidate(it.rgb, it.population, bonus = 1.2f) }
-    p.mutedSwatch?.let { addCandidate(it.rgb, it.population, bonus = 0.8f) }
-    p.lightMutedSwatch?.let { addCandidate(it.rgb, it.population, bonus = 0.6f) }
-    p.darkMutedSwatch?.let { addCandidate(it.rgb, it.population, bonus = 0.4f) }
-
-    // 2. Collect all raw quantized swatches
-    for (swatch in p.swatches) {
-        addCandidate(swatch.rgb, swatch.population, bonus = 0f)
-    }
-
-    // 3. Fallbacks if swatches were empty
-    if (candidates.isEmpty()) {
-        listOf(
-            p.getVibrantColor(0) to 3.0f,
-            p.getDominantColor(0) to 2.2f,
-            p.getLightVibrantColor(0) to 1.5f,
-            p.getDarkVibrantColor(0) to 1.0f,
-            p.getMutedColor(0) to 0.7f,
-        ).forEach { (colorInt, bonus) ->
-            if (colorInt != 0) addCandidate(colorInt, 100, bonus)
-        }
-    }
-
-    if (candidates.isEmpty()) return Color.Black
-
-    val maxPop = candidates.maxOfOrNull { it.population }?.coerceAtLeast(1) ?: 1
-
-    // Detect if the cover has any vibrant/colorful tones (S >= 0.16 and valid lightness)
-    val hasColor = candidates.any {
-        val hsl = it.color.toHsl()
-        hsl[1] >= 0.16f && hsl[2] in 0.10f..0.92f
-    }
-
-    // Scoring function
-    fun scoreCandidate(candidate: SwatchCandidate): Float {
-        val hsl = candidate.color.toHsl()
-        val s = hsl[1]
-        val l = hsl[2]
-
-        // Hard penalties for extreme black or extreme white letterbox borders
-        if (l < 0.08f) return -100f // Letterbox black / dark shadow
-        if (l > 0.94f && s < 0.12f) return -60f // Letterbox white
-
-        val popRatio = (candidate.population.toFloat() / maxPop).coerceIn(0f, 1f)
-        val popScore = sqrt(popRatio) * 2.2f
-
-        if (hasColor) {
-            // Heavily penalize desaturated muddy greys when colorful art is available
-            if (s < 0.14f) return -30f + (s * 40f)
-
-            // Saturation is the #1 identifier of album artwork color
-            val satScore = (s * s) * 6.0f
-
-            // Ideal lightness range is 0.32 .. 0.68
-            val lightnessDistance = abs(l - 0.50f)
-            val lightnessScore = (1.0f - lightnessDistance * 1.6f).coerceAtLeast(0f) * 3.0f
-
-            return satScore + lightnessScore + popScore + candidate.profileBonus
-        } else {
-            // Grayscale / monochrome album (e.g. black and white photography):
-            // Pick a clean, pleasant mid-tone
-            val lightnessScore = (1.0f - abs(l - 0.45f) * 1.8f).coerceAtLeast(0f) * 3.5f
-            return lightnessScore + popScore + candidate.profileBonus
-        }
-    }
-
-    val best = candidates.maxByOrNull { scoreCandidate(it) } ?: return Color.Black
-    val bestHsl = best.color.toHsl()
-
-    // If best color is practically black, return Color.Black to trigger fallbacks
-    if (bestHsl[2] < 0.06f) return Color.Black
-
-    return best.color.tuneForTheming()
+    // Ignore isolated color noise in monochrome photos. Keep pure black as the no-art sentinel.
+    val neutral = tones.filter { it.chroma < 0.055f }.maxByOrNull { it.population }
+    return neutral?.color?.takeUnless { it == Color.Black } ?: Color.DarkGray
 }
 
 /**

@@ -638,7 +638,7 @@ fun MiniPlayer(
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
                                     onSuccess = { state ->
-                                        sharedViewModel.setBitmap(state.result.image.toImageBitmap())
+                                        sharedViewModel.setBitmap(songEntity?.videoId, state.result.image.toImageBitmap())
                                     },
                                     modifier =
                                         Modifier
@@ -1075,7 +1075,7 @@ fun MiniPlayer(
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 onSuccess = { state ->
-                                    sharedViewModel.setBitmap(state.result.image.toImageBitmap())
+                                    sharedViewModel.setBitmap(songEntity?.videoId, state.result.image.toImageBitmap())
                                 },
                                 modifier = Modifier.fillMaxSize(),
                             )

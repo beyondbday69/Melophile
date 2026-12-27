@@ -68,7 +68,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.key
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,9 +76,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import com.kmpalette.rememberPaletteState
 import com.maxrave.simpmusic.extension.getColorFromPalette
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.delay
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -260,28 +258,26 @@ fun App(
     val nowPlayingStyle by viewModel.getNowPlayingStyle().collectAsStateWithLifecycle(DataStoreManager.NOW_PLAYING_STYLE_SPOTIFY)
     val isMaterialDynamicColorEnabled by viewModel.getMaterialDynamicColor().collectAsStateWithLifecycle(true)
     val nowPlayingScreenData by viewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
-    val cachedTrackArtworkColor by viewModel.trackArtworkColor.collectAsStateWithLifecycle()
-    val paletteState = rememberPaletteState()
-
-    LaunchedEffect(Unit) {
-        snapshotFlow { nowPlayingScreenData.bitmap }
-            .filterNotNull()
-            .distinctUntilChanged()
-            .collectLatest {
-                paletteState.generate(it)
+    val dynamicTrackColor by viewModel.trackArtworkColor.collectAsStateWithLifecycle()
+    val artwork = nowPlayingScreenData.bitmap
+    // Each bitmap owns its palette state. Late results from a skipped track cannot replace it.
+    key(artwork) {
+        if (artwork != null) {
+            val palette = rememberPaletteState()
+            LaunchedEffect(artwork) { palette.generate(artwork) }
+            val result = palette.palette
+            LaunchedEffect(result) {
+                if (result != null) viewModel.setTrackArtworkColor(artwork, result.getColorFromPalette())
             }
-    }
-
-    LaunchedEffect(paletteState.palette) {
-        val color = paletteState.palette.getColorFromPalette().takeIf { it != Color.Black }
-        if (color != null) {
-            viewModel.setTrackArtworkColor(color)
+        } else {
+            LaunchedEffect(nowPlayingDataState.value?.mediaItem?.mediaId) {
+                // Keep the outgoing palette during a normal image load, but clear it if art is missing.
+                delay(750)
+                viewModel.setTrackArtworkColor(null, null)
+            }
         }
     }
 
-    val dynamicTrackColor = remember(paletteState.palette, cachedTrackArtworkColor) {
-        paletteState.palette.getColorFromPalette().takeIf { it != Color.Black } ?: cachedTrackArtworkColor
-    }
     // MiniPlayer visibility: derived, never stored.
     //
     // This used to be a rememberSaveable Boolean written by a LaunchedEffect. Two things went

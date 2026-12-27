@@ -65,7 +65,6 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import com.kmpalette.rememberPaletteState
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.logger.Logger
@@ -73,7 +72,6 @@ import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.extension.GradientAngle
 import com.maxrave.simpmusic.extension.GradientOffset
 import com.maxrave.simpmusic.extension.KeepScreenOn
-import com.maxrave.simpmusic.extension.getColorFromPalette
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.hsvToColor
 import com.maxrave.simpmusic.extension.rememberIsInPipMode
@@ -107,7 +105,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -490,9 +487,6 @@ fun NowPlayingScreenContent(
         mutableStateOf(false)
     }
 
-    // Palette state
-    val paletteState = rememberPaletteState()
-
     val cachedTrackColor by sharedViewModel.trackArtworkColor.collectAsStateWithLifecycle()
     val initialColor = remember {
         cachedTrackColor?.takeIf { it != Color.Black } ?: Color.Black
@@ -514,60 +508,21 @@ fun NowPlayingScreenContent(
     }
 
     LaunchedEffect(cachedTrackColor) {
-        val cached = cachedTrackColor?.takeIf { it != Color.Black }
-        if (cached != null) {
-            spotShadowColor = cached
-            if (startColor.value == Color.Black) {
-                startColor.snapTo(cached)
-                endColor.snapTo(PlayerBackdropColor)
-            } else if (startColor.value != cached && startColor.targetValue != cached) {
-                startColor.animateTo(cached)
-                endColor.animateTo(PlayerBackdropColor)
-            }
+        val target = cachedTrackColor ?: Color.Black
+        spotShadowColor = cachedTrackColor ?: Color.White
+        val backdrop = if (cachedTrackColor == null) Color.Black else PlayerBackdropColor
+        if (startColor.value == Color.Black) {
+            startColor.snapTo(target)
+            endColor.snapTo(backdrop)
+        } else {
+            launch { startColor.animateTo(target, tween(480)) }
+            launch { endColor.animateTo(backdrop, tween(480)) }
         }
     }
 
     LaunchedEffect(screenDataState) {
         Logger.d(TAG, "ScreenDataState: $screenDataState")
         showHideMiddleLayout = screenDataState.canvasData == null
-    }
-
-    // Palette generation lives in its own NEVER-restarting effect. Keyed on screenDataState it
-    // was cancelled mid-generate every time ANOTHER field of the data class arrived (canvasData,
-    // lyrics, songInfo), and kmpalette parks on Loading when generate() is cancelled — palette
-    // stays null, startColor stays black, and the M3E style falls back to the app seed (the
-    // "canvas songs are always cyan" bug). Canvas songs hit this deterministically because the
-    // canvas fetch always lands after the artwork bitmap.
-    LaunchedEffect(Unit) {
-        snapshotFlow { screenDataState.bitmap }
-            .filterNotNull()
-            .distinctUntilChanged()
-            .collectLatest {
-                paletteState.generate(it)
-            }
-    }
-
-    LaunchedEffect(Unit) {
-        snapshotFlow { paletteState.palette }
-            .distinctUntilChanged()
-            .collectLatest {
-                val color = it.getColorFromPalette().takeIf { c -> c != Color.Black }
-                if (color != null) {
-                    sharedViewModel.setTrackArtworkColor(color)
-                    spotShadowColor = color
-                    if (startColor.value == Color.Black) {
-                        startColor.snapTo(color)
-                        endColor.snapTo(PlayerBackdropColor)
-                    } else if (startColor.value != color && startColor.targetValue != color) {
-                        startColor.animateTo(color)
-                        endColor.animateTo(PlayerBackdropColor)
-                    }
-                }
-            }
-    }
-
-    LaunchedEffect(spotShadowColor) {
-        Logger.d(TAG, "spotShadowColor: $spotShadowColor")
     }
 
     var isSliding by rememberSaveable {
@@ -754,13 +709,14 @@ fun NowPlayingScreenContent(
             // codec therefore never matched anything and the badge never rendered, on any track.
             audioCodecLabel = formatState?.codecs.toAudioCodecLabel(),
         )
+    val artworkVideoId = nowPlayingState?.songEntity?.videoId ?: nowPlayingState?.mediaItem?.mediaId
     val actions =
         NowPlayingContentActions(
             onUIEvent = { sharedViewModel.onUIEvent(it) },
             onSeekToQueueIndex = { index ->
                 mediaPlayerHandler.playMediaItemInMediaSource(index)
             },
-            onArtworkBitmap = { sharedViewModel.setBitmap(it) },
+            onArtworkBitmap = { sharedViewModel.setBitmap(artworkVideoId, it) },
             onSliderChange = { newValue ->
                 isSliding = true
                 sliderValue = newValue
