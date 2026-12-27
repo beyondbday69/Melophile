@@ -10,11 +10,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
@@ -24,11 +24,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.maxrave.simpmusic.extension.shimmer
+import com.maxrave.simpmusic.ui.component.expressive.ShapeTables
 import com.maxrave.simpmusic.ui.theme.LocalAppColors
 
 @Composable
@@ -235,55 +235,28 @@ fun ShimmerSearchItem(
     }
 }
 
-/**
- * Skeleton shimmer card for the Moods & Genres browse grid on the Search screen.
- * Perfectly mirrors [MoodCategoryCard] layout, ratio, and rotated thumbnail placeholder.
- */
 @Composable
-fun MoodCategoryCardShimmer(
-    modifier: Modifier = Modifier,
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val shimmerColor = colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .aspectRatio(2f)
-            .clip(RoundedCornerShape(10.dp))
-            .background(colorScheme.surfaceContainerLow)
-            .shimmer(),
+fun MoodCategoryCardShimmer(modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val placeholder = colors.surfaceContainerHighest
+    Row(
+        modifier = modifier.fillMaxWidth()
+            .clip(MoodCardShape)
+            .background(colors.surfaceContainerLow)
+            .shimmer()
+            .heightIn(min = 96.dp)
+            .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(
-            modifier = Modifier
-                .padding(14.dp)
-                .align(Alignment.TopStart),
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(80.dp)
-                    .height(14.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(shimmerColor)
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Box(
-                modifier = Modifier
-                    .width(50.dp)
-                    .height(12.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(shimmerColor.copy(alpha = 0.7f))
-            )
+        Column(Modifier.weight(0.56f).padding(end = 8.dp)) {
+            Box(Modifier.fillMaxWidth().height(14.dp).background(placeholder, CircleShape))
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.fillMaxWidth(0.6f).height(12.dp).background(placeholder, CircleShape))
         }
-
         Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .offset(x = 8.dp, y = 12.dp)
-                .size(64.dp)
-                .rotate(25f)
-                .clip(RoundedCornerShape(4.dp))
-                .background(shimmerColor)
+            Modifier.weight(0.44f, fill = false).widthIn(max = 76.dp).aspectRatio(1f)
+                .background(placeholder, ShapeTables.CookieShape),
         )
     }
 }

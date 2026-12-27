@@ -95,7 +95,6 @@ import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.isElementVisible
 import com.maxrave.simpmusic.extension.smoothScrimBrush
 import com.maxrave.simpmusic.getPlatform
-import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.heartBurst
 import com.maxrave.simpmusic.ui.component.rememberHeartBurstState
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
@@ -737,67 +736,13 @@ internal fun ExpressiveTrackInfoRow(
                         textBoundsHolder?.value = coordinates.boundsInRoot().translate(0f, -restingOffsetY())
                     },
         ) {
-            val typography = typo()
-            val titleStyle = typography.trackTitle.copy(fontSize = 22.sp)
-            val artistStyle = typography.trackArtist.copy(fontSize = 15.sp)
-            androidx.compose.runtime.SideEffect {
-                fullBounds?.titleSp = titleStyle.fontSize.value
-                fullBounds?.artistSp = artistStyle.fontSize.value
-            }
-            Text(
-                text = state.screenData.nowPlayingTitle,
-                style = titleStyle,
-                color = Color.White,
-                maxLines = 1,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .wrapContentHeight(align = Alignment.CenterVertically)
-                        .onGloballyPositioned { coordinates ->
-                            fullBounds?.title = coordinates.boundsInRoot().translate(0f, -restingOffsetY())
-                        }
-                        .basicMarquee(
-                            iterations = Int.MAX_VALUE,
-                            animationMode = MarqueeAnimationMode.Immediately,
-                        ).focusable(),
+            FullPlayerTrackLabels(
+                track = state.screenData,
+                titleStyle = typo().trackTitle.copy(fontSize = 22.sp, color = Color.White),
+                artistStyle = typo().trackArtist.copy(fontSize = 15.sp, color = Color.White.copy(alpha = 0.8f)),
+                onArtistClick = actions.onNavigateToArtist,
+                offsetY = restingOffsetY,
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AnimatedVisibility(visible = state.screenData.isExplicit) {
-                    ExplicitBadge(
-                        modifier =
-                            Modifier
-                                .size(20.dp)
-                                .padding(end = 4.dp)
-                                .onGloballyPositioned { coordinates ->
-                                    fullBounds?.badge = coordinates.boundsInRoot().translate(0f, -restingOffsetY())
-                                },
-                    )
-                }
-                Text(
-                    text = state.screenData.artistName,
-                    style = artistStyle,
-                    color = Color.White.copy(alpha = 0.8f),
-                    maxLines = 1,
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .onGloballyPositioned { coordinates ->
-                                fullBounds?.artist = coordinates.boundsInRoot().translate(0f, -restingOffsetY())
-                            }
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .clickable {
-                                actions.onNavigateToArtist()
-                            },
-                )
-            }
         }
         if (state.isUserLoggedIn) {
             Spacer(modifier = Modifier.size(12.dp))

@@ -9,7 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -21,9 +21,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -33,11 +35,15 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -54,6 +60,8 @@ import com.maxrave.simpmusic.ui.icon.FavoriteBorder
 import com.maxrave.simpmusic.ui.icon.Pause
 import com.maxrave.simpmusic.ui.icon.PlayArrow
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.screen.player.content.ExplicitGap
+import com.maxrave.simpmusic.ui.screen.player.content.ExplicitSize
 import com.maxrave.simpmusic.ui.theme.trackArtist
 import com.maxrave.simpmusic.ui.theme.trackTitle
 import com.maxrave.simpmusic.ui.theme.typo
@@ -144,13 +152,13 @@ fun SharedPlayerMorphLayer(
         bottom = fallbackArtTo.bottom + with(density) { 52.dp.toPx() },
     )
 
-    val fallbackArtistFrom = miniBounds.artist ?: Rect(
+    val fallbackArtistFrom = miniBounds.artistRow ?: Rect(
         left = fallbackTitleFrom.left,
         top = fallbackTitleFrom.bottom,
         right = fallbackTitleFrom.right,
         bottom = fallbackTitleFrom.bottom + with(density) { 14.dp.toPx() },
     )
-    val fallbackArtistTo = fullBounds.artist ?: Rect(
+    val fallbackArtistTo = fullBounds.artistRow ?: Rect(
         left = fallbackTitleTo.left,
         top = fallbackTitleTo.bottom + with(density) { 4.dp.toPx() },
         right = fallbackTitleTo.right,
@@ -327,108 +335,37 @@ fun SharedPlayerMorphLayer(
             )
         }
 
-        // 4. Shared Title
+        val typography = typo()
         if (!title.isNullOrBlank()) {
-            // Render at full resolution and shrink toward the mini player.
-            val miniTitle = typo().trackTitle
-            val titleStartScale = miniTitle.fontSize.value / fullBounds.titleSp
-            val titleMeasureMaxW = remember(fallbackTitleFrom.width, fallbackTitleTo.width, titleStartScale) {
-                val miniWidth = fallbackTitleFrom.width / titleStartScale
-                maxOf(miniWidth, fallbackTitleTo.width).coerceAtLeast(1f).roundToInt()
-            }
-            val fullTitleColor = if (fullBounds.titleColor != Color.Unspecified) fullBounds.titleColor else Color.White
-            Text(
-                text = title,
-                style = miniTitle.copy(fontSize = fullBounds.titleSp.sp),
-                color = lerpColor(miniBounds.titleColor, fullTitleColor, progress.value.coerceIn(0f, 1f)),
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = titleMeasureMaxW))
-                        layout(placeable.width, placeable.height) {
-                            placeable.place(0, 0)
-                        }
-                    }
-                    .graphicsLayer {
-                        val p = progress.value
-                        val scale = lerp(titleStartScale, 1f, p)
-                        transformOrigin = TransformOrigin(0f, 0f)
-                        translationX = lerp(fallbackTitleFrom.left, fallbackTitleTo.left, p)
-                        translationY = lerp(fallbackTitleFrom.top, fallbackTitleTo.top, p)
-                        scaleX = scale
-                        scaleY = scale
-                    },
+            MovingTrackLabel(
+                title, typography.trackTitle, fullBounds.titleSp,
+                fallbackTitleFrom, fallbackTitleTo, progress,
+                miniBounds.titleColor, fullBounds.titleColor,
             )
         }
 
-        // 5. Shared Explicit Badge (moves and scales smoothly with artist row)
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        val inset = if (isExplicit) with(density) { (ExplicitSize + ExplicitGap).toPx() } else 0f
         if (isExplicit) {
-            val badgeFrom = miniBounds.badge ?: Rect(
-                left = fallbackArtistFrom.left,
-                top = fallbackArtistFrom.top + with(density) { 1.dp.toPx() },
-                right = fallbackArtistFrom.left + with(density) { 16.dp.toPx() },
-                bottom = fallbackArtistFrom.top + with(density) { 17.dp.toPx() },
-            )
-            val badgeTo = fullBounds.badge ?: Rect(
-                left = fallbackArtistTo.left,
-                top = fallbackArtistTo.top + with(density) { 1.dp.toPx() },
-                right = fallbackArtistTo.left + with(density) { 16.dp.toPx() },
-                bottom = fallbackArtistTo.top + with(density) { 17.dp.toPx() },
-            )
-            val badgeBasePx = with(density) { 20.dp.toPx() }
             ExplicitBadge(
-                modifier = Modifier
-                    .size(20.dp)
-                    .graphicsLayer {
-                        val p = progress.value
-                        val targetW = lerp(badgeFrom.width.coerceAtLeast(1f), badgeTo.width.coerceAtLeast(1f), p)
-                        val scale = (targetW / badgeBasePx).coerceIn(0.8f, 1.3f)
-                        transformOrigin = TransformOrigin(0f, 0f)
-                        translationX = lerp(badgeFrom.left, badgeTo.left, p)
-                        translationY = lerp(badgeFrom.top, badgeTo.top, p)
-                        scaleX = scale
-                        scaleY = scale
+                Modifier.align(AbsoluteAlignment.TopLeft).size(ExplicitSize).graphicsLayer {
+                    val p = progress.value
+                    val x = if (rtl) {
+                        lerp(fallbackArtistFrom.right, fallbackArtistTo.right, p) - size.width
+                    } else {
+                        lerp(fallbackArtistFrom.left, fallbackArtistTo.left, p)
                     }
-                    .padding(end = 4.dp),
+                    translationX = x
+                    translationY = lerp(fallbackArtistFrom.center.y, fallbackArtistTo.center.y, p) - size.height / 2f
+                },
             )
         }
-
-        // 6. Shared Artist
         if (!artist.isNullOrBlank()) {
-            // Render at full resolution and shrink toward the mini player.
-            val miniArtist = typo().trackArtist
-            val artistStartScale = miniArtist.fontSize.value / fullBounds.artistSp
-            val artistMeasureMaxW = remember(fallbackArtistFrom.width, fallbackArtistTo.width, artistStartScale) {
-                val miniWidth = fallbackArtistFrom.width / artistStartScale
-                maxOf(miniWidth, fallbackArtistTo.width).coerceAtLeast(1f).roundToInt()
-            }
-            val miniArtistColor = MaterialTheme.colorScheme.onSurfaceVariant
-            val fullArtistColor = Color.White.copy(alpha = 0.8f)
-            Text(
-                text = artist,
-                style = miniArtist.copy(fontSize = fullBounds.artistSp.sp),
-                color = lerpColor(miniArtistColor, fullArtistColor, progress.value.coerceIn(0f, 1f)),
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = artistMeasureMaxW))
-                        layout(placeable.width, placeable.height) {
-                            placeable.place(0, 0)
-                        }
-                    }
-                    .graphicsLayer {
-                        val p = progress.value
-                        val scale = lerp(artistStartScale, 1f, p)
-                        transformOrigin = TransformOrigin(0f, 0f)
-                        translationX = lerp(fallbackArtistFrom.left, fallbackArtistTo.left, p)
-                        translationY = lerp(fallbackArtistFrom.top, fallbackArtistTo.top, p)
-                        scaleX = scale
-                        scaleY = scale
-                    },
+            MovingTrackLabel(
+                artist, typography.trackArtist, fullBounds.artistSp,
+                fallbackArtistFrom, fallbackArtistTo, progress,
+                MaterialTheme.colorScheme.onSurfaceVariant, fullBounds.artistColor,
+                startInset = inset,
             )
         }
 
@@ -611,3 +548,56 @@ fun nowPlayingContentAlpha(progress: Float): Float =
 
 fun lerp(start: Float, stop: Float, fraction: Float): Float =
     start + (stop - start) * fraction
+
+// Measure once at full resolution. Clip to the moving row instead of recomputing an
+// ellipsis, which would change the last visible characters at the marquee handoff.
+@Composable
+private fun BoxScope.MovingTrackLabel(
+    text: String,
+    style: TextStyle,
+    fullSizeSp: Float,
+    from: Rect,
+    to: Rect,
+    progress: State<Float>,
+    fromColor: Color,
+    toColor: Color,
+    startInset: Float = 0f,
+) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val startScale = style.fontSize.value / fullSizeSp
+    val width = maxOf((from.width - startInset) / startScale, to.width - startInset)
+        .coerceAtLeast(1f).roundToInt()
+    Text(
+        text = text,
+        style = style.copy(fontSize = fullSizeSp.sp),
+        color = lerpColor(fromColor, toColor, progress.value.coerceIn(0f, 1f)),
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Clip,
+        modifier = Modifier.align(AbsoluteAlignment.TopLeft)
+            .layout { measurable, constraints ->
+                val label = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                layout(label.width, label.height) { label.place(0, 0) }
+            }
+            .graphicsLayer {
+                val p = progress.value
+                val scale = lerp(startScale, 1f, p)
+                transformOrigin = TransformOrigin(0f, 0f)
+                translationX = if (rtl) {
+                    lerp(from.right, to.right, p) - startInset - size.width * scale
+                } else {
+                    lerp(from.left, to.left, p) + startInset
+                }
+                translationY = lerp(from.center.y, to.center.y, p) - size.height * scale / 2f
+                scaleX = scale
+                scaleY = scale
+            }
+            .drawWithContent {
+                val p = progress.value
+                val visible = ((lerp(from.width, to.width, p) - startInset) / lerp(startScale, 1f, p))
+                    .coerceIn(0f, size.width)
+                val left = if (rtl) size.width - visible else 0f
+                clipRect(left = left, right = left + visible) { this@drawWithContent.drawContent() }
+            },
+    )
+}

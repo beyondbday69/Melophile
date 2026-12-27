@@ -45,7 +45,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -108,6 +107,7 @@ import com.maxrave.simpmusic.ui.screen.player.LocalPlayerMiniBounds
 import com.maxrave.simpmusic.ui.screen.player.LocalPlayerMorphController
 import com.maxrave.simpmusic.ui.screen.player.PlayerMorphCurves
 import com.maxrave.simpmusic.ui.screen.player.content.LocalNowPlayingMorphProgress
+import com.maxrave.simpmusic.ui.screen.player.content.PlayerTrackLabels
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -716,6 +716,7 @@ fun MiniPlayer(
                                         Spacer(modifier = Modifier.width(8.dp))
                                         AnimatedContent(
                                             targetState = songEntity,
+                                            contentKey = { it?.videoId },
                                             modifier = Modifier.weight(1f).fillMaxHeight(),
                                             contentAlignment = Alignment.CenterStart,
                                             transitionSpec = {
@@ -751,59 +752,15 @@ fun MiniPlayer(
                                                                 onTextPositioned?.invoke(coordinates.boundsInRoot())
                                                             },
                                                 ) {
-                                                    Text(
-                                                        text = (target.title ?: "").toString(),
-                                                        style = typo().trackTitle,
-                                                        color = textColor,
-                                                        maxLines = 1,
-                                                        modifier =
-                                                            Modifier
-                                                                .fillMaxWidth()
-                                                                .wrapContentHeight(Alignment.CenterVertically)
-                                                                .onGloballyPositioned { coordinates ->
-                                                                    if (!isLandscape && !isCollapsed && PlayerMorphCurves.isMiniRest(morphProgress.value)) {
-                                                                        miniBounds?.title = coordinates.boundsInRoot()
-                                                                    }
-                                                                }
-                                                                .basicMarquee(
-                                                                    iterations = Int.MAX_VALUE,
-                                                                    animationMode = MarqueeAnimationMode.Immediately,
-                                                                ).focusable(),
+                                                    PlayerTrackLabels(
+                                                        title = (target.title ?: "").toString(),
+                                                        artist = target.artistName?.connectArtists() ?: "",
+                                                        explicit = target.isExplicit == true,
+                                                        titleStyle = typo().trackTitle.copy(color = textColor),
+                                                        artistStyle = typo().trackArtist.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+                                                        bounds = miniBounds.takeIf { !isLandscape && !isCollapsed && !isPlayerExpandedOrMorphing },
+                                                        marquee = !isPlayerExpandedOrMorphing,
                                                     )
-                                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                                        AnimatedVisibility(visible = target.isExplicit == true) {
-                                                            ExplicitBadge(
-                                                                modifier =
-                                                                    Modifier
-                                                                        .size(20.dp)
-                                                                        .padding(end = 4.dp)
-                                                                        .onGloballyPositioned { coordinates ->
-                                                                            if (!isLandscape && !isCollapsed && PlayerMorphCurves.isMiniRest(morphProgress.value)) {
-                                                                                miniBounds?.badge = coordinates.boundsInRoot()
-                                                                            }
-                                                                        },
-                                                            )
-                                                        }
-                                                        Text(
-                                                            text = (target.artistName?.connectArtists() ?: ""),
-                                                            style = typo().trackArtist,
-                                                            maxLines = 1,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                            modifier =
-                                                                Modifier
-                                                                    .weight(1f)
-                                                                    .wrapContentHeight(Alignment.CenterVertically)
-                                                                    .onGloballyPositioned { coordinates ->
-                                                                        if (!isLandscape && !isCollapsed && PlayerMorphCurves.isMiniRest(morphProgress.value)) {
-                                                                            miniBounds?.artist = coordinates.boundsInRoot()
-                                                                        }
-                                                                    }
-                                                                    .basicMarquee(
-                                                                        iterations = Int.MAX_VALUE,
-                                                                        animationMode = MarqueeAnimationMode.Immediately,
-                                                                    ).focusable(),
-                                                        )
-                                                    }
                                                 }
                                             }
                                         }

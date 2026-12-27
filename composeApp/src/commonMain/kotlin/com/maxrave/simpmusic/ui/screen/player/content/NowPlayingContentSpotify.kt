@@ -1732,7 +1732,6 @@ internal fun NowPlayingTrackInfoRow(
 
         val morphProgress = LocalNowPlayingMorphProgress.current
         val textBoundsHolder = LocalNowPlayingTextBounds.current
-        val fullBounds = com.maxrave.simpmusic.ui.screen.player.LocalPlayerFullBounds.current
         Column(
             modifier =
                 Modifier
@@ -1742,68 +1741,13 @@ internal fun NowPlayingTrackInfoRow(
                         textBoundsHolder?.value = coordinates.boundsInRoot()
                     },
         ) {
-            val typography = typo()
-            val titleStyle = typography.trackTitle.copy(fontSize = 18.sp)
-            val artistStyle = typography.trackArtist.copy(fontSize = 13.sp)
-            androidx.compose.runtime.SideEffect {
-                fullBounds?.titleSp = titleStyle.fontSize.value
-                fullBounds?.artistSp = artistStyle.fontSize.value
-            }
-            Text(
-                text = state.screenData.nowPlayingTitle,
-                style = titleStyle,
-                maxLines = 1,
-                color = Color.White,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .wrapContentHeight(align = Alignment.CenterVertically)
-                        .onGloballyPositioned { coordinates ->
-                            fullBounds?.title = coordinates.boundsInRoot()
-                        }
-                        .basicMarquee(
-                            iterations = Int.MAX_VALUE,
-                            animationMode = MarqueeAnimationMode.Immediately,
-                        ).focusable(),
+            FullPlayerTrackLabels(
+                track = state.screenData,
+                titleStyle = typo().trackTitle.copy(fontSize = 18.sp, color = Color.White),
+                artistStyle = typo().trackArtist.copy(fontSize = 13.sp),
+                onArtistClick = actions.onNavigateToArtist,
+                spacing = 3.dp,
             )
-            Spacer(modifier = Modifier.height(3.dp))
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                item(state.screenData.isExplicit) {
-                    AnimatedVisibility(visible = state.screenData.isExplicit) {
-                        ExplicitBadge(
-                            modifier =
-                                Modifier
-                                    .size(20.dp)
-                                    .padding(end = 4.dp)
-                                    .weight(1f)
-                                    .onGloballyPositioned { coordinates ->
-                                        fullBounds?.badge = coordinates.boundsInRoot()
-                                    },
-                        )
-                    }
-                }
-                item(state.screenData.artistName) {
-                    Text(
-                        text = state.screenData.artistName,
-                        style = artistStyle,
-                        maxLines = 1,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .wrapContentHeight(align = Alignment.CenterVertically)
-                                .basicMarquee(
-                                    iterations = Int.MAX_VALUE,
-                                    animationMode = MarqueeAnimationMode.Immediately,
-                                ).focusable()
-                                .clickable {
-                                    actions.onNavigateToArtist()
-                                },
-                    )
-                }
-            }
         }
         if (state.isUserLoggedIn) {
             Spacer(modifier = Modifier.size(16.dp))

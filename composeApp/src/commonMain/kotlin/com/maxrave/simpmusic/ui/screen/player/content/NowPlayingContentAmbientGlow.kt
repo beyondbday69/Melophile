@@ -1,6 +1,5 @@
 package com.maxrave.simpmusic.ui.screen.player.content
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.StartOffset
@@ -54,7 +53,6 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -65,7 +63,6 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.maxrave.simpmusic.extension.formatDuration
-import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.HeartCheckBox
 import com.maxrave.simpmusic.ui.component.PlayerControlLayout
 import com.maxrave.simpmusic.ui.icon.GraphicEq
@@ -226,27 +223,12 @@ fun NowPlayingContentAmbientGlow(
                                 textBoundsHolder?.value = coordinates.boundsInRoot()
                             },
                 ) {
-                    Text(
-                        text = state.screenData.nowPlayingTitle,
-                        style = typo().trackTitle.copy(fontSize = 21.sp),
-                        color = Color.White,
-                        maxLines = 1,
-                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                    FullPlayerTrackLabels(
+                        track = state.screenData,
+                        titleStyle = typo().trackTitle.copy(fontSize = 21.sp, color = Color.White),
+                        artistStyle = typo().trackArtist.copy(fontSize = 14.sp, color = Color.White.copy(alpha = 0.72f)),
+                        onArtistClick = actions.onNavigateToArtist,
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (state.screenData.isExplicit) {
-                            ExplicitBadge(modifier = Modifier.size(18.dp).padding(end = 4.dp))
-                        }
-                        Text(
-                            text = state.screenData.artistName,
-                            style = typo().trackArtist.copy(fontSize = 14.sp),
-                            color = Color.White.copy(alpha = 0.72f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.clickable { actions.onNavigateToArtist() },
-                        )
-                    }
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 HeartCheckBox(checked = state.controllerState.isLiked, size = 32) {

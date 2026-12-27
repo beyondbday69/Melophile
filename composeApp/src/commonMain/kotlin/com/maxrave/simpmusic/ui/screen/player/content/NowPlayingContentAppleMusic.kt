@@ -61,7 +61,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -83,7 +82,6 @@ import com.maxrave.simpmusic.expect.ui.toImageBitmap
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.smoothScrimBrush
 import com.maxrave.simpmusic.getPlatform
-import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.LiquidGlassIconButton
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.screen.player.content.applemusic.AppleMusicBottomCluster
@@ -726,32 +724,12 @@ internal fun AppleMusicMainTitleRow(
                         textBoundsHolder?.value = coordinates.boundsInRoot()
                     },
         ) {
-            Text(
-                text = state.screenData.nowPlayingTitle,
-                style = typography.mainTitle,
-                maxLines = 1,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .basicMarquee(iterations = Int.MAX_VALUE, animationMode = MarqueeAnimationMode.Immediately)
-                        .focusable(),
+            FullPlayerTrackLabels(
+                track = state.screenData,
+                titleStyle = typography.mainTitle,
+                artistStyle = typography.mainArtist,
+                onArtistClick = actions.onNavigateToArtist,
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (state.screenData.isExplicit) {
-                    ExplicitBadge(modifier = Modifier.size(20.dp).padding(end = 4.dp))
-                }
-                Text(
-                    text = state.screenData.artistName,
-                    style = typography.mainArtist,
-                    maxLines = 1,
-                    modifier =
-                        Modifier
-                            .basicMarquee(iterations = Int.MAX_VALUE, animationMode = MarqueeAnimationMode.Immediately)
-                            .focusable()
-                            .clickable { actions.onNavigateToArtist() },
-                )
-            }
         }
         Spacer(modifier = Modifier.width(12.dp))
         AppleMusicHeaderActions(state = state, actions = actions)

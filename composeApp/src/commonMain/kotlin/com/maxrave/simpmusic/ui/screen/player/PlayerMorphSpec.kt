@@ -114,8 +114,7 @@ class PlayerElementBounds {
     var card: Rect? by mutableStateOf(null)
     var art: Rect? by mutableStateOf(null)
     var title: Rect? by mutableStateOf(null)
-    var artist: Rect? by mutableStateOf(null)
-    var badge: Rect? by mutableStateOf(null)
+    var artistRow: Rect? by mutableStateOf(null)
     var heart: Rect? by mutableStateOf(null)
     var play: Rect? by mutableStateOf(null)
 
