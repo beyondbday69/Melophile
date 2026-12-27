@@ -1,62 +1,32 @@
 #!/usr/bin/env python3
-"""Check matching Home/Library title fonts, not app/compiler output.
-
-Both reuse the full fontTools 4.60.1 instance of google_sans_flex.ttf, with
-wght=900, slnt=-10, wdth=151, opsz=144, GRAD=ROND=0. All glyphs/license records
-are retained; names and bold/italic metadata identify the cut.
-"""
-import re
+"""Check the shared Home and Library heading style and its bundled font."""
 import struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/screen/home/HomeScreen.kt"
-FONT = ROOT / "composeApp/src/commonMain/composeResources/font/google_sans_flex_home_black_italic.ttf"
-LIBRARY_SOURCE = ROOT / "composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/screen/library/LibraryScreen.kt"
+COMMON = ROOT / "composeApp/src/commonMain"
+UI = COMMON / "kotlin/com/maxrave/simpmusic/ui"
+FONT = COMMON / "composeResources/font/plus_jakarta_sans_bold.ttf"
 
 
-def check_home_title():
-    source = SOURCE.read_text()
-    toolbar = source.split("fun HomeTopAppBar(", 1)[1].split("fun AccountLayout(", 1)[0]
-    for expected in (
-        "Res.font.google_sans_flex_home_black_italic",
-        "fontFamily = googleSansDisplay",
-        "fontWeight = FontWeight.Black",
-        "style = FontStyle.Italic",
-        "fontStyle = FontStyle.Italic",
-        "fontSynthesis = FontSynthesis.None",
-        "text = stringResource(Res.string.home)",
-    ):
-        assert expected in toolbar, f"Home title must use {expected}"
-    assert "rememberGoogleSansFlexDisplayFamily(" not in toolbar, "Home must not rely on runtime axes"
-
-
-def check_library_title():
-    source = LIBRARY_SOURCE.read_text()
-    header = source.split("// 1. Header", 1)[1].split("var isCommunityPressed", 1)[0]
-    assert ".heightIn(min = 56.dp)" in header, "Library header must grow for larger font settings"
-    assert ".height(56.dp)" not in header, "A fixed header can clip the scaled title"
-    title = source.split("text = stringResource(Res.string.library),", 1)[1].split(
-        "var isCommunityPressed", 1
-    )[0]
-    home = SOURCE.read_text().split("text = stringResource(Res.string.home),", 1)[1].split(
-        "        Row(", 1
-    )[0]
-    for field in ("fontSize", "fontWeight", "fontStyle", "fontSynthesis", "letterSpacing"):
-        pattern = rf"{field}\s*=\s*([^,\n]+)"
-        expected = re.search(pattern, home)
-        actual = re.search(pattern, title)
-        assert expected and actual and actual.group(1) == expected.group(1), f"Library {field} must match Home"
-    for expected in (
-        "style = TextStyle(",
-        "fontFamily = libraryDisplay",
-        "modifier = Modifier.padding(vertical = 4.dp)",
-    ):
-        assert expected in title, f"Library title must use {expected}"
-    assert source.count("Res.font.google_sans_flex_home_black_italic") == 1
-    assert "google_sans_flex_library_extra_bold_italic" not in source
-    assert "weight = FontWeight.Black" in source
-    assert "style = FontStyle.Italic" in source
+def check_heading_style():
+    theme = (UI / "theme/Typo.kt").read_text()
+    style = theme.split("displaySmall =", 1)[1].split("),", 1)[0]
+    assert "fontSize = 32.sp" in style
+    assert "fontWeight = FontWeight.Bold" in style
+    assert "fontFamily = fontFamily" in style
+    assert "FontStyle.Italic" not in style
+    assert "Font(Res.font.plus_jakarta_sans_bold, FontWeight.Bold, FontStyle.Normal)" in theme
+    for name in ("Home", "Library"):
+        source = (UI / f"screen/{name.lower()}/{name}Screen.kt").read_text()
+        title = source.split(f"text = stringResource(Res.string.{name.lower()}),", 1)[1]
+        assert title.lstrip().startswith("style = typo().displaySmall,"), name
+        if name == "Home":
+            assert "TextAutoSize.StepBased" in title.split("modifier =", 1)[0]
+        else:
+            header = source.split("// 1. Header", 1)[1].split("var isCommunityPressed", 1)[0]
+            assert ".heightIn(min = 56.dp)" in header, "Allow larger font settings"
+            assert ".height(56.dp)" not in header, "A fixed header can clip the scaled title"
 
 
 def check_font_face():
@@ -67,9 +37,9 @@ def check_font_face():
         tag, _, offset, length = struct.unpack_from(">4sIII", data, 12 + 16 * index)
         tables[tag] = data[offset:offset + length]
     assert b"fvar" not in tables and b"gvar" not in tables, "Expected a fully instanced font"
-    assert struct.unpack_from(">H", tables[b"OS/2"], 4)[0] == 900, "Expected Black weight 900"
-    assert struct.unpack_from(">i", tables[b"post"], 4)[0] / 65536 == -10, "Expected slant -10"
-    assert struct.unpack_from(">H", tables[b"OS/2"], 62)[0] & 1, "Font must declare its italic style"
+    assert struct.unpack_from(">H", tables[b"OS/2"], 4)[0] == 700, "Expected Bold weight 700"
+    assert struct.unpack_from(">i", tables[b"post"], 4)[0] / 65536 == 0, "Expected upright text"
+    assert struct.unpack_from(">H", tables[b"OS/2"], 62)[0] & 1 == 0, "Unexpected italic flag"
     names = tables[b"name"]
     _, count, strings = struct.unpack_from(">3H", names)
     values = []
@@ -77,11 +47,11 @@ def check_font_face():
         platform, _, _, name_id, length, offset = struct.unpack_from(">6H", names, 6 + 12 * index)
         if platform in (0, 3) and name_id in (1, 16):
             values.append(names[strings + offset:strings + offset + length].decode("utf-16-be"))
-    assert any("Google Sans Flex" in name for name in values), "Expected the Google Sans Flex family"
+    assert any("Plus Jakarta Sans" in name for name in values), "Expected the Plus Jakarta Sans family"
 
 
 if __name__ == "__main__":
-    for check in (check_home_title, check_library_title, check_font_face):
+    for check in (check_heading_style, check_font_face):
         check()
         print(f"PASS: {check.__name__}")
     print("VERDICT: PASS")

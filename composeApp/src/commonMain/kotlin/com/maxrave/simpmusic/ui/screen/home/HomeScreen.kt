@@ -76,10 +76,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -147,7 +143,6 @@ import dev.chrisbanes.haze.blur.hazeBlur
 import com.maxrave.simpmusic.utils.rememberPaletteNetworkLoader
 import io.ktor.http.Url
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -155,7 +150,6 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.cancel
 import simpmusic.composeapp.generated.resources.do_not_show_again
 import simpmusic.composeapp.generated.resources.go_to_log_in_page
-import simpmusic.composeapp.generated.resources.google_sans_flex_home_black_italic
 import simpmusic.composeapp.generated.resources.home
 import simpmusic.composeapp.generated.resources.home_next_quick_picks
 import simpmusic.composeapp.generated.resources.home_previous_quick_picks
@@ -597,16 +591,6 @@ fun HomeScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeTopAppBar(navController: NavController) {
-    // Baked 900/-10 axes keep this title independent of runtime variable-font support.
-    val googleSansDisplay =
-        FontFamily(
-            Font(
-                resource = Res.font.google_sans_flex_home_black_italic,
-                weight = FontWeight.Black,
-                style = FontStyle.Italic,
-            ),
-        )
-
     Row(
         modifier =
             Modifier
@@ -622,16 +606,7 @@ fun HomeTopAppBar(navController: NavController) {
     ) {
         Text(
             text = stringResource(Res.string.home),
-            style =
-                TextStyle(
-                    fontFamily = googleSansDisplay,
-                    fontWeight = FontWeight.Black,
-                    fontStyle = FontStyle.Italic,
-                    fontSynthesis = FontSynthesis.None,
-                    fontSize = 32.sp,
-                    letterSpacing = (-0.8).sp,
-                    color = MaterialTheme.colorScheme.onBackground,
-                ),
+            style = typo().displaySmall,
             autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 32.sp),
             maxLines = 1,
             softWrap = false,

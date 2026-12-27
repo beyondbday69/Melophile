@@ -138,6 +138,14 @@ fun typo(
                     fontFamily = fontFamily,
                     color = bodyColor,
                 ),
+            displaySmall =
+                TextStyle(
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = fontFamily,
+                    letterSpacing = 0.sp,
+                    color = titleColor,
+                ),
             displayLarge =
                 TextStyle(
                     fontSize = 20.sp,
