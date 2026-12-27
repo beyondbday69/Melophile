@@ -106,6 +106,8 @@ import com.maxrave.simpmusic.ui.icon.SubtitlesOff
 import com.maxrave.simpmusic.ui.icon.ThumbsUpDown
 import com.maxrave.simpmusic.ui.theme.blackMoreOverlay
 import com.maxrave.simpmusic.ui.theme.overlay
+import com.maxrave.simpmusic.ui.theme.trackArtist
+import com.maxrave.simpmusic.ui.theme.trackTitle
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.LyricsProvider
 import com.maxrave.simpmusic.viewModel.UIEvent
@@ -921,7 +923,7 @@ internal fun ExpressiveCollapsedToolbar(
                         ) {
                             Text(
                                 text = state.screenData.nowPlayingTitle,
-                                style = typo().bodyMedium,
+                                style = typo().trackTitle,
                                 color = Color.White,
                                 maxLines = 1,
                                 modifier =
@@ -950,7 +952,7 @@ internal fun ExpressiveCollapsedToolbar(
                                 ) {
                                     Text(
                                         text = state.screenData.artistName,
-                                        style = typo().bodySmall,
+                                        style = typo().trackArtist,
                                         maxLines = 1,
                                         modifier =
                                             Modifier

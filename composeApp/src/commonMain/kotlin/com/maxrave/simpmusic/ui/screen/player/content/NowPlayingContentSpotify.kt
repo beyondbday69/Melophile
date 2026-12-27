@@ -150,6 +150,8 @@ import com.maxrave.simpmusic.ui.icon.SubtitlesOff
 import com.maxrave.simpmusic.ui.icon.ThumbsUpDown
 import com.maxrave.simpmusic.ui.theme.blackMoreOverlay
 import com.maxrave.simpmusic.ui.theme.overlay
+import com.maxrave.simpmusic.ui.theme.trackArtist
+import com.maxrave.simpmusic.ui.theme.trackTitle
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.LyricsProvider
 import com.maxrave.simpmusic.viewModel.UIEvent
@@ -1575,7 +1577,7 @@ fun NowPlayingContentSpotify(
                             ) {
                                 Text(
                                     text = state.screenData.nowPlayingTitle,
-                                    style = typo().bodyMedium,
+                                    style = typo().trackTitle,
                                     color = Color.White,
                                     maxLines = 1,
                                     modifier =
@@ -1605,7 +1607,7 @@ fun NowPlayingContentSpotify(
                                     ) {
                                         Text(
                                             text = state.screenData.artistName,
-                                            style = typo().bodySmall,
+                                            style = typo().trackArtist,
                                             maxLines = 1,
                                             modifier =
                                                 Modifier
@@ -1740,13 +1742,16 @@ internal fun NowPlayingTrackInfoRow(
                         textBoundsHolder?.value = coordinates.boundsInRoot()
                     },
         ) {
+            val typography = typo()
+            val titleStyle = typography.trackTitle.copy(fontSize = 18.sp)
+            val artistStyle = typography.trackArtist.copy(fontSize = 13.sp)
             androidx.compose.runtime.SideEffect {
-                fullBounds?.titleSp = 18f
-                fullBounds?.artistSp = 13f
+                fullBounds?.titleSp = titleStyle.fontSize.value
+                fullBounds?.artistSp = artistStyle.fontSize.value
             }
             Text(
                 text = state.screenData.nowPlayingTitle,
-                style = typo().titleMedium,
+                style = titleStyle,
                 maxLines = 1,
                 color = Color.White,
                 modifier =
@@ -1783,7 +1788,7 @@ internal fun NowPlayingTrackInfoRow(
                 item(state.screenData.artistName) {
                     Text(
                         text = state.screenData.artistName,
-                        style = typo().bodySmall.copy(fontSize = 13.sp),
+                        style = artistStyle,
                         maxLines = 1,
                         modifier =
                             Modifier

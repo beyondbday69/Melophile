@@ -103,6 +103,8 @@ import com.maxrave.simpmusic.ui.icon.VolumeDown
 import com.maxrave.simpmusic.ui.icon.VolumeUp
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentActions
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentState
+import com.maxrave.simpmusic.ui.theme.trackArtist
+import com.maxrave.simpmusic.ui.theme.trackTitle
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.UIEvent
 import org.jetbrains.compose.resources.stringResource
@@ -155,28 +157,15 @@ internal data class AppleMusicTypography(
     val idleTranslated: TextStyle,
 )
 
-/**
- * Maps every Apple Music text slot 1:1 onto the [typo] roles the OTHER styles use for the same
- * element — no custom sizes, no custom scaling (owner's rule: this style types like the rest of
- * the app). Precedents: M3E's track title/artist row (titleMedium/bodyMedium), LyricsView's
- * in-player line (headlineMedium), SongFullWidthItems rows (titleSmall/bodySmall), the queue
- * sheet's section headers (titleMedium) and M3E's canvas overlay lines (bodyMedium white/yellow).
- */
+/** Share the player title and artist weights across the main and compact layouts. */
 @Composable
 internal fun rememberAppleMusicTypography(): AppleMusicTypography {
     val t = typo()
     return AppleMusicTypography(
-        mainTitle = t.titleMedium,
-        mainArtist = t.bodyMedium,
-        // The compact header — Lyrics, Queue, and the row under a running canvas — carries the
-        // SIZES FullscreenLyricsSheet uses for the same job (LyricsView.kt: labelSmall over
-        // bodySmall), while mainTitle/mainArtist stay 18/13 because they head the controller
-        // layout. Borrow the size from labelSmall but keep the titleMedium ROLE: typo() bakes a
-        // color into every role — title* carry titleColor, body*/label* carry bodyColor — so
-        // switching the title to labelSmall outright would also switch it to the subtitle's grey.
-        // The artist was already a body role, so bodySmall changes its size and nothing else.
-        compactTitle = t.titleMedium.copy(fontSize = t.labelSmall.fontSize),
-        compactArtist = t.bodySmall,
+        mainTitle = t.trackTitle.copy(fontSize = t.titleMedium.fontSize),
+        mainArtist = t.trackArtist.copy(fontSize = t.bodyMedium.fontSize),
+        compactTitle = t.trackTitle,
+        compactArtist = t.trackArtist,
         queueSectionHeader = t.titleMedium,
         queueSectionSubtitle = t.bodySmall,
         times = t.bodyMedium,

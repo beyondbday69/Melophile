@@ -69,6 +69,8 @@ import com.maxrave.simpmusic.ui.icon.MoreVert
 import com.maxrave.simpmusic.ui.icon.PlaylistAdd
 import com.maxrave.simpmusic.ui.icon.QueueMusic
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.theme.trackArtist
+import com.maxrave.simpmusic.ui.theme.trackTitle
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.UIEvent
 import kotlinx.coroutines.isActive
@@ -339,7 +341,7 @@ fun NowPlayingContentVinyl(
                 ) {
                     Text(
                         text = state.screenData.nowPlayingTitle,
-                        style = typo().titleLarge.copy(fontWeight = FontWeight.Bold),
+                        style = typo().trackTitle.copy(fontSize = 25.sp),
                         color = Color.White,
                         maxLines = 1,
                         modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
@@ -351,7 +353,7 @@ fun NowPlayingContentVinyl(
                         }
                         Text(
                             text = state.screenData.artistName,
-                            style = typo().bodyMedium,
+                            style = typo().trackArtist.copy(fontSize = 13.sp),
                             color = Color.White.copy(alpha = 0.7f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

@@ -117,6 +117,8 @@ import com.maxrave.simpmusic.ui.screen.player.content.expressive.ExpressiveTrans
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.WavySeekBar
 import com.maxrave.simpmusic.ui.theme.LocalForcedDarkColorScheme
 import com.maxrave.simpmusic.ui.theme.seed
+import com.maxrave.simpmusic.ui.theme.trackArtist
+import com.maxrave.simpmusic.ui.theme.trackTitle
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.UIEvent
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -735,17 +737,16 @@ internal fun ExpressiveTrackInfoRow(
                         textBoundsHolder?.value = coordinates.boundsInRoot().translate(0f, -restingOffsetY())
                     },
         ) {
+            val typography = typo()
+            val titleStyle = typography.trackTitle.copy(fontSize = 22.sp)
+            val artistStyle = typography.trackArtist.copy(fontSize = 15.sp)
             androidx.compose.runtime.SideEffect {
-                fullBounds?.titleSp = 22f
-                fullBounds?.artistSp = 15f
+                fullBounds?.titleSp = titleStyle.fontSize.value
+                fullBounds?.artistSp = artistStyle.fontSize.value
             }
             Text(
                 text = state.screenData.nowPlayingTitle,
-                style =
-                    typo().titleSmall.copy(
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
+                style = titleStyle,
                 color = Color.White,
                 maxLines = 1,
                 modifier =
@@ -778,12 +779,8 @@ internal fun ExpressiveTrackInfoRow(
                 }
                 Text(
                     text = state.screenData.artistName,
-                    style =
-                        typo().bodySmall.copy(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Normal,
-                            color = Color.White.copy(alpha = 0.8f),
-                        ),
+                    style = artistStyle,
+                    color = Color.White.copy(alpha = 0.8f),
                     maxLines = 1,
                     modifier =
                         Modifier

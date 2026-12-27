@@ -604,10 +604,11 @@ fun HomeTopAppBar(navController: NavController) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val headingStyle = typo().displaySmall
         Text(
             text = stringResource(Res.string.home),
-            style = typo().displaySmall,
-            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 32.sp),
+            style = headingStyle,
+            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = headingStyle.fontSize),
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Clip,

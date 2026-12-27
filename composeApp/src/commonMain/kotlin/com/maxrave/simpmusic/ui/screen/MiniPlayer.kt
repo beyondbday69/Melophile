@@ -152,6 +152,8 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.VolumeOff
 import com.maxrave.simpmusic.ui.icon.VolumeUp
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
+import com.maxrave.simpmusic.ui.theme.trackArtist
+import com.maxrave.simpmusic.ui.theme.trackTitle
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.UIEvent
@@ -751,7 +753,7 @@ fun MiniPlayer(
                                                 ) {
                                                     Text(
                                                         text = (target.title ?: "").toString(),
-                                                        style = typo().titleSmall,
+                                                        style = typo().trackTitle,
                                                         color = textColor,
                                                         maxLines = 1,
                                                         modifier =
@@ -784,7 +786,7 @@ fun MiniPlayer(
                                                         }
                                                         Text(
                                                             text = (target.artistName?.connectArtists() ?: ""),
-                                                            style = typo().bodySmall.copy(fontSize = 10.sp),
+                                                            style = typo().trackArtist,
                                                             maxLines = 1,
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                             modifier =
@@ -1167,9 +1169,7 @@ fun MiniPlayer(
                         ) {
                             Text(
                                 text = (songEntity?.title ?: "").toString(),
-                                // labelSmall is 14sp — oversized against a 40dp artwork; keep its
-                                // weight, drop the size a notch.
-                                style = typo().titleSmall,
+                                style = typo().trackTitle,
                                 color = textColor,
                                 maxLines = 1,
                                 modifier =
@@ -1193,7 +1193,7 @@ fun MiniPlayer(
                                 }
                                 Text(
                                     text = (songEntity?.artistName?.connectArtists() ?: ""),
-                                    style = typo().bodySmall.copy(fontSize = 10.sp),
+                                    style = typo().trackArtist,
                                     color = textColor.copy(alpha = 0.7f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,

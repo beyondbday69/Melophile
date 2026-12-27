@@ -54,6 +54,8 @@ import com.maxrave.simpmusic.ui.icon.FavoriteBorder
 import com.maxrave.simpmusic.ui.icon.Pause
 import com.maxrave.simpmusic.ui.icon.PlayArrow
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.theme.trackArtist
+import com.maxrave.simpmusic.ui.theme.trackTitle
 import com.maxrave.simpmusic.ui.theme.typo
 import kotlin.math.PI
 import kotlin.math.cos
@@ -69,8 +71,8 @@ import kotlin.math.sin
  * Shares the 7 required elements once (no duplicates, no crossfade copies):
  *  1. Card background (asymmetric mini pill corners -> full screen 0dp, surfaceContainer -> backdrop)
  *  2. Album art (circle -> full artwork rounded rect, corner radius easing q*q)
- *  3. Title (keeps mini player font typo().titleSmall in both states, scaled via TransformOrigin(0,0))
- *  4. Artist (keeps mini player font typo().bodySmall(10sp) in both states, scaled via TransformOrigin(0,0))
+ *  3. Title
+ *  4. Artist
  *  5. Explicit badge
  *  6. Heart toggle
  *  7. Play/Pause pill (position, size, corners, container color, icon color)
@@ -325,17 +327,19 @@ fun SharedPlayerMorphLayer(
             )
         }
 
-        // 4. Shared Title (keeps mini player font typo().titleSmall in BOTH states, scaled smoothly without premature ellipsis)
+        // 4. Shared Title
         if (!title.isNullOrBlank()) {
-            val titleScaleTarget = fullBounds.titleSp / 13f
-            val titleMeasureMaxW = remember(fallbackTitleFrom.width, fallbackTitleTo.width, titleScaleTarget) {
-                val unscaledFullW = fallbackTitleTo.width / titleScaleTarget.coerceAtLeast(1f)
-                maxOf(fallbackTitleFrom.width, unscaledFullW).coerceAtLeast(1f).roundToInt()
+            // Render at full resolution and shrink toward the mini player.
+            val miniTitle = typo().trackTitle
+            val titleStartScale = miniTitle.fontSize.value / fullBounds.titleSp
+            val titleMeasureMaxW = remember(fallbackTitleFrom.width, fallbackTitleTo.width, titleStartScale) {
+                val miniWidth = fallbackTitleFrom.width / titleStartScale
+                maxOf(miniWidth, fallbackTitleTo.width).coerceAtLeast(1f).roundToInt()
             }
             val fullTitleColor = if (fullBounds.titleColor != Color.Unspecified) fullBounds.titleColor else Color.White
             Text(
                 text = title,
-                style = typo().titleSmall,
+                style = miniTitle.copy(fontSize = fullBounds.titleSp.sp),
                 color = lerpColor(miniBounds.titleColor, fullTitleColor, progress.value.coerceIn(0f, 1f)),
                 maxLines = 1,
                 softWrap = false,
@@ -349,7 +353,7 @@ fun SharedPlayerMorphLayer(
                     }
                     .graphicsLayer {
                         val p = progress.value
-                        val scale = lerp(1f, titleScaleTarget, p)
+                        val scale = lerp(titleStartScale, 1f, p)
                         transformOrigin = TransformOrigin(0f, 0f)
                         translationX = lerp(fallbackTitleFrom.left, fallbackTitleTo.left, p)
                         translationY = lerp(fallbackTitleFrom.top, fallbackTitleTo.top, p)
@@ -391,18 +395,20 @@ fun SharedPlayerMorphLayer(
             )
         }
 
-        // 6. Shared Artist (keeps mini player font typo().bodySmall(10sp) in BOTH states, scaled smoothly with exact badge gap & color morph)
+        // 6. Shared Artist
         if (!artist.isNullOrBlank()) {
-            val artistScaleTarget = fullBounds.artistSp / 10f
-            val artistMeasureMaxW = remember(fallbackArtistFrom.width, fallbackArtistTo.width, artistScaleTarget) {
-                val unscaledFullW = fallbackArtistTo.width / artistScaleTarget.coerceAtLeast(1f)
-                maxOf(fallbackArtistFrom.width, unscaledFullW).coerceAtLeast(1f).roundToInt()
+            // Render at full resolution and shrink toward the mini player.
+            val miniArtist = typo().trackArtist
+            val artistStartScale = miniArtist.fontSize.value / fullBounds.artistSp
+            val artistMeasureMaxW = remember(fallbackArtistFrom.width, fallbackArtistTo.width, artistStartScale) {
+                val miniWidth = fallbackArtistFrom.width / artistStartScale
+                maxOf(miniWidth, fallbackArtistTo.width).coerceAtLeast(1f).roundToInt()
             }
             val miniArtistColor = MaterialTheme.colorScheme.onSurfaceVariant
             val fullArtistColor = Color.White.copy(alpha = 0.8f)
             Text(
                 text = artist,
-                style = typo().bodySmall.copy(fontSize = 10.sp),
+                style = miniArtist.copy(fontSize = fullBounds.artistSp.sp),
                 color = lerpColor(miniArtistColor, fullArtistColor, progress.value.coerceIn(0f, 1f)),
                 maxLines = 1,
                 softWrap = false,
@@ -416,7 +422,7 @@ fun SharedPlayerMorphLayer(
                     }
                     .graphicsLayer {
                         val p = progress.value
-                        val scale = lerp(1f, artistScaleTarget, p)
+                        val scale = lerp(artistStartScale, 1f, p)
                         transformOrigin = TransformOrigin(0f, 0f)
                         translationX = lerp(fallbackArtistFrom.left, fallbackArtistTo.left, p)
                         translationY = lerp(fallbackArtistFrom.top, fallbackArtistTo.top, p)

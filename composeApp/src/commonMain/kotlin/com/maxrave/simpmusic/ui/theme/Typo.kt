@@ -15,6 +15,7 @@ import org.jetbrains.compose.resources.Font
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.google_sans_flex
 import simpmusic.composeapp.generated.resources.plus_jakarta_sans_bold
+import simpmusic.composeapp.generated.resources.plus_jakarta_sans_extrabold
 import simpmusic.composeapp.generated.resources.plus_jakarta_sans_medium
 import simpmusic.composeapp.generated.resources.plus_jakarta_sans_regular
 import simpmusic.composeapp.generated.resources.plus_jakarta_sans_semibold
@@ -47,6 +48,7 @@ fun plusJakartaSansFamily(): FontFamily =
         Font(Res.font.plus_jakarta_sans_medium, FontWeight.Medium, FontStyle.Normal),
         Font(Res.font.plus_jakarta_sans_semibold, FontWeight.SemiBold, FontStyle.Normal),
         Font(Res.font.plus_jakarta_sans_bold, FontWeight.Bold, FontStyle.Normal),
+        Font(Res.font.plus_jakarta_sans_extrabold, FontWeight.ExtraBold, FontStyle.Normal),
     )
 
 /**
@@ -140,10 +142,10 @@ fun typo(
                 ),
             displaySmall =
                 TextStyle(
-                    fontSize = 32.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.ExtraBold,
                     fontFamily = fontFamily,
-                    letterSpacing = 0.sp,
+                    letterSpacing = (-0.6).sp,
                     color = titleColor,
                 ),
             displayLarge =
@@ -192,3 +194,10 @@ fun typo(
         )
     return typo
 }
+
+// Full players override only the size so expanding the mini player keeps the same glyphs.
+internal val Typography.trackTitle: TextStyle
+    get() = titleSmall.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold)
+
+internal val Typography.trackArtist: TextStyle
+    get() = bodySmall.copy(fontWeight = FontWeight.Medium)
