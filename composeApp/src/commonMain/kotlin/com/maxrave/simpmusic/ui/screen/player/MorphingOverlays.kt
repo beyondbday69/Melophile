@@ -42,6 +42,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,7 +55,6 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.maxrave.simpmusic.ui.component.ExplicitBadge
-import com.maxrave.simpmusic.ui.component.HeartCheckBox
 import com.maxrave.simpmusic.ui.icon.Favorite
 import com.maxrave.simpmusic.ui.icon.FavoriteBorder
 import com.maxrave.simpmusic.ui.icon.Pause
@@ -76,7 +76,7 @@ import kotlin.math.sin
  * Driven entirely by [progress] inside layout/draw/graphicsLayer lambdas so every animation
  * frame runs at 60 fps with zero per-frame recomposition.
  *
- * Shares the 7 required elements once (no duplicates, no crossfade copies):
+ * Shared elements:
  *  1. Card background (asymmetric mini pill corners -> full screen 0dp, surfaceContainer -> backdrop)
  *  2. Album art (circle -> full artwork rounded rect, corner radius easing q*q)
  *  3. Title
@@ -165,11 +165,12 @@ fun SharedPlayerMorphLayer(
         bottom = fallbackTitleTo.bottom + with(density) { 24.dp.toPx() },
     )
 
+    // The mini endpoint is the glyph inside the padded button, not its hit area.
     val fallbackHeartFrom = miniBounds.heart ?: Rect(
-        left = fallbackCardFrom.right - with(density) { 42.dp.toPx() },
-        top = fallbackCardFrom.center.y - with(density) { 18.dp.toPx() },
-        right = fallbackCardFrom.right - with(density) { 6.dp.toPx() },
-        bottom = fallbackCardFrom.center.y + with(density) { 18.dp.toPx() },
+        left = fallbackCardFrom.right - with(density) { 33.dp.toPx() },
+        top = fallbackCardFrom.center.y - with(density) { 9.dp.toPx() },
+        right = fallbackCardFrom.right - with(density) { 15.dp.toPx() },
+        bottom = fallbackCardFrom.center.y + with(density) { 9.dp.toPx() },
     )
     val fallbackHeartTo = fullBounds.heart ?: Rect(
         left = screenWidthPx - with(density) { 68.dp.toPx() },
@@ -382,7 +383,6 @@ fun SharedPlayerMorphLayer(
                     drawCircle(color = bg, radius = diameter / 2f, center = Offset(cx, cy))
                 }
             }
-            val heartIconBasePx = with(density) { 24.dp.toPx() }
             Icon(
                 imageVector = if (isLiked) SimpIcons.Favorite else SimpIcons.FavoriteBorder,
                 contentDescription = null,
@@ -392,16 +392,17 @@ fun SharedPlayerMorphLayer(
                     progress.value.coerceIn(0f, 1f),
                 ),
                 modifier = Modifier
+                    .align(AbsoluteAlignment.TopLeft)
                     .size(24.dp)
                     .graphicsLayer {
                         val p = progress.value
                         val q = p.coerceIn(0f, 1f)
                         val cx = lerp(fallbackHeartFrom.center.x, fallbackHeartTo.center.x, p)
                         val cy = lerp(fallbackHeartFrom.center.y, fallbackHeartTo.center.y, p)
-                        val scale = lerp(26f / 24f, 1f, q)
+                        val scale = lerp(fallbackHeartFrom.width / size.width, 1f, q)
                         transformOrigin = TransformOrigin(0.5f, 0.5f)
-                        translationX = cx - heartIconBasePx / 2f
-                        translationY = cy - heartIconBasePx / 2f
+                        translationX = cx - size.width / 2f
+                        translationY = cy - size.height / 2f
                         scaleX = scale
                         scaleY = scale
                     },
@@ -549,8 +550,8 @@ fun nowPlayingContentAlpha(progress: Float): Float =
 fun lerp(start: Float, stop: Float, fraction: Float): Float =
     start + (stop - start) * fraction
 
-// Measure once at full resolution. Clip to the moving row instead of recomputing an
-// ellipsis, which would change the last visible characters at the marquee handoff.
+// Font hinting and fallback glyphs change with size. Blend the two native layouts
+// during travel so the last frames use exactly the resting mini player's glyphs.
 @Composable
 private fun BoxScope.MovingTrackLabel(
     text: String,
@@ -564,40 +565,51 @@ private fun BoxScope.MovingTrackLabel(
     startInset: Float = 0f,
 ) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val startScale = style.fontSize.value / fullSizeSp
-    val width = maxOf((from.width - startInset) / startScale, to.width - startInset)
-        .coerceAtLeast(1f).roundToInt()
-    Text(
-        text = text,
-        style = style.copy(fontSize = fullSizeSp.sp),
-        color = lerpColor(fromColor, toColor, progress.value.coerceIn(0f, 1f)),
-        maxLines = 1,
-        softWrap = false,
-        overflow = TextOverflow.Clip,
-        modifier = Modifier.align(AbsoluteAlignment.TopLeft)
-            .layout { measurable, constraints ->
-                val label = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
-                layout(label.width, label.height) { label.place(0, 0) }
-            }
-            .graphicsLayer {
-                val p = progress.value
-                val scale = lerp(startScale, 1f, p)
-                transformOrigin = TransformOrigin(0f, 0f)
-                translationX = if (rtl) {
-                    lerp(from.right, to.right, p) - startInset - size.width * scale
-                } else {
-                    lerp(from.left, to.left, p) + startInset
+    val density = LocalDensity.current
+    val miniPx = with(density) { style.fontSize.toPx() }
+    val fullPx = with(density) { fullSizeSp.sp.toPx() }
+    val color = lerpColor(fromColor, toColor, progress.value.coerceIn(0f, 1f))
+    repeat(2) { layer ->
+        val mini = layer == 0
+        val nativePx = if (mini) miniPx else fullPx
+        val width = (maxOf((from.width - startInset) / miniPx, (to.width - startInset) / fullPx) * nativePx)
+            .coerceAtLeast(1f).roundToInt()
+        Text(
+            text = text,
+            style = if (mini) style else style.copy(fontSize = fullSizeSp.sp),
+            color = color,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip,
+            modifier = Modifier.align(AbsoluteAlignment.TopLeft)
+                .clearAndSetSemantics { }
+                .layout { measurable, constraints ->
+                    val label = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                    // Keep the origin at the screen edge even if the scaled text is wider than the viewport.
+                    layout(label.width.coerceAtMost(constraints.maxWidth), label.height) { label.place(0, 0) }
                 }
-                translationY = lerp(from.center.y, to.center.y, p) - size.height * scale / 2f
-                scaleX = scale
-                scaleY = scale
-            }
-            .drawWithContent {
-                val p = progress.value
-                val visible = ((lerp(from.width, to.width, p) - startInset) / lerp(startScale, 1f, p))
-                    .coerceIn(0f, size.width)
-                val left = if (rtl) size.width - visible else 0f
-                clipRect(left = left, right = left + visible) { this@drawWithContent.drawContent() }
-            },
-    )
+                .graphicsLayer {
+                    val p = progress.value
+                    val blend = ((p - 0.06f) / 0.22f).coerceIn(0f, 1f)
+                    alpha = if (mini) 1f - blend else blend
+                    val scale = lerp(miniPx, fullPx, p) / nativePx
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    translationX = if (rtl) {
+                        lerp(from.right, to.right, p) - startInset - size.width * scale
+                    } else {
+                        lerp(from.left, to.left, p) + startInset
+                    }
+                    translationY = lerp(from.center.y, to.center.y, p) - size.height * scale / 2f
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .drawWithContent {
+                    val p = progress.value
+                    val scale = lerp(miniPx, fullPx, p) / nativePx
+                    val visible = ((lerp(from.width, to.width, p) - startInset) / scale).coerceIn(0f, size.width)
+                    val left = if (rtl) size.width - visible else 0f
+                    clipRect(left = left, right = left + visible) { this@drawWithContent.drawContent() }
+                },
+        )
+    }
 }

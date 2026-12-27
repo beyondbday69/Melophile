@@ -775,15 +775,19 @@ fun MiniPlayer(
                                             .size(36.dp)
                                             .graphicsLayer {
                                                 alpha = contentAlpha
-                                            }
-                                            .onGloballyPositioned { coordinates ->
-                                                if (!isLandscape && !isCollapsed && PlayerMorphCurves.isMiniRest(morphProgress.value)) {
-                                                    miniBounds?.heart = coordinates.boundsInRoot()
-                                                }
                                             },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    HeartCheckBox(checked = liked, size = 26, tint = textColor) {
+                                    HeartCheckBox(
+                                        checked = liked,
+                                        size = 26,
+                                        tint = textColor,
+                                        glyphModifier = Modifier.onGloballyPositioned { coordinates ->
+                                            if (!isLandscape && !isCollapsed && PlayerMorphCurves.isMiniRest(morphProgress.value)) {
+                                                miniBounds?.heart = coordinates.boundsInRoot()
+                                            }
+                                        },
+                                    ) {
                                         userInteractionCount++
                                         sharedViewModel.onUIEvent(UIEvent.ToggleLike)
                                     }

@@ -2210,6 +2210,7 @@ fun HeartCheckBox(
     // accent, the same token the dock / mini player / M3 controls use, instead of the hardcoded
     // #D10000 the old baseline_favorite_24 vector had baked into it.
     checkedTint: Color = MaterialTheme.colorScheme.primary,
+    glyphModifier: Modifier = Modifier,
     onStateChange: (() -> Unit)? = null,
 ) {
     val burstState = rememberHeartBurstState()
@@ -2229,19 +2230,23 @@ fun HeartCheckBox(
                     onStateChange?.invoke()
                 },
     ) {
-        Crossfade(targetState = checked, modifier = Modifier.fillMaxSize()) {
+        // Measure the painted icon separately from the larger touch target.
+        Crossfade(
+            targetState = checked,
+            modifier = Modifier.fillMaxSize().padding(4.dp),
+        ) {
             if (it) {
                 Image(
                     painter = painterResource(Res.drawable.baseline_favorite_24),
                     contentDescription = "Favorite checked",
-                    modifier = Modifier.fillMaxSize().padding(4.dp),
+                    modifier = Modifier.fillMaxSize().then(glyphModifier),
                     colorFilter = ColorFilter.tint(checkedTint),
                 )
             } else {
                 Image(
                     imageVector = SimpIcons.FavoriteBorder,
                     contentDescription = "Favorite unchecked",
-                    modifier = Modifier.fillMaxSize().padding(4.dp),
+                    modifier = Modifier.fillMaxSize().then(glyphModifier),
                     colorFilter = ColorFilter.tint(tint),
                 )
             }
