@@ -72,9 +72,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.lerp
@@ -97,7 +101,6 @@ import com.maxrave.domain.mediaservice.handler.ControlState
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.toggleMiniPlayer
 import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
-import com.maxrave.simpmusic.expect.ui.isLyricsBlurSupported
 import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.extension.KeepScreenOn
@@ -106,6 +109,7 @@ import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.hsvToColor
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.expressive.ExpressiveDragHandle
+import com.maxrave.simpmusic.ui.component.expressive.isReducedMotionEnabled
 import com.maxrave.simpmusic.ui.component.lyrics.ShareLyricsSheet
 import com.maxrave.simpmusic.ui.component.lyrics.toShareLyricsLines
 import com.maxrave.simpmusic.ui.icon.Close
@@ -133,6 +137,8 @@ import com.maxrave.simpmusic.ui.screen.player.content.applemusic.rememberAppleMu
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.ExpressiveTransportRow
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.WavySeekBar
 import com.maxrave.simpmusic.ui.theme.seed
+import com.maxrave.simpmusic.ui.theme.trackArtist
+import com.maxrave.simpmusic.ui.theme.trackTitle
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.NowPlayingScreenData
 import com.maxrave.simpmusic.viewModel.SharedViewModel
@@ -147,9 +153,6 @@ import simpmusic.composeapp.generated.resources.unavailable
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-
-// The gutter this sheet has always used for its lyrics column.
-private val FULLSCREEN_LYRICS_GUTTER = 50.dp
 
 // Landscape insets. Desktop's top leaves room for the chrome row drawn over the layout (a 48dp
 // pill inside 12dp of padding); Android's sits below the status bar instead.
@@ -181,14 +184,6 @@ fun FullscreenLyricsContent(
     nowPlayingStyle: String,
     onDismiss: () -> Unit,
 ) {
-    // The Apple Music renderer applies its own gutter inside LyricsView — it has to, because the
-    // blur needs margin of its own to spill into and a caller-side gutter leaves it sliced flat at
-    // the edge. This sheet's own 50dp then stacked on top of it, insetting the text by 70dp.
-    val fullscreenLyricsStyle by sharedViewModel
-        .getLyricsStyle()
-        .collectAsStateWithLifecycle(DataStoreManager.LYRICS_STYLE_CLASSIC)
-    val fullscreenAppleLyrics =
-        fullscreenLyricsStyle == DataStoreManager.LYRICS_STYLE_APPLE_MUSIC && isLyricsBlurSupported()
     val screenDataState by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
     // Same correction LyricsView applies to the sheet itself, so the line the share picker opens on
     // is the line the listener is actually hearing.
@@ -389,7 +384,7 @@ fun FullscreenLyricsContent(
                             // Song Name
                             Text(
                                 text = screenDataState.nowPlayingTitle,
-                                style = typo().titleSmall.copy(fontWeight = FontWeight.Bold),
+                                style = typo().trackTitle,
                                 color = Color.White,
                                 maxLines = 1,
                                 modifier =
@@ -435,7 +430,7 @@ fun FullscreenLyricsContent(
                                 }
                                 Text(
                                     text = screenDataState.artistName,
-                                    style = typo().bodySmall,
+                                    style = typo().trackArtist,
                                     color = Color.White.copy(alpha = 0.72f),
                                     maxLines = 1,
                                     modifier =
@@ -508,23 +503,11 @@ fun FullscreenLyricsContent(
                             Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                // Same TOTAL gutter either way, just split differently. The Apple
-                                // renderer applies AppleMusicLyricPaddingX itself so its blur has
-                                // margin to spill into, so the sheet contributes the remainder — the
-                                // text still lines up with this screen's header and slider. Dropping
-                                // the sheet's side to zero (which this did for one revision) left the
-                                // lyrics sitting further out than everything else on the page.
-                                .padding(
-                                    horizontal =
-                                        if (fullscreenAppleLyrics) {
-                                            FULLSCREEN_LYRICS_GUTTER - AppleMusicLyricPaddingX
-                                        } else {
-                                            FULLSCREEN_LYRICS_GUTTER
-                                        },
-                                ),
+                                .padding(horizontal = 24.dp),
                     ) {
                         FullscreenLyricsList(
                             lyricsData = screenDataState.lyricsData,
+                            playing = controllerState.isPlaying,
                             sharedViewModel = sharedViewModel,
                             color = color,
                         )
@@ -763,6 +746,7 @@ private fun FullscreenLyricsLandscape(
             ) {
                 FullscreenLyricsList(
                     lyricsData = state.screenData.lyricsData,
+                    playing = state.controllerState.isPlaying,
                     sharedViewModel = sharedViewModel,
                     color = color,
                 )
@@ -916,13 +900,27 @@ private fun FullscreenLyricsDesktopChrome(
 // landscape layouts show exactly the same thing, only boxed differently.
 @Composable
 private fun FullscreenLyricsList(
+    playing: Boolean,
     lyricsData: NowPlayingScreenData.LyricsData?,
     sharedViewModel: SharedViewModel,
     color: Color,
 ) {
     Crossfade(
         targetState = lyricsData != null,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize()
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithCache {
+                val edges = Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.055f to Color.Black,
+                    0.91f to Color.Black,
+                    1f to Color.Transparent,
+                )
+                onDrawWithContent {
+                    drawContent()
+                    drawRect(edges, blendMode = BlendMode.DstIn)
+                }
+            },
     ) {
         if (it) {
             lyricsData?.let { lyrics ->
@@ -933,7 +931,8 @@ private fun FullscreenLyricsList(
                         sharedViewModel.onUIEvent(UIEvent.UpdateProgress(f))
                     },
                     modifier = Modifier.fillMaxSize(),
-                    showScrollShadows = true,
+                    fullscreen = true,
+                    playing = playing,
                     backgroundColor = color,
                 )
             }
@@ -1303,9 +1302,20 @@ internal fun AnimatedLyricsGradientBackground(
     modifier: Modifier = Modifier,
     secondaryColor: Color = Color.Unspecified,
 ) {
+    // The player already animates its palette. Keep a dark base under pale artwork.
+    val ink = Color(0xFF09090D)
+    val primary = lerp(color, ink, 0.38f)
+    if (isReducedMotionEnabled()) {
+        Spacer(
+            modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(lerp(primary, ink, 0.34f), ink)),
+            ),
+        )
+        return
+    }
     val animatedPrimary by animateColorAsState(
-        targetValue = color,
-        animationSpec = tween(1000, easing = FastOutSlowInEasing),
+        targetValue = primary,
+        animationSpec = tween(350, easing = FastOutSlowInEasing),
         label = "lyricsPrimaryColor",
     )
     val effectiveSecondary = if (secondaryColor != Color.Unspecified && secondaryColor != Color.Transparent) {

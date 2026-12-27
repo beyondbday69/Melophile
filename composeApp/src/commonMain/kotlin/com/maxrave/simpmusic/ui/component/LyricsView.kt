@@ -44,6 +44,8 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
@@ -59,6 +61,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.maxrave.simpmusic.ui.component.expressive.isReducedMotionEnabled
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
@@ -79,6 +83,7 @@ import com.maxrave.simpmusic.extension.parseRichSyncWords
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.NowPlayingScreenData
 import com.maxrave.simpmusic.viewModel.SharedViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
@@ -426,7 +431,10 @@ fun LyricsView(
     footerContent: (@Composable () -> Unit)? = null,
     dataStoreManager: DataStoreManager = koinInject(),
     romanizer: LyricsRomanizerRepository = koinInject(),
+    fullscreen: Boolean = false,
+    playing: Boolean = true,
 ) {
+    val reducedMotion = fullscreen && isReducedMotionEnabled()
     val listState = rememberLazyListState()
     // AMLL drops blur to zero while the user is scrolling by hand (resolveBlurLevel:
     // `if (this.scrollState.isTouchScrolled || isFocused) return 0`) — you are reading ahead at
@@ -529,11 +537,25 @@ fun LyricsView(
                 thresholdMs = 1000L,
             )
         }
-    LaunchedEffect(currentLineIndex, lyricsData.lyrics.syncType, appleStyle) {
+    var reading by remember(displayLines) { mutableStateOf(false) }
+    if (fullscreen) {
+        LaunchedEffect(isDragging) {
+            if (isDragging) {
+                reading = true
+            } else if (reading) {
+                delay(2600)
+                reading = false
+            }
+        }
+    }
+    LaunchedEffect(currentLineIndex, lyricsData.lyrics.syncType, appleStyle, reading) {
+        if (reading) return@LaunchedEffect
         if (currentLineIndex > -1 &&
             (lyricsData.lyrics.syncType == "LINE_SYNCED" || lyricsData.lyrics.syncType == "RICH_SYNCED")
         ) {
-            if (appleStyle) {
+            if (reducedMotion) {
+                listState.scrollToItem(currentLineIndex)
+            } else if (appleStyle) {
                 // NEAR the top, not against it: Apple leaves exactly ONE physical row of the
                 // previous lyric visible above the line being sung. Scrolling to `index - 1`
                 // instead — which is what this did first — anchors the whole previous ITEM, and a
@@ -552,11 +574,25 @@ fun LyricsView(
         // is only possible if there is empty space below it to scroll into. Without this tail the
         // list simply runs out of content and the closing lines pile up against the bottom edge,
         // so the final third of every song reads bottom-anchored instead of top-anchored.
-        val tailPadding = if (appleStyle) maxHeight * 0.72f else 0.dp
+        val centered = fullscreen && !appleStyle && !allLinesCurrent
+        val headPadding = if (centered) maxHeight * 0.32f else if (fullscreen) 18.dp else 0.dp
+        val tailPadding = when {
+            appleStyle && !(fullscreen && allLinesCurrent) -> maxHeight * 0.72f
+            centered -> maxHeight * 0.48f
+            fullscreen -> 32.dp
+            else -> 0.dp
+        }
+        val lyricSize = when {
+            maxWidth >= 580.dp -> 40.sp
+            maxWidth >= 400.dp -> 34.sp
+            maxWidth >= 310.dp -> 30.sp
+            else -> 26.sp
+        }
+        val accent = lerp(backgroundColor, Color.White, 0.58f)
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = tailPadding),
+            contentPadding = PaddingValues(top = headPadding, bottom = tailPadding),
         ) {
             items(
                 count = displayLines.lines.size,
@@ -585,7 +621,7 @@ fun LyricsView(
                                 ?.words
                     }
 
-                line?.words?.let { words ->
+                line?.words?.let lyric@{ words ->
                     // Signed distance from the line being sung. The shell is the only place that
                     // knows it, and it is the ONLY extra input the Apple Music renderer needs —
                     // which is why the split lives here and not inside the line items.
@@ -608,6 +644,42 @@ fun LyricsView(
                                 romanizer.romanize(source, romanizationLanguages)
                             }
                         }
+
+                    if (fullscreen) {
+                        val rich = lyricsData.lyrics.syncType == "RICH_SYNCED"
+                        val parsed = remember(rich, line) {
+                            if (rich) parseRichSyncWords(words, line.startTimeMs, line.endTimeMs) else null
+                        }
+                        val text = remember(parsed, words, rich) {
+                            parsed?.words?.joinToString(" ") { it.text }
+                                ?: if (rich) words.stripRichSyncTimestamps() else words
+                        }
+                        val start = line.startTimeMs.toLongOrNull()
+                        val active = index == currentLineIndex
+                        KineticLyricLine(
+                            text = text,
+                            timed = parsed,
+                            startMs = start,
+                            positionMs = if (active) current.current - lyricsOffsetMs else 0L,
+                            current = active,
+                            unsynced = allLinesCurrent,
+                            distance = distanceFromCurrent,
+                            playing = playing,
+                            reading = reading,
+                            reducedMotion = reducedMotion,
+                            fontSize = lyricSize,
+                            accent = accent,
+                            romanized = romanizedWords,
+                            translation = translatedWords,
+                        ) {
+                            val total = timeLine.value.total
+                            if (start != null && total > 0L) {
+                                reading = false
+                                onLineClick((start.toFloat() * 100f / total).coerceIn(0f, 100f))
+                            }
+                        }
+                        return@lyric
+                    }
 
                     val renderLine: @Composable () -> Unit = {
                         when {
@@ -875,7 +947,7 @@ fun LyricsLineItem(
  * tick ahead, and when they stop — paused playback — it settles one tick ahead and stays there.
  */
 @Composable
-private fun rememberSmoothPlayhead(
+internal fun rememberSmoothPlayhead(
     rawMs: Long,
     enabled: Boolean,
 ): State<Long> {
@@ -887,8 +959,9 @@ private fun rememberSmoothPlayhead(
         }
         // Keyed on rawMs, so the next real tick cancels this loop and restarts it from the truth —
         // the interpolation can accumulate error for at most one tick before being corrected.
+        playhead.longValue = rawMs
         var baseNanos = -1L
-        while (true) {
+        while (playhead.longValue - rawMs < PLAYHEAD_TICK_MS) {
             withFrameNanos { frameNanos ->
                 if (baseNanos < 0L) baseNanos = frameNanos
                 val elapsedMs = (frameNanos - baseNanos) / 1_000_000L
