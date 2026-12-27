@@ -66,6 +66,7 @@ import com.maxrave.simpmusic.ui.theme.trackArtist
 import com.maxrave.simpmusic.ui.theme.trackTitle
 import com.maxrave.simpmusic.ui.theme.typo
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -142,7 +143,7 @@ fun SharedPlayerMorphLayer(
     val fallbackTitleFrom = miniBounds.title ?: Rect(
         left = fallbackArtFrom.right + with(density) { 16.dp.toPx() },
         top = fallbackCardFrom.top + with(density) { 12.dp.toPx() },
-        right = fallbackCardFrom.right - with(density) { 48.dp.toPx() },
+        right = fallbackCardFrom.right - with(density) { 42.dp.toPx() },
         bottom = fallbackCardFrom.top + with(density) { 30.dp.toPx() },
     )
     val fallbackTitleTo = fullBounds.title ?: Rect(
@@ -566,14 +567,14 @@ private fun BoxScope.MovingTrackLabel(
 ) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val density = LocalDensity.current
-    val miniPx = with(density) { style.fontSize.toPx() }
-    val fullPx = with(density) { fullSizeSp.sp.toPx() }
+    val miniPx = with(density) { style.fontSize.toPx() }.coerceAtLeast(1f)
+    val fullPx = with(density) { fullSizeSp.sp.toPx() }.coerceAtLeast(1f)
     val color = lerpColor(fromColor, toColor, progress.value.coerceIn(0f, 1f))
     repeat(2) { layer ->
         val mini = layer == 0
         val nativePx = if (mini) miniPx else fullPx
-        val width = (maxOf((from.width - startInset) / miniPx, (to.width - startInset) / fullPx) * nativePx)
-            .coerceAtLeast(1f).roundToInt()
+        val width = ceil(maxOf((from.width - startInset) / miniPx, (to.width - startInset) / fullPx) * nativePx)
+            .toInt().coerceAtLeast(1)
         Text(
             text = text,
             style = if (mini) style else style.copy(fontSize = fullSizeSp.sp),
@@ -585,8 +586,7 @@ private fun BoxScope.MovingTrackLabel(
                 .clearAndSetSemantics { }
                 .layout { measurable, constraints ->
                     val label = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
-                    // Keep the origin at the screen edge even if the scaled text is wider than the viewport.
-                    layout(label.width.coerceAtMost(constraints.maxWidth), label.height) { label.place(0, 0) }
+                    layout(label.width, label.height) { label.place(0, 0) }
                 }
                 .graphicsLayer {
                     val p = progress.value

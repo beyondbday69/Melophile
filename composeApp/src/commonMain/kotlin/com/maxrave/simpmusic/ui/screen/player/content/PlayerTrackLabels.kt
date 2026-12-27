@@ -14,12 +14,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextStyle
@@ -82,17 +84,31 @@ internal fun PlayerTrackLabels(
     onArtistClick: (() -> Unit)? = null,
 ) {
     val scroll = Modifier.basicMarquee(iterations = if (marquee) Int.MAX_VALUE else 0).focusable()
+    val titleCoords = remember { object { var value: LayoutCoordinates? = null } }
+    val artistRowCoords = remember { object { var value: LayoutCoordinates? = null } }
+    LaunchedEffect(bounds, title, artist, explicit) {
+        if (bounds != null) {
+            titleCoords.value?.takeIf { it.isAttached }?.let {
+                bounds.title = it.boundsInRoot().translate(0f, -offsetY())
+            }
+            artistRowCoords.value?.takeIf { it.isAttached }?.let {
+                bounds.artistRow = it.boundsInRoot().translate(0f, -offsetY())
+            }
+        }
+    }
     Text(
         text = title,
         style = titleStyle,
         maxLines = 1,
         modifier = Modifier.fillMaxWidth().onGloballyPositioned {
+            titleCoords.value = it
             bounds?.title = it.boundsInRoot().translate(0f, -offsetY())
         }.then(scroll),
     )
     Spacer(Modifier.height(spacing))
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 20.dp).onGloballyPositioned {
+            artistRowCoords.value = it
             bounds?.artistRow = it.boundsInRoot().translate(0f, -offsetY())
         },
         verticalAlignment = Alignment.CenterVertically,

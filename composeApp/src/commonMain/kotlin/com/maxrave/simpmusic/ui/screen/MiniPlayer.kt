@@ -3,6 +3,7 @@ package com.maxrave.simpmusic.ui.screen
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -743,6 +744,18 @@ fun MiniPlayer(
                                             label = "miniPlayerSongInfo",
                                         ) { target ->
                                             if (target != null) {
+                                                val canCaptureTextBounds =
+                                                    !isLandscape &&
+                                                        !isCollapsed &&
+                                                        !isMainPillPressed &&
+                                                        mainPillPressScale >= 0.999f &&
+                                                        kotlin.math.abs(rowWidth.value - fullWidth.value) < 0.5f &&
+                                                        kotlin.math.abs(animatedSliceWidth.value - sliceBaseWidth.value) < 0.5f &&
+                                                        kotlin.math.abs(offsetX.value) < 0.5f &&
+                                                        kotlin.math.abs(offsetY.value) < 0.5f &&
+                                                        transition.currentState == EnterExitState.Visible &&
+                                                        transition.targetState == EnterExitState.Visible &&
+                                                        !transition.isRunning
                                                 Column(
                                                     modifier =
                                                         Modifier
@@ -758,7 +771,7 @@ fun MiniPlayer(
                                                         explicit = target.isExplicit == true,
                                                         titleStyle = typo().trackTitle.copy(color = textColor),
                                                         artistStyle = typo().trackArtist.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
-                                                        bounds = miniBounds.takeIf { !isLandscape && !isCollapsed && !isPlayerExpandedOrMorphing },
+                                                        bounds = miniBounds.takeIf { canCaptureTextBounds },
                                                         marquee = !isPlayerExpandedOrMorphing,
                                                     )
                                                 }
