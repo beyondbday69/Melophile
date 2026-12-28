@@ -35,7 +35,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.AlertDialog
@@ -73,7 +72,6 @@ import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
@@ -84,10 +82,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import kotlinx.coroutines.flow.distinctUntilChanged
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.request.CachePolicy
-import coil3.request.ImageRequest
 import com.kmpalette.rememberDominantColorState
 import com.maxrave.common.Config
 import com.maxrave.domain.data.model.browse.album.Track
@@ -113,11 +107,11 @@ import com.maxrave.simpmusic.ui.component.OfflineErrorState
 import com.maxrave.simpmusic.ui.component.QuickPicksItem
 import com.maxrave.simpmusic.ui.component.ShareSavedLyricsDialog
 import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderGroupButton
-import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.icon.History
 import com.maxrave.simpmusic.ui.icon.ArrowForwardIos
 import com.maxrave.simpmusic.ui.icon.Notifications
 import com.maxrave.simpmusic.ui.icon.Settings
+import com.maxrave.simpmusic.ui.icon.Shuffle
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.ListenTogetherDestination
@@ -125,7 +119,6 @@ import com.maxrave.simpmusic.ui.navigation.destination.home.NotificationDestinat
 import com.maxrave.simpmusic.ui.navigation.destination.home.RecentlySongsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.SettingsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
-import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
 import com.maxrave.simpmusic.ui.theme.desktopPanelDark
@@ -158,8 +151,8 @@ import simpmusic.composeapp.generated.resources.home_next_quick_picks
 import simpmusic.composeapp.generated.resources.home_previous_quick_picks
 import simpmusic.composeapp.generated.resources.log_in_warning
 import simpmusic.composeapp.generated.resources.quick_picks
+import simpmusic.composeapp.generated.resources.shuffle
 import simpmusic.composeapp.generated.resources.warning
-import simpmusic.composeapp.generated.resources.welcome_back
 
 @OptIn(ExperimentalMaterial3Api::class)
 @ExperimentalFoundationApi
@@ -186,13 +179,11 @@ fun HomeScreen(
         animationSpec = tween(300),
         label = "Home header blur",
     )
-    val accountInfo by viewModel.accountInfo.collectAsStateWithLifecycle()
+    val recentLibrary by viewModel.recentLibrary.collectAsStateWithLifecycle()
+    val mood by viewModel.exploreMoodItem.collectAsStateWithLifecycle()
     val homeData by viewModel.homeItemList.collectAsStateWithLifecycle()
     val newRelease by viewModel.newRelease.collectAsStateWithLifecycle()
     val loading by viewModel.loading.collectAsStateWithLifecycle()
-    var accountShow by rememberSaveable {
-        mutableStateOf(false)
-    }
     val reloadDestination by sharedViewModel.reloadDestination.collectAsStateWithLifecycle()
     val pullToRefreshState = rememberPullToRefreshState()
     var isRefreshing by remember { mutableStateOf(false) }
@@ -284,7 +275,7 @@ fun HomeScreen(
 
 
     LaunchedEffect(scrollState) {
-        snapshotFlow { if (scrollState.firstVisibleItemIndex <= 1) true else isScrollingUp }
+        snapshotFlow { !isHeaderScrolled || isScrollingUp }
             .distinctUntilChanged()
             .collect {
                 onScrolling.invoke(it)
@@ -298,7 +289,7 @@ fun HomeScreen(
     }
     LaunchedEffect(key1 = reloadDestination) {
         if (reloadDestination == HomeDestination::class) {
-            if (scrollState.firstVisibleItemIndex > 1) {
+            if (isHeaderScrolled) {
                 Logger.w("HomeScreen", "scrollState.firstVisibleItemIndex: ${scrollState.firstVisibleItemIndex}")
                 scrollState.animateScrollToItem(0)
                 sharedViewModel.reloadDestinationDone()
@@ -316,9 +307,6 @@ fun HomeScreen(
                 pullToRefreshState.animateToHidden()
             }
         }
-    }
-    LaunchedEffect(key1 = homeData) {
-        accountShow = homeData.find { it.subtitle == accountInfo?.first } == null
     }
     LaunchedEffect(openAppTime, shareLyricsPermissions) {
         Logger.w("HomeScreen", "openAppTime: $openAppTime, shareLyricsPermissions: $shareLyricsPermissions")
@@ -469,11 +457,27 @@ fun HomeScreen(
                         return@Crossfade
                     }
                     val quickPicksTitle = stringResource(Res.string.quick_picks)
-                    val quickPicksShelves = homeData.filter { it.title == quickPicksTitle }
-                    val quickPicks = quickPicksShelves.firstOrNull()?.copy(
-                        contents = quickPicksShelves.flatMap { it.contents },
-                    )
-                    val recommendations = homeData.filter { it.title != quickPicksTitle }
+                    val (pickShelves, recommendations) = remember(homeData, quickPicksTitle) {
+                        homeData.partition { it.title == quickPicksTitle }
+                    }
+                    val quickPicks = remember(pickShelves) {
+                        pickShelves.firstOrNull()?.copy(
+                            contents = pickShelves.flatMap { it.contents }.filterNotNull()
+                                .filter { !it.videoId.isNullOrBlank() }.distinctBy { it.videoId },
+                        )
+                    }
+                    val shortcuts = remember(recentLibrary, recommendations) {
+                        homeShortcuts(recentLibrary, recommendations)
+                    }
+                    val featured = remember(recommendations, quickPicks) {
+                        val songs = recommendations.asSequence().flatMap { it.contents.asSequence() }
+                        val extra = quickPicks?.contents.orEmpty().drop(4).asReversed().asSequence()
+                        (songs + extra).filterNotNull()
+                            .filter { !it.videoId.isNullOrBlank() && it.thumbnails.isNotEmpty() }
+                            .distinctBy { it.videoId }.take(8).toList()
+                    }
+                    // Signed-in feeds may prepend a personalized section before moods and genres.
+                    val moods = mood?.sections?.let { it.getOrNull((it.size - 2).coerceAtLeast(0)) }
                     LazyColumn(
                         state = scrollState,
                         verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -486,43 +490,31 @@ fun HomeScreen(
                                     ),
                                 ),
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    Spacer(
-                                        Modifier.height(with(LocalDensity.current) { topAppBarHeightPx.toDp() }),
-                                    )
-                                    if (accountInfo != null && accountShow) {
-                                        AccountLayout(
-                                            accountName = accountInfo?.first ?: "",
-                                            url = accountInfo?.second ?: "",
-                                        )
-                                    }
-                                    quickPicks?.let {
-                                        QuickPicks(
-                                            homeItem = it,
-                                            navController = navController,
-                                            viewModel = viewModel,
-                                        )
-                                    }
+                                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                                    Spacer(Modifier.height(with(LocalDensity.current) { topAppBarHeightPx.toDp() }))
+                                    HomeShortcuts(shortcuts, navController)
+                                    FeaturedTracks(featured, viewModel, sharedViewModel, navController)
                                 }
                             }
                         }
-                        itemsIndexed(
-                            recommendations.take(3),
-                            key = { index, item -> "home_${item.title}_${item.channelId}_$index" },
-                            contentType = { _, _ -> "home_shelf" },
-                        ) { _, item ->
-                            HomeItem(homeViewModel = viewModel, navController = navController, data = item)
+                        if (quickPicks != null && quickPicks.contents.isNotEmpty()) {
+                            item(key = "home_quick_picks") {
+                                Box(Modifier.padding(horizontal = 16.dp)) {
+                                    QuickPicks(quickPicks, navController, viewModel)
+                                }
+                            }
                         }
-                        // Discovery stays reachable even when YouTube has more recommendation pages.
+                        if (moods != null && moods.items.isNotEmpty()) {
+                            item(key = "home_moods") {
+                                HomeMoods(moods, navController, viewModel)
+                            }
+                        }
                         itemsIndexed(newRelease, key = { index, item -> "release_${item.title}_${item.channelId}_$index" }) { _, item ->
-                            HomeItem(homeViewModel = viewModel, navController = navController, data = item)
+                            HomeItem(homeViewModel = viewModel, navController = navController, data = item, isRelease = true)
                         }
                         itemsIndexed(
-                            recommendations.drop(3),
-                            key = { index, item -> "home_${item.title}_${item.channelId}_${index + 3}" },
+                            recommendations,
+                            key = { index, item -> "home_${item.title}_${item.channelId}_$index" },
                             contentType = { _, _ -> "home_shelf" },
                         ) { _, item ->
                             HomeItem(homeViewModel = viewModel, navController = navController, data = item)
@@ -676,50 +668,6 @@ fun HomeTopAppBar(navController: NavController) {
     }
 }
 
-@Composable
-fun AccountLayout(
-    accountName: String,
-    url: String,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-    ) {
-        AsyncImage(
-            model =
-                ImageRequest
-                    .Builder(LocalPlatformContext.current)
-                    .data(url)
-                    .diskCachePolicy(CachePolicy.ENABLED)
-                    .diskCacheKey(url)
-                    .build(),
-            placeholder = rememberHolderPainter(),
-            error = rememberHolderPainter(),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(40.dp).clip(CircleShape),
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                text = stringResource(Res.string.welcome_back),
-                style = typo().bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = accountName,
-                style = typo().titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
 @ExperimentalFoundationApi
 @Composable
 fun QuickPicks(
@@ -742,23 +690,35 @@ fun QuickPicks(
     }
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = if (maxWidth >= 600.dp) 4 else 2
-        val pages = remember(picks, columns) { picks.chunked(columns * 4) }
+        val columns = if (maxWidth >= 600.dp) 2 else 1
+        val pages = remember(picks) { picks.chunked(4) }
         val pagerState = rememberPagerState(pageCount = { pages.size })
         val tileWidth = (maxWidth - 8.dp * (columns - 1)) / columns
         val tileHeight = 72.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-        val rows = minOf(4, (picks.size + columns - 1) / columns)
+        val rows = minOf(4 / columns, (picks.size + columns - 1) / columns)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(
-                    text = stringResource(Res.string.quick_picks),
-                    style = typo().headlineMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
+                val title = stringResource(Res.string.quick_picks)
+                HomeSectionTitle(title, Modifier.weight(1f))
+                IconButton(onClick = {
+                    val tracks = picks.shuffled().map { it.toTrack() }
+                    viewModel.setQueueData(
+                        QueueData.Data(
+                            listTracks = tracks,
+                            firstPlayedTrack = tracks.first(),
+                            playlistId = null,
+                            playlistName = title,
+                            playlistType = PlaylistType.PLAYLIST,
+                            continuation = null,
+                        ),
+                    )
+                    viewModel.loadMediaItem(tracks.first(), type = Config.SONG_CLICK, index = 0)
+                }) {
+                    Icon(SimpIcons.Shuffle, stringResource(Res.string.shuffle))
+                }
                 if (pages.size > 1) {
                     IconButton(
                         enabled = pagerState.currentPage > 0,

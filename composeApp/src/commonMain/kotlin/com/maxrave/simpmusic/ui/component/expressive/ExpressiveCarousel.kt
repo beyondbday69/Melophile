@@ -1,16 +1,14 @@
 package com.maxrave.simpmusic.ui.component.expressive
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,11 +32,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,8 +46,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -167,6 +161,7 @@ fun ExpressiveCarousel(
     onHeroIndexChange: (Int) -> Unit,
     onItemClick: (ExpressiveCarouselItem) -> Unit,
     onPlayPauseClick: (ExpressiveCarouselItem) -> Unit,
+    onItemLongClick: ((ExpressiveCarouselItem) -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
 
@@ -278,6 +273,7 @@ fun ExpressiveCarousel(
                                 heroTextAlpha = heroTextAlpha,
                                 isHero = isHero,
                                 isPlaying = isItemPlaying,
+                                onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
                                 onClick = {
                                     if (isHero) {
                                         onItemClick(item)
@@ -367,6 +363,7 @@ private fun CarouselCard(
     isPlaying: Boolean,
     onClick: () -> Unit,
     onPlayPauseClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
 ) {
     // Constant invariant rounded corners: 28dp across all states — does NOT morph when touched!
     val cardShape = remember { RoundedCornerShape(28.dp) }
@@ -387,12 +384,7 @@ private fun CarouselCard(
             .graphicsLayer {
                 alpha = cardAlpha
             }
-            .semantics { role = Role.Button }
-            .pressFeedback(
-                minDurationMs = 0L,
-                onPressedChange = {},
-                onClick = onClick,
-            )
+            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
             .background(
                 Brush.linearGradient(
                     colors = listOf(item.gradientColors.first, item.gradientColors.second),
@@ -452,11 +444,7 @@ private fun CarouselCard(
                         .size(44.dp)
                         .clip(RoundedCornerShape(playBtnRadius))
                         .background(MaterialTheme.colorScheme.primary)
-                        .pressFeedback(
-                            minDurationMs = 130L,
-                            onPressedChange = {},
-                            onClick = onPlayPauseClick,
-                        ),
+                        .clickable(role = Role.Button, onClick = onPlayPauseClick),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(

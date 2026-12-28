@@ -10,6 +10,7 @@ import com.maxrave.domain.data.model.home.chart.Chart
 import com.maxrave.domain.data.model.mood.Mood
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
+import com.maxrave.domain.repository.CommonRepository
 import com.maxrave.domain.repository.HomeRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.logger.Logger
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -36,6 +38,7 @@ import simpmusic.composeapp.generated.resources.view_count
 class HomeViewModel(
     private val dataStoreManager: DataStoreManager,
     private val homeRepository: HomeRepository,
+    commonRepository: CommonRepository,
 ) : BaseViewModel() {
     private val _homeItemList: MutableStateFlow<List<HomeItem>> =
         MutableStateFlow(arrayListOf())
@@ -46,6 +49,19 @@ class HomeViewModel(
 
     private var _continuation = MutableStateFlow<String?>(null)
     val continuation: StateFlow<String?> = _continuation
+
+    val recentLibrary = commonRepository.getAllRecentData()
+        .catch { emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList())
+
+    private val moodCovers = mutableMapOf<String, StateFlow<String?>>()
+
+    fun moodCover(params: String): StateFlow<String?> =
+        moodCovers.getOrPut(params) {
+            homeRepository.getMoodCategoryArtwork(params)
+                .catch { emit(null) }
+                .stateIn(viewModelScope, SharingStarted.Lazily, null)
+        }
 
     private val _exploreMoodItem: MutableStateFlow<Mood?> = MutableStateFlow(null)
     val exploreMoodItem: StateFlow<Mood?> = _exploreMoodItem

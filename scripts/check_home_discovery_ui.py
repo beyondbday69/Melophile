@@ -13,33 +13,35 @@ shimmer = (UI / "component/Shimmer.kt").read_text()
 
 def test_discovery_order():
     feed = home.split("LazyColumn(", 1)[1].split("// Persistent header backdrop", 1)[0]
-    assert 'item(key = "home_intro")' in feed, "Keep greeting/Quick Picks separate from API shelf order"
-    assert "recommendations.take(3)" in feed and "recommendations.drop(3)" in feed, "Keep every recommendation around the discovery sections"
-    assert feed.index("recommendations.take(3)") < feed.index("itemsIndexed(newRelease") < feed.index("MoodMomentAndGenre(") < feed.index("recommendations.drop(3)")
+    sections = ["HomeShortcuts(", "FeaturedTracks(", "QuickPicks(", "HomeMoods(", "itemsIndexed(newRelease", "recommendations,"]
+    positions = [feed.index(section) for section in sections]
+    assert positions == sorted(positions), "Keep discovery ahead of the unbounded recommendation feed"
+    assert "homeData.partition" in home and "recommendations.take(" not in feed
+    assert "isRelease = true" in feed and "if (isRelease)" in adapters
     assert "if (homeListState == ListState.PAGINATION_EXHAUST)" not in feed, "Discovery must not wait for an infinite recommendation feed to end"
     assert "homeListState == ListState.PAGINATING" in feed
-    assert "if (regionChart != null || chart != null || chartLoading)" in feed, "Keep country recovery controls after a chart request fails"
-    assert "contents = quickPicksShelves.flatMap { it.contents }" in home, "Do not discard repeated Quick Picks shelves"
+    assert "contents = pickShelves.flatMap { it.contents }" in home, "Do not discard repeated Quick Picks shelves"
     assert "OfflineErrorState(" in home and "onOpenDownloaded" in home and "onRetry = onRefresh" in home
 
 
 def test_quick_picks():
     picks = home.split("fun QuickPicks(", 1)[1].split("fun MoodMomentAndGenre(", 1)[0]
-    assert "HorizontalPager(" in picks, "Quick Picks needs a real two-column paged layout"
-    assert "filterNotNull()" in picks and "chunked(columns * 4)" in picks, "Reach every real pick, including the partial last page"
-    assert "if (maxWidth >= 600.dp) 4 else 2" in picks, "Use the available width, not portrait/landscape orientation"
+    assert "HorizontalPager(" in picks, "Quick Picks needs a real four-song paged layout"
+    assert "filterNotNull()" in picks and "chunked(4)" in picks, "Reach every real pick, including the partial last page"
+    assert "if (maxWidth >= 600.dp) 2 else 1" in picks, "Use the available width, not portrait/landscape orientation"
+    assert "picks.shuffled()" in picks and "PlaylistType.PLAYLIST" in picks
     assert "home_previous_quick_picks" in picks and "home_next_quick_picks" in picks
     assert "animateScrollToPage" in picks and "pagerState.currentPage" in picks
     assert "Config.SONG_CLICK" in picks and 'playlistId = "RDAMVM${it.videoId}"' in picks and "PlaylistType.RADIO" in picks
     assert "track = it.toTrack()" in picks and "bottomSheetShow = true" in picks
     assert "art.dropLast(1)" not in home, "Do not silently remove a real credited artist"
     tile = adapters.split("fun QuickPicksItem(", 1)[1].split("fun HomeItemSong(", 1)[0]
-    assert "surfaceContainerHigh" in tile and "maxLines = 2" in tile
+    assert "surfaceContainer" in tile and "maxLines = 1" in tile
     assert "Role.Button" in tile and "onLongClick = onLongClick" in tile
     assert "fontScale" in tile and "TextOverflow.Ellipsis" in tile
     assert "contentDescription = null" in tile, "Artwork must not repeat a generic description in accessibility"
     resources = ET.parse(ROOT / "composeApp/src/commonMain/composeResources/values/strings.xml")
-    for name in ("home_previous_quick_picks", "home_next_quick_picks"):
+    for name in ("home_previous_quick_picks", "home_next_quick_picks", "home_quick_access", "home_made_for_you"):
         assert resources.find(f"./string[@name='{name}']") is not None
 
 
@@ -60,8 +62,8 @@ def test_material_filters_and_shelves():
 
 def test_loading_layout():
     loading = shimmer.split("fun QuickPicksShimmer()", 1)[1].split("fun HomeShimmer()", 1)[0]
-    assert "BoxWithConstraints(" in loading and "if (maxWidth >= 600.dp) 4 else 2" in loading
-    assert "repeat(4)" in loading and "repeat(columns)" in loading, "Loading must match the new tile grid"
+    assert "BoxWithConstraints(" in loading and "if (maxWidth >= 600.dp) 2 else 1" in loading
+    assert "repeat(4 / columns)" in loading and "repeat(columns)" in loading, "Loading must match the new tile grid"
 
 
 if __name__ == "__main__":

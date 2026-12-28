@@ -96,7 +96,7 @@ fun PlaylistShimmer() {
 @Composable
 fun QuickPicksShimmer() {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = if (maxWidth >= 600.dp) 4 else 2
+        val columns = if (maxWidth >= 600.dp) 2 else 1
         val tileHeight = 72.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
@@ -108,7 +108,7 @@ fun QuickPicksShimmer() {
                     .clip(RoundedCornerShape(10))
                     .shimmer(),
             )
-            repeat(4) {
+            repeat(4 / columns) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     repeat(columns) {
                         Box(
@@ -128,16 +128,41 @@ fun QuickPicksShimmer() {
 
 @Composable
 fun HomeShimmer() {
-    Column(
-        Modifier.padding(horizontal = 16.dp),
+    LazyColumn(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        userScrollEnabled = false,
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        QuickPicksShimmer()
-        LazyColumn(userScrollEnabled = false) {
-            items(10) {
-                HomeItemShimmer()
+        item {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val columns = when {
+                    maxWidth >= 1000.dp -> 6
+                    maxWidth >= 600.dp -> 3
+                    else -> 2
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    HomePlaceholder(Modifier.width(150.dp).height(28.dp))
+                    repeat(6 / columns) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            repeat(columns) { HomePlaceholder(Modifier.weight(1f).height(60.dp)) }
+                        }
+                    }
+                }
             }
         }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                HomePlaceholder(Modifier.width(172.dp).height(28.dp))
+                HomePlaceholder(Modifier.fillMaxWidth().height(216.dp))
+            }
+        }
+        item { QuickPicksShimmer() }
     }
+}
+
+@Composable
+private fun HomePlaceholder(modifier: Modifier) {
+    Box(modifier.clip(RoundedCornerShape(18.dp)).background(LocalAppColors.current.shimmerBackground).shimmer())
 }
 
 @Composable

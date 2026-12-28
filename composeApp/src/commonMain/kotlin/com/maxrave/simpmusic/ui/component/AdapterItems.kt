@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -123,6 +124,7 @@ fun HomeItem(
     homeViewModel: HomeViewModel = koinViewModel(),
     navController: NavController,
     data: HomeItem,
+    isRelease: Boolean = false,
 ) {
     var bottomSheetShow by remember { mutableStateOf(false) }
 
@@ -204,7 +206,7 @@ fun HomeItem(
                 }
                 Text(
                     text = data.title,
-                    style = typo().headlineMedium.copy(fontWeight = FontWeight.Bold),
+                    style = typo().titleLarge.copy(fontWeight = FontWeight.ExtraBold, fontSize = 22.sp),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -220,7 +222,11 @@ fun HomeItem(
             }
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val cardWidth = (maxWidth * 0.56f).coerceIn(196.dp, 256.dp)
+            val cardWidth = if (isRelease) {
+                (maxWidth * 0.58f).coerceIn(196.dp, 256.dp)
+            } else {
+                (maxWidth * 0.44f).coerceIn(152.dp, 212.dp)
+            }
             LazyRow(
                 state = lazyListState,
                 flingBehavior = snapperFlingBehavior,
@@ -344,7 +350,7 @@ fun Content.homeCardAspectRatio(): Float {
     return if (!opensPage && wide) 16f / 9f else 1f
 }
 
-private fun Content.playRadio(viewModel: BaseViewModel) {
+internal fun Content.playRadio(viewModel: BaseViewModel) {
     val firstQueue: Track = toTrack()
     viewModel.setQueueData(
         QueueData.Data(
@@ -666,8 +672,8 @@ fun QuickPicksItem(
             Modifier
                 .width(widthDp)
                 .height(72.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .clip(RoundedCornerShape(18.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainer)
                 .combinedClickable(
                     role = Role.Button,
                     onClick = onClick,
@@ -678,7 +684,7 @@ fun QuickPicksItem(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(4.dp),
+                    .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AsyncImage(
@@ -699,7 +705,7 @@ fun QuickPicksItem(
                         .align(Alignment.CenterVertically)
                         .size(56.dp)
                         .clip(
-                            RoundedCornerShape(8.dp),
+                            RoundedCornerShape(14.dp),
                         ),
             )
             Column(
@@ -708,8 +714,8 @@ fun QuickPicksItem(
             ) {
                 Text(
                     text = data.title,
-                    style = typo().titleSmall,
-                    maxLines = 2,
+                    style = typo().titleMedium.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
