@@ -3,16 +3,16 @@ package com.maxrave.simpmusic.ui.screen.player.content
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,20 +31,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Card
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -63,8 +61,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
@@ -72,6 +68,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -89,15 +86,19 @@ import com.maxrave.simpmusic.extension.smoothScrimBrush
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.AIBadge
 import com.maxrave.simpmusic.ui.component.DescriptionView
-import com.maxrave.simpmusic.ui.component.ExplicitBadge
-import com.maxrave.simpmusic.ui.component.HeartCheckBox
 import com.maxrave.simpmusic.ui.component.LyricsView
-import com.maxrave.simpmusic.ui.component.PlayPauseButton
+import com.maxrave.simpmusic.ui.component.heartBurst
 import com.maxrave.simpmusic.ui.component.lyrics.ShareLyricsSheet
 import com.maxrave.simpmusic.ui.component.lyrics.toShareLyricsLines
+import com.maxrave.simpmusic.ui.component.rememberHeartBurstState
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
+import com.maxrave.simpmusic.ui.icon.Explicit
+import com.maxrave.simpmusic.ui.icon.Favorite
+import com.maxrave.simpmusic.ui.icon.FavoriteBorder
 import com.maxrave.simpmusic.ui.icon.Forward5
 import com.maxrave.simpmusic.ui.icon.Fullscreen
+import com.maxrave.simpmusic.ui.icon.Pause
+import com.maxrave.simpmusic.ui.icon.PlayArrow
 import com.maxrave.simpmusic.ui.icon.Replay5
 import com.maxrave.simpmusic.ui.icon.Share
 import com.maxrave.simpmusic.ui.icon.SimpIcons
@@ -115,6 +116,7 @@ import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.description
+import simpmusic.composeapp.generated.resources.like
 import simpmusic.composeapp.generated.resources.like_and_dislike
 import simpmusic.composeapp.generated.resources.line_synced
 import simpmusic.composeapp.generated.resources.lyrics
@@ -123,6 +125,9 @@ import simpmusic.composeapp.generated.resources.lyrics_provider_lrc
 import simpmusic.composeapp.generated.resources.lyrics_provider_simpmusic
 import simpmusic.composeapp.generated.resources.lyrics_provider_youtube
 import simpmusic.composeapp.generated.resources.offline_mode
+import simpmusic.composeapp.generated.resources.player_explicit
+import simpmusic.composeapp.generated.resources.player_pause
+import simpmusic.composeapp.generated.resources.player_play
 import simpmusic.composeapp.generated.resources.published_at
 import simpmusic.composeapp.generated.resources.rate_lyrics
 import simpmusic.composeapp.generated.resources.rich_synced
@@ -868,153 +873,126 @@ internal fun ExpressiveBelowTheFold(
     }
 }
 
-/**
- * Collapsed sticky toolbar shown once the seek bar scrolls out of view — same mechanism as
- * [NowPlayingContentSpotify]'s toolbar ([NowPlayingContentState.shouldShowToolbar] driven by
- * the isElementVisible callback), restyled tonal: surfaceContainerHigh background and a thin
- * primary progress line.
- */
+/** Pinned playback controls while the main seek bar is above the viewport. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ExpressiveCollapsedToolbar(
     state: NowPlayingContentState,
     actions: NowPlayingContentActions,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val localDensity = LocalDensity.current
     AnimatedVisibility(
         visible = state.shouldShowToolbar && state.isExpanded,
-        enter = fadeIn() + slideInVertically(),
-        exit = fadeOut() + slideOutVertically(),
+        enter = fadeIn() + slideInVertically { -it },
+        exit = fadeOut() + slideOutVertically { -it },
     ) {
-        Card(
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            shape = RectangleShape,
-            colors =
-                CardDefaults.elevatedCardColors(
-                    containerColor = colorScheme.surfaceContainerHigh,
-                ),
-            modifier =
-                Modifier
-                    .clipToBounds()
-                    .wrapContentHeight()
-                    .fillMaxWidth(),
+        val colors = MaterialTheme.colorScheme
+        val track = state.screenData
+        val playing = state.controllerState.isPlaying
+        val loading = state.timelineState.loading
+        val liked = state.controllerState.isLiked
+        val burst = rememberHeartBurstState()
+        val playCorner by animateDpAsState(if (playing) 16.dp else 28.dp, label = "Playback shape")
+        val wave by animateFloatAsState(if (playing && !loading) 1f else 0f, label = "Playback wave")
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp),
+            color = colors.surfaceContainerHigh,
+            shadowElevation = 3.dp,
         ) {
-            Box(
-                modifier =
-                    Modifier.padding(
-                        top = with(localDensity) { WindowInsets.statusBars.getTop(localDensity).toDp() },
-                    ),
+            Column(
+                Modifier.windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier =
-                        Modifier
-                            .padding(
-                                vertical = 8.dp,
-                                horizontal = 15.dp,
-                            ).fillMaxWidth(),
-                ) {
-                    Spacer(modifier = Modifier.size(8.dp))
-                    Box(modifier = Modifier.weight(1F)) {
-                        Column(
-                            Modifier
-                                .wrapContentHeight(),
-                        ) {
-                            Text(
-                                text = state.screenData.nowPlayingTitle,
-                                style = typo().trackTitle,
-                                color = Color.White,
-                                maxLines = 1,
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .wrapContentHeight(
-                                            align = Alignment.CenterVertically,
-                                        ).basicMarquee(
-                                            iterations = Int.MAX_VALUE,
-                                            animationMode = MarqueeAnimationMode.Immediately,
-                                        ).focusable(),
-                            )
-                            LazyRow(verticalAlignment = Alignment.CenterVertically) {
-                                item {
-                                    AnimatedVisibility(visible = state.screenData.isExplicit) {
-                                        ExplicitBadge(
-                                            modifier =
-                                                Modifier
-                                                    .size(20.dp)
-                                                    .padding(end = 4.dp),
-                                        )
-                                    }
-                                }
-                                item(
-                                    key = state.screenData.artistName,
-                                ) {
-                                    Text(
-                                        text = state.screenData.artistName,
-                                        style = typo().trackArtist,
-                                        maxLines = 1,
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .wrapContentHeight(
-                                                    align = Alignment.CenterVertically,
-                                                ).basicMarquee(
-                                                    iterations = Int.MAX_VALUE,
-                                                    animationMode = MarqueeAnimationMode.Immediately,
-                                                ).focusable(),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(15.dp))
-                    HeartCheckBox(checked = state.controllerState.isLiked, size = 30) {
-                        actions.onUIEvent(UIEvent.ToggleLike)
-                    }
-                    Spacer(modifier = Modifier.width(15.dp))
-                    Crossfade(targetState = state.timelineState.loading, label = "") {
-                        if (it) {
-                            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    color = colorScheme.onSurfaceVariant,
-                                    strokeWidth = 3.dp,
-                                )
-                            }
-                        } else {
-                            PlayPauseButton(
-                                isPlaying = state.controllerState.isPlaying,
-                                modifier = Modifier.size(48.dp),
-                                tint = colorScheme.onSurface,
-                            ) {
-                                actions.onUIEvent(UIEvent.PlayPause)
-                            }
-                        }
-                    }
-                }
-                Box(
-                    modifier =
-                        Modifier
-                            .wrapContentSize(Alignment.Center)
-                            .align(Alignment.BottomCenter),
-                ) {
-                    LinearProgressIndicator(
-                        progress = { state.timelineState.current.toFloat() / state.timelineState.total },
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .height(1.dp)
-                                .background(
-                                    color = Color.Transparent,
-                                    shape = RoundedCornerShape(4.dp),
-                                ),
-                        color = colorScheme.primary,
-                        trackColor = colorScheme.surfaceContainerHighest,
-                        strokeCap = StrokeCap.Round,
-                        drawStopIndicator = {},
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    AsyncImage(
+                        model = track.thumbnailURL,
+                        contentDescription = null,
+                        placeholder = rememberHolderPainter(),
+                        error = rememberHolderPainter(),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)),
                     )
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Text(
+                            text = track.nowPlayingTitle,
+                            style = typo().trackTitle,
+                            color = colors.onSurface,
+                            maxLines = 1,
+                            modifier = Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE),
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (track.isExplicit) {
+                                Icon(
+                                    imageVector = SimpIcons.Explicit,
+                                    contentDescription = stringResource(Res.string.player_explicit),
+                                    tint = colors.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(Modifier.width(4.dp))
+                            }
+                            Text(
+                                text = track.artistName,
+                                style = typo().trackArtist,
+                                color = colors.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    FilledIconToggleButton(
+                        checked = liked,
+                        onCheckedChange = { checked ->
+                            if (checked) burst.fire()
+                            actions.onUIEvent(UIEvent.ToggleLike)
+                        },
+                        modifier = Modifier.size(48.dp).heartBurst(burst),
+                        shape = RoundedCornerShape(24.dp, 6.dp, 6.dp, 24.dp),
+                        colors = IconButtonDefaults.filledIconToggleButtonColors(
+                            containerColor = colors.surfaceContainerHighest,
+                            contentColor = colors.onSurfaceVariant,
+                            checkedContainerColor = colors.primaryContainer,
+                            checkedContentColor = colors.onPrimaryContainer,
+                        ),
+                    ) {
+                        Icon(
+                            imageVector = if (liked) SimpIcons.Favorite else SimpIcons.FavoriteBorder,
+                            contentDescription = stringResource(Res.string.like),
+                        )
+                    }
+                    Spacer(Modifier.width(3.dp))
+                    FilledIconButton(
+                        onClick = { actions.onUIEvent(UIEvent.PlayPause) },
+                        enabled = !loading,
+                        modifier = Modifier.size(width = 56.dp, height = 48.dp),
+                        shape = RoundedCornerShape(6.dp, playCorner, playCorner, 6.dp),
+                    ) {
+                        if (loading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = colors.onSurfaceVariant,
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (playing) SimpIcons.Pause else SimpIcons.PlayArrow,
+                                contentDescription = stringResource(if (playing) Res.string.player_pause else Res.string.player_play),
+                                modifier = Modifier.size(26.dp),
+                            )
+                        }
+                    }
                 }
+                LinearWavyProgressIndicator(
+                    progress = {
+                        val timeline = state.timelineState
+                        if (timeline.total > 0) (timeline.current.toFloat() / timeline.total).coerceIn(0f, 1f) else 0f
+                    },
+                    amplitude = { wave },
+                    color = colors.primary,
+                    trackColor = colors.outlineVariant,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                )
             }
         }
     }
