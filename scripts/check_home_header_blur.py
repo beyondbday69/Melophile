@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guard the solid Material app bar and Home scroll wiring."""
+"""Guard the artwork-tinted Material app bar and Home scroll wiring."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,10 +13,12 @@ def check_home_header_blur():
     assert "haze" not in source.lower() and ".blur(" not in source, "Keep Home free of backdrop blur"
     assert "70.dp.roundToPx()" in screen and "firstVisibleItemScrollOffset >= collapseThreshold" in screen
     assert "scrollState.firstVisibleItemIndex > 0" in screen
-    assert screen.index("PullToRefreshBox(") < screen.index("HomeTopAppBar(navController, collapsed)")
+    assert screen.index("PullToRefreshBox(") < screen.index("HomeTopAppBar(navController, collapsed, animatedColor)")
     assert "contentPadding = PaddingValues(top = headerSpace)" in screen
     assert "tween(durationMillis = 250)" in header
-    assert "Color(0xFF502B50)" in header
+    assert "dominantColorState.color" in screen and "primaryContainer" in screen
+    assert "color = panelColor" in header and "Brush.horizontalGradient" in header
+    assert "panelColor.luminance()" in header and "color = titleColor" in header
     assert "RoundedCornerShape(bottomStart = corner, bottomEnd = corner)" in header
     assert "(32f - 10f * progress).dp" in header
     assert "(44f - 20f * progress).sp" in header
@@ -26,4 +28,4 @@ def check_home_header_blur():
 
 if __name__ == "__main__":
     check_home_header_blur()
-    print("PASS: solid Material Home app bar")
+    print("PASS: artwork-tinted Material Home app bar")

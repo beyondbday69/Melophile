@@ -166,14 +166,11 @@ class HomeViewModel(
             val job6 =
                 launch {
                     homeItemList.collectLatest { list ->
-                        _mainHomeThumbnail.value =
-                            list
-                                .firstOrNull()
-                                ?.contents
-                                ?.firstOrNull()
-                                ?.thumbnails
-                                ?.lastOrNull()
-                                ?.url
+                        _mainHomeThumbnail.value = list.firstNotNullOfOrNull { shelf ->
+                            shelf.contents.firstNotNullOfOrNull { item ->
+                                item?.thumbnails?.lastOrNull { it.url.isNotBlank() }?.url
+                            }
+                        }
                     }
                 }
             job1.join()

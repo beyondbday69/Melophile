@@ -86,7 +86,6 @@ import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.extension.isScrollingUp
-import com.maxrave.simpmusic.extension.rgbFactor
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.CenterLoadingPullToRefreshIndicator
@@ -196,32 +195,30 @@ fun HomeScreen(
         } else {
             backgroundColor
         }
-    var topHeaderColor by remember {
-        mutableStateOf(backgroundColor)
-    }
-    val animatedColor by animateColorAsState(topHeaderColor, tween(500))
+    val fallbackColor = MaterialTheme.colorScheme.primaryContainer
     val mainHomeThumbnail by viewModel.mainHomeThumbnail.collectAsStateWithLifecycle()
     val networkLoader = rememberPaletteNetworkLoader()
     val dominantColorState =
         rememberDominantColorState(
-            defaultColor = backgroundColor,
-            defaultOnColor = backgroundColor,
+            defaultColor = fallbackColor,
+            defaultOnColor = MaterialTheme.colorScheme.onPrimaryContainer,
             loader = networkLoader,
         )
 
-    LaunchedEffect(mainHomeThumbnail) {
-        mainHomeThumbnail?.let {
-            dominantColorState.updateFrom(Url(it))
-        }
+    LaunchedEffect(mainHomeThumbnail, dominantColorState) {
+        mainHomeThumbnail?.let { dominantColorState.updateFrom(Url(it)) }
     }
 
-    LaunchedEffect(dominantColorState, isLightTheme) {
-        snapshotFlow { dominantColorState.color }.collect {
-            // Light theme: pull the artwork color toward white for a soft pastel header;
-            // dark theme keeps the original darkened tone.
-            topHeaderColor = if (isLightTheme) lerp(it, Color.White, 0.85f) else it.rgbFactor(0.3f)
-        }
-    }
+    val artworkColor = dominantColorState.color
+    val animatedColor by animateColorAsState(
+        targetValue = when {
+            mainHomeThumbnail == null || artworkColor == fallbackColor -> fallbackColor
+            isLightTheme -> lerp(artworkColor, Color.White, 0.65f)
+            else -> lerp(artworkColor, Color.Black, 0.36f)
+        },
+        animationSpec = tween(500),
+        label = "Home artwork tint",
+    )
 
     var showRequestShareLyricsPermissions by rememberSaveable {
         mutableStateOf(false)
@@ -485,14 +482,14 @@ fun HomeScreen(
                 }
             }
         }
-        HomeTopAppBar(navController, collapsed)
+        HomeTopAppBar(navController, collapsed, animatedColor)
     }
 }
 
 private val HomeExpandedHeight = 120.dp
 
 @Composable
-private fun HomeTopAppBar(navController: NavController, collapsed: Boolean) {
+private fun HomeTopAppBar(navController: NavController, collapsed: Boolean, panelColor: Color) {
     val progress by animateFloatAsState(
         targetValue = if (collapsed) 1f else 0f,
         animationSpec = tween(durationMillis = 250),
@@ -507,14 +504,18 @@ private fun HomeTopAppBar(navController: NavController, collapsed: Boolean) {
         fontSize = (44f - 20f * progress).sp,
         lineHeight = (50f - 20f * progress).sp,
     )
+    val lightPanel = panelColor.luminance() > 0.179f
+    val titleColor = if (lightPanel) Color.Black else Color.White
+    val edgeColor = lerp(panelColor, if (lightPanel) Color.White else Color.Black, 0.22f)
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = Color(0xFF502B50),
-        contentColor = Color.White,
+        color = panelColor,
+        contentColor = titleColor,
         shape = RoundedCornerShape(bottomStart = corner, bottomEnd = corner),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth()
+                .background(Brush.horizontalGradient(listOf(panelColor, edgeColor)))
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .height(panelHeight)
                 .padding(start = 18.dp, end = 12.dp),
@@ -523,7 +524,7 @@ private fun HomeTopAppBar(navController: NavController, collapsed: Boolean) {
             Text(
                 text = stringResource(Res.string.home),
                 style = headingStyle,
-                color = Color.White,
+                color = titleColor,
                 autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = headingStyle.fontSize),
                 maxLines = 1,
                 softWrap = false,
