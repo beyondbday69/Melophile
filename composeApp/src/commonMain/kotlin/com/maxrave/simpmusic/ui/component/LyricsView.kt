@@ -2,19 +2,12 @@ package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,15 +18,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -53,11 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -67,7 +52,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
 import com.maxrave.domain.repository.LyricsRomanizerRepository
-import com.maxrave.simpmusic.expect.ui.isLyricsBlurSupported
 import com.maxrave.domain.data.model.metadata.Line
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentActions
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentState
@@ -76,7 +60,6 @@ import org.koin.compose.koinInject
 import androidx.navigation.NavController
 import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.simpmusic.extension.ParsedRichSyncLine
-import com.maxrave.simpmusic.extension.animateScrollAndAnchorItemTop
 import com.maxrave.simpmusic.extension.animateScrollAndCentralizeItem
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.parseRichSyncWords
@@ -86,12 +69,7 @@ import com.maxrave.simpmusic.viewModel.SharedViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.painterResource
 import kotlin.math.abs
-import kotlin.math.exp
-import kotlin.math.sqrt
-import kotlin.math.min
-import kotlin.math.max
 
 private const val TAG = "LyricsView"
 
@@ -102,7 +80,7 @@ private const val TAG = "LyricsView"
 private const val PLAYHEAD_TICK_MS = 50L
 
 // A rich-synced line followed by a silence at least this long gets a row of dots standing in for
-// the instrumental, the way Apple Music marks one. Rich sync only: it is the one format that knows
+// the instrumental. Rich sync only: it is the one format that knows
 // where a line actually STOPS, so it is the one format that can tell a real pause from a line whose
 // end time was never written down.
 private const val INTERLUDE_MIN_GAP_MS = 3_000L
@@ -111,102 +89,6 @@ private const val INTERLUDE_MIN_GAP_MS = 3_000L
 // the row is full exactly as the next line begins.
 private const val INTERLUDE_DOT_COUNT = 3
 private const val INTERLUDE_DOT = "\u2022"
-
-// Emphasis maths ported from AMLL (applemusic-like-lyrics),
-// packages/core/src/lyric-player/dom/lyric-line.ts -> initEmphasizeAnimation. Kept to its exact
-// constants rather than re-derived: the shape of these curves IS the effect.
-//
-// The key part is the exponent switch. Below the reference duration the strength is CUBED, so a
-// half-second word gets almost nothing; above it the strength is a SQUARE ROOT, so a very long
-// note grows but flattens out. A linear ramp — which is what a first guess produces — makes every
-// ordinary word shimmer and every held note underwhelming, i.e. exactly backwards.
-private const val EMP_AMOUNT_REF_MS = 2000f
-private const val EMP_BLUR_REF_MS = 3000f
-private const val EMP_MIN_DURATION_MS = 1000f
-private const val EMP_AMOUNT_GAIN = 0.6f
-private const val EMP_BLUR_GAIN = 0.5f
-private const val EMP_AMOUNT_CAP = 1.2f
-private const val EMP_BLUR_CAP = 0.8f
-// AMLL leans on the LAST word of a line — that is where a singer holds, so it earns extra.
-private const val EMP_LAST_WORD_AMOUNT = 1.6f
-private const val EMP_LAST_WORD_BLUR = 1.5f
-// Both are fractions of the font size (AMLL expresses them in `em`), never fixed dp.
-private const val EMP_SCALE_EM = 0.1f
-private const val EMP_RISE_EM = 0.025f
-private const val EMP_GLOW_RADIUS_EM = 0.3f
-
-// The bloom every sung word carries; a held word replaces this with AMLL's larger emphasis glow.
-// The flare on the word currently being sung. Bright, because it marks one word out of a line
-// rather than washing over the whole sung half.
-// The provider caption under the lyrics: quiet enough to sit beneath them, still readable on
-// purpose — it is dimmed, never blurred.
-// How far the travelling glow reaches, in characters. Below ~1 the light goes out between
-// characters; far above it the whole word lifts at once.
-private const val FLARE_REACH_CHARS = 3.5f
-
-// How long a word's flare takes to fade in as it becomes the sung one, and to fade out again once
-// the playhead has left it. Without this the flare was gated by a hard boolean, so the light died
-// at every word boundary and was reborn on the next word — smooth WITHIN a word, broken BETWEEN
-// them. Fading the gate makes the outgoing word's last characters still be glowing while the
-// incoming word's first ones light up, and the two overlapping reads as one travelling light.
-//
-// Roughly one sung word long. Much shorter and the hand-over is not visible; much longer and half
-// the line glows at once, which is a smear rather than a light.
-private const val FLARE_FADE_MS = 2_500
-
-// ...and how long it takes to come UP, which must be its own number. One tween served both
-// directions until the release was lengthened for the wake, and that silently made the attack just
-// as long: a word starting to be sung took two and a half seconds to reach full brightness, so the
-// glow arrived long after the character had finished rising. Neighbouring words sat at different
-// points on that slow climb, which is what read as flicker rather than one travelling light.
-private const val FLARE_ATTACK_MS = 500
-
-// Distance, in characters, over which the wake behind the playhead falls to about a third of full
-// brightness. The decay is EXPONENTIAL, not linear, and that distinction is the whole point: a long
-// linear ramp does not make a tail, it makes the whole word evenly bright, because the first
-// character of a four-letter word still sits at ninety percent of it. An exponential keeps the
-// light concentrated on the character being sung, drops away sharply behind it, and leaves a faint
-// glow trailing for a long way — which is what a wake looks like.
-private const val FLARE_TAIL_CHARS = 2.5f
-
-// How far the character under the light lifts, as a fraction of the font size — Apple nudges the
-// syllable being sung upward, and the eye reads the lift as the light having weight.
-//
-// Driven by the flare itself rather than by a second animation, so the rise travels with the light
-// instead of chasing it. It is a graphicsLayer translation, which happens at DRAW time: the glyph
-// moves without the line being measured again, so nothing reflows and no line ever changes height.
-// No alpha goes through that layer — alpha below 1 would force an offscreen buffer the size of the
-// glyph and slice off the very glow this is meant to accompany.
-private const val CHAR_RISE_EM = 0.065f
-
-// How long one character takes to travel from its resting line to the top, once the light has
-// touched it. Deliberately longer than a character is sung for: the lift is NOT finished before the
-// next character starts its own, so at any instant a stretch of the line is caught at different
-// heights and the whole thing reads as a wave rolling behind the singing.
-//
-// This is why the lift cannot be computed from the word's progress. That number stops advancing the
-// moment the word is done, so a word sung in less than this would freeze its characters half-risen.
-// Each character needs a clock of its own, started when the light arrives and left to finish on its
-// own time.
-private const val CHAR_RISE_MS = 1_000
-
-private const val FOOTER_ALPHA = 0.45f
-
-private const val SUNG_BASE_GLOW_ALPHA = 0.95f
-private const val SUNG_BASE_GLOW_EM = 0.26f
-
-
-// makeEmpEasing(0.5): bezIn up to the midpoint, then 1 - bezOut back down — a bump that rises
-// faster than it falls, which is why it reads as a voice pushing rather than a sine wobble.
-private val EmpBezIn = CubicBezierEasing(0.2f, 0.4f, 0.58f, 1f)
-private val EmpBezOut = CubicBezierEasing(0.3f, 0f, 0.58f, 1f)
-
-private fun empEasing(x: Float): Float =
-    if (x < 0.5f) {
-        EmpBezIn.transform((x / 0.5f).coerceIn(0f, 1f))
-    } else {
-        1f - EmpBezOut.transform(((x - 0.5f) / 0.5f).coerceIn(0f, 1f))
-    }
 
 // Repeated lyrics palette tokens hoisted to file scope: avoids re-allocating
 // the same Color() objects on every recomposition of every line item.
@@ -423,7 +305,6 @@ fun LyricsView(
     timeLine: StateFlow<TimeLine>,
     onLineClick: (Float) -> Unit,
     modifier: Modifier = Modifier,
-    showScrollShadows: Boolean = false,
     backgroundColor: Color = Color(0xFF242424),
     // Optional trailing slot rendered as the LAST list item, so a caller's caption scrolls with
     // the lyrics instead of sitting anchored below them. Null by default: every existing caller
@@ -436,10 +317,7 @@ fun LyricsView(
 ) {
     val reducedMotion = fullscreen && isReducedMotionEnabled()
     val listState = rememberLazyListState()
-    // AMLL drops blur to zero while the user is scrolling by hand (resolveBlurLevel:
-    // `if (this.scrollState.isTouchScrolled || isFocused) return 0`) — you are reading ahead at
-    // that moment, and out-of-focus text is not readable. Dragged, not isScrollInProgress: the
-    // latter is also true for the player's own animated scroll, which must stay blurred.
+    // Pause automatic tracking only during a manual scroll.
     val isDragging by listState.interactionSource.collectIsDraggedAsState()
     val current by timeLine.collectAsStateWithLifecycle()
 
@@ -454,28 +332,9 @@ fun LyricsView(
     // time the song has not reached its first line.
     val lyricsOffsetMs by dataStoreManager.lyricsOffsetMs.collectAsStateWithLifecycle(0)
 
-    // Read here rather than taken as a parameter: all four call sites (the fullscreen sheet and
-    // the three player styles) want the user's one choice, so making them each thread it through
-    // would be four copies of the same lookup. Re-checked against isLyricsBlurSupported() even
-    // though Settings hides the option below Android 12 — a DataStore restored from a backup, or
-    // carried to another device, can still hold APPLE_MUSIC on a phone that cannot draw it.
-    val lyricsStyle by dataStoreManager.lyricsStyle.collectAsStateWithLifecycle(DataStoreManager.LYRICS_STYLE_CLASSIC)
-    val appleStyle = lyricsStyle == DataStoreManager.LYRICS_STYLE_APPLE_MUSIC && isLyricsBlurSupported()
-
-    // Read here for the same reason the style is: all four call sites want the user's one choice,
-    // so threading it through each of them would be four copies of the same lookup. The stored
-    // value is a comma-separated list of enum names; parsing it per RECOMPOSITION would rebuild the
-    // set on every frame of the sung-line animation, hence the remember on the raw string.
     val romanizationStored by dataStoreManager.romanizationLanguages.collectAsStateWithLifecycle("")
     val romanizationLanguages =
         remember(romanizationStored) { RomanizationLanguage.parse(romanizationStored) }
-
-    // One text row plus the padding that separates two lyric items — the exact amount of the
-    // previous line that stays on screen above the sung one.
-    val exposedRowPx =
-        with(LocalDensity.current) {
-            AppleMusicLyricLineHeight.toPx() + AppleMusicLyricGap.toPx()
-        }
 
     // The lines this sheet actually renders: the sheet's own, plus a dots line inserted into every
     // long silence. Everything below counts indices against THIS list — the sung line, the blur
@@ -548,21 +407,13 @@ fun LyricsView(
             }
         }
     }
-    LaunchedEffect(currentLineIndex, lyricsData.lyrics.syncType, appleStyle, reading) {
+    LaunchedEffect(currentLineIndex, lyricsData.lyrics.syncType, reading) {
         if (reading) return@LaunchedEffect
         if (currentLineIndex > -1 &&
             (lyricsData.lyrics.syncType == "LINE_SYNCED" || lyricsData.lyrics.syncType == "RICH_SYNCED")
         ) {
             if (reducedMotion) {
                 listState.scrollToItem(currentLineIndex)
-            } else if (appleStyle) {
-                // NEAR the top, not against it: Apple leaves exactly ONE physical row of the
-                // previous lyric visible above the line being sung. Scrolling to `index - 1`
-                // instead — which is what this did first — anchors the whole previous ITEM, and a
-                // lyric that wraps is one item spanning two or three rows, so the entire wrapped
-                // block hung above the sung line. Anchoring the sung line itself and backing off by
-                // one row's height is row-accurate no matter how the previous line wrapped.
-                listState.animateScrollAndAnchorItemTop(currentLineIndex, -exposedRowPx)
             } else {
                 listState.animateScrollAndCentralizeItem(currentLineIndex)
             }
@@ -570,14 +421,9 @@ fun LyricsView(
     }
 
     BoxWithConstraints(modifier = modifier) {
-        // Apple keeps the sung line at the TOP even when it is the last line of the song — which
-        // is only possible if there is empty space below it to scroll into. Without this tail the
-        // list simply runs out of content and the closing lines pile up against the bottom edge,
-        // so the final third of every song reads bottom-anchored instead of top-anchored.
-        val centered = fullscreen && !appleStyle && !allLinesCurrent
+        val centered = fullscreen && !allLinesCurrent
         val headPadding = if (centered) maxHeight * 0.32f else if (fullscreen) 18.dp else 0.dp
         val tailPadding = when {
-            appleStyle && !(fullscreen && allLinesCurrent) -> maxHeight * 0.72f
             centered -> maxHeight * 0.48f
             fullscreen -> 32.dp
             else -> 0.dp
@@ -622,9 +468,6 @@ fun LyricsView(
                     }
 
                 line?.words?.let lyric@{ words ->
-                    // Signed distance from the line being sung. The shell is the only place that
-                    // knows it, and it is the ONLY extra input the Apple Music renderer needs —
-                    // which is why the split lives here and not inside the line items.
                     val distanceFromCurrent = if (currentLineIndex < 0) 0 else index - currentLineIndex
 
                     // Romanization is its OWN row, between the original and the translation, so the
@@ -681,195 +524,63 @@ fun LyricsView(
                         return@lyric
                     }
 
-                    val renderLine: @Composable () -> Unit = {
-                        when {
-                            // Rich sync: parse and use RichSyncLyricsLineItem
-                            lyricsData.lyrics.syncType == "RICH_SYNCED" -> {
-                                val parsedLine =
-                                    remember(words, line.startTimeMs, line.endTimeMs) {
-                                        val result = parseRichSyncWords(words, line.startTimeMs, line.endTimeMs)
-                                        result
-                                    }
-
-                                if (parsedLine != null) {
-                                    // Reused verbatim by BOTH styles: word-by-word highlighting is
-                                    // already what Apple does with a rich-synced line, so there is
-                                    // nothing to re-implement — only the focus treatment differs,
-                                    // and that is applied by the wrapper below.
-                                    RichSyncLyricsLineItem(
-                                        parsedLine = parsedLine,
-                                        translatedWords = translatedWords,
-                                        romanizedWords = romanizedWords,
-                                        currentTimeMs = if (index == currentLineIndex) current.current - lyricsOffsetMs else 0L,
-                                        isCurrent = index == currentLineIndex,
-                                        customFontSize = if (appleStyle) AppleMusicLyricFontSize else null,
-                                        glow = if (appleStyle && index == currentLineIndex) AppleMusicActiveLineGlow else null,
-                                        pendingColorOverride = if (appleStyle) AppleMusicPendingWordColor else null,
-                                        translatedColorOverride = if (appleStyle) AppleMusicTranslatedColor else null,
-                                        translatedStyleOverride =
-                                            if (appleStyle) {
-                                                typo().bodyMedium.copy(
-                                                    fontSize = AppleMusicSubLineFontSize,
-                                                    lineHeight = AppleMusicSubLineHeight,
-                                                )
-                                            } else {
-                                                null
-                                            },
-                                        customPadding = if (appleStyle) AppleMusicLyricGap else 12.dp,
-                                        wrappedLineSpacing = if (appleStyle) AppleMusicWrappedLineSpacing else 0.dp,
-                                        // Apple takes its click from the wrapper Column below, which
-                                        // covers the translation too; a click here as well would put
-                                        // a second, smaller target on top of it.
-                                        modifier =
-                                            if (appleStyle) {
-                                                Modifier
-                                            } else {
-                                                Modifier.clickable {
-                                                    onLineClick(line.startTimeMs.toFloat() * 100 / timeLine.value.total)
-                                                }
-                                            },
-                                    )
-                                } else if (appleStyle) {
-                                    // Parsing failed — fall back to a plain line, but still the
-                                    // Apple-shaped one, or a single unparsable line would render
-                                    // at a different size than every line around it.
-                                    AppleMusicLyricsLineItem(
-                                        originalWords = words,
-                                        translatedWords = translatedWords,
-                                        // Same clause as the line-synced branch below, and it has to
-                                        // be here too: [allLinesCurrent] already lifts this line's
-                                        // opacity to full through appleMusicLyricFocus, so without it
-                                        // the line would come out fully opaque in grey ink.
-                                        isCurrent = index == currentLineIndex || allLinesCurrent,
-                                        romanizedWords = romanizedWords,
-                                    )
-                                } else {
-                                    // Fallback to regular line item if parsing fails
-                                    LyricsLineItem(
-                                        originalWords = words,
-                                        translatedWords = translatedWords,
-                                        isBold = index <= currentLineIndex,
-                                        isCurrent = index == currentLineIndex,
-                                        romanizedWords = romanizedWords,
-                                        modifier =
-                                            Modifier
-                                                .clickable {
-                                                    onLineClick(line.startTimeMs.toFloat() * 100 / timeLine.value.total)
-                                                },
-                                    )
+                    when {
+                        // Rich sync: parse and use RichSyncLyricsLineItem
+                        lyricsData.lyrics.syncType == "RICH_SYNCED" -> {
+                            val parsedLine =
+                                remember(words, line.startTimeMs, line.endTimeMs) {
+                                    parseRichSyncWords(words, line.startTimeMs, line.endTimeMs)
                                 }
-                            }
 
-                            // Line sync or unsynced
-                            appleStyle -> {
-                                AppleMusicLyricsLineItem(
-                                    originalWords = words,
+                            if (parsedLine != null) {
+                                RichSyncLyricsLineItem(
+                                    parsedLine = parsedLine,
                                     translatedWords = translatedWords,
                                     romanizedWords = romanizedWords,
-                                    // Strictly the sung line — NOT Classic's `|| syncType != LINE_SYNCED`.
-                                    // That clause keys off syncType, which lit every line of a
-                                    // LINE_SYNCED sheet too and put two lit lines on screen at once.
-                                    // [allLinesCurrent] is the narrow version: it fires only when the
-                                    // timestamps genuinely cannot order anything, i.e. an unsynced
-                                    // sheet, where every line being current is the wanted result.
-                                    isCurrent = index == currentLineIndex || allLinesCurrent,
+                                    currentTimeMs = if (index == currentLineIndex) current.current - lyricsOffsetMs else 0L,
+                                    isCurrent = index == currentLineIndex,
+                                    modifier = Modifier.clickable {
+                                        onLineClick(line.startTimeMs.toFloat() * 100 / timeLine.value.total)
+                                    },
                                 )
-                            }
-
-                            // Line sync or unsynced: use existing LyricsLineItem
-                            else -> {
+                            } else {
+                                // Fallback to regular line item if parsing fails
                                 LyricsLineItem(
                                     originalWords = words,
                                     translatedWords = translatedWords,
+                                    isBold = index <= currentLineIndex,
+                                    isCurrent = index == currentLineIndex,
                                     romanizedWords = romanizedWords,
-                                    isBold = index <= currentLineIndex || lyricsData.lyrics.syncType != "LINE_SYNCED",
-                                    isCurrent = index == currentLineIndex || lyricsData.lyrics.syncType != "LINE_SYNCED",
                                     modifier =
                                         Modifier
-                                            .clickable(enabled = lyricsData.lyrics.syncType == "LINE_SYNCED") {
+                                            .clickable {
                                                 onLineClick(line.startTimeMs.toFloat() * 100 / timeLine.value.total)
                                             },
                                 )
                             }
                         }
-                    }
 
-                    if (appleStyle) {
-                        // The whole wrapper is the tap target — original line AND translation — the
-                        // way AMLL's .lyricLineWrapper is, rather than each Text separately. The
-                        // press shows as a tinted rounded panel; indication is null because a
-                        // ripple centred on the finger reads as a button, and these are lyrics.
-                        val lineInteraction = remember { MutableInteractionSource() }
-                        val linePressed by lineInteraction.collectIsPressedAsState()
-                        Column(
-                            modifier =
-                                Modifier
-                                    // background(colour, shape), NOT clip(shape) + background().
-                                    // clip() cuts everything that leaves this line's box — which is
-                                    // exactly what blur and glow are supposed to do. It sliced the
-                                    // blur off square at the left edge and erased the bloom around
-                                    // the sung line entirely. background() with a shape paints the
-                                    // rounded press panel without clipping any of the content.
-                                    .background(
-                                        color = if (linePressed) AppleMusicLyricPressedBackground else Color.Transparent,
-                                        shape = RoundedCornerShape(AppleMusicLyricCornerRadius),
-                                    ).clickable(
-                                        interactionSource = lineInteraction,
-                                        indication = null,
-                                        enabled = lyricsData.lyrics.syncType == "LINE_SYNCED" ||
-                                            lyricsData.lyrics.syncType == "RICH_SYNCED",
-                                    ) {
-                                        onLineClick(line.startTimeMs.toFloat() * 100 / timeLine.value.total)
-                                    },
-                        ) {
-                            // Blur spans the FULL width; the gutter is applied inside it. Ordered
-                            // the other way — gutter outside, blur around the text — the blurred
-                            // box begins exactly where the glyphs begin, so there is no margin for
-                            // the softened edge to spill into and it comes out sliced flat down the
-                            // left. This is the same problem AMLL solves with `margin: -1em;
-                            // padding: 1em`, which widens the painted area without moving the
-                            // layout; Compose has no negative padding, so the equivalent is to blur
-                            // the wide box and inset the content within it.
-                            Box(
+                        // Line sync or unsynced: use existing LyricsLineItem
+                        else -> {
+                            LyricsLineItem(
+                                originalWords = words,
+                                translatedWords = translatedWords,
+                                romanizedWords = romanizedWords,
+                                isBold = index <= currentLineIndex || lyricsData.lyrics.syncType != "LINE_SYNCED",
+                                isCurrent = index == currentLineIndex || lyricsData.lyrics.syncType != "LINE_SYNCED",
                                 modifier =
                                     Modifier
-                                        .fillMaxWidth()
-                                        .appleMusicLyricFocus(
-                                            distanceFromCurrent,
-                                            blurEnabled = !isDragging,
-                                            hasActiveLine = currentLineIndex >= 0,
-                                            allLinesCurrent = allLinesCurrent,
-                                        ),
-                            ) {
-                                Box(modifier = Modifier.padding(horizontal = AppleMusicLyricPaddingX)) {
-                                    renderLine()
-                                }
-                            }
+                                        .clickable(enabled = lyricsData.lyrics.syncType == "LINE_SYNCED") {
+                                            onLineClick(line.startTimeMs.toFloat() * 100 / timeLine.value.total)
+                                        },
+                            )
                         }
-                    } else {
-                        renderLine()
                     }
                 }
             }
             footerContent?.let { footer ->
                 item {
-                    if (appleStyle) {
-                        // Same gutter as the lyrics, and dimmed — but NOT blurred. Blur means
-                        // "further away in the song"; the caption is not part of the song at all,
-                        // it is a note about where the words came from. Blurring it made it look
-                        // like a lyric line the reader had lost, and it is meant to stay legible
-                        // when someone actually goes looking for it.
-                        Box(
-                            modifier =
-                                Modifier
-                                    .padding(horizontal = AppleMusicLyricPaddingX)
-                                    .alpha(FOOTER_ALPHA),
-                        ) {
-                            footer()
-                        }
-                    } else {
-                        footer()
-                    }
+                    footer()
                 }
             }
         }
@@ -984,23 +695,6 @@ fun RichSyncLyricsLineItem(
     isCurrent: Boolean,
     customFontSize: TextUnit? = null,
     customPadding: Dp = 12.dp,
-    // Null for the Classic renderer, so nothing about it changes. The Apple Music style passes a
-    // bloom here for the line being sung — applied per WORD rather than per line, because in a
-    // rich-synced line only the words already sung are lit.
-    glow: Shadow? = null,
-    pendingColorOverride: Color? = null,
-    // Same deal: null keeps Classic's yellow (and its dimmed variant) exactly as it was. Apple
-    // renders translations in white, and this is a SHARED composable — hardcoding white here
-    // would repaint the Classic style too.
-    translatedColorOverride: Color? = null,
-    // Null / 1f keep Classic's bodyMedium at full opacity. Apple Music passes AMLL's sub-line
-    // ratios (0.5em, 1.5em leading, 0.3 opacity) — again as parameters, because this composable is
-    // shared and hardcoding them would resize Classic's translations too.
-    translatedStyleOverride: TextStyle? = null,
-    // Zero keeps FlowRow's original Arrangement.Center, so Classic wraps exactly as it always has.
-    // Apple Music passes real spacing because its lines are large enough to wrap often, and
-    // FlowRow ignores the lineHeight that spaces the non-wrapped renderer's lines.
-    wrappedLineSpacing: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     val playhead = rememberSmoothPlayhead(currentTimeMs, enabled = isCurrent)
@@ -1024,8 +718,7 @@ fun RichSyncLyricsLineItem(
         // Original lyrics with rich sync highlighting - using FlowRow for word wrapping
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement =
-                if (wrappedLineSpacing > 0.dp) Arrangement.spacedBy(wrappedLineSpacing) else Arrangement.Center,
+            verticalArrangement = Arrangement.Center,
         ) {
             parsedLine.words.forEachIndexed { index, wordTiming ->
                 // Calculate word end time (start time of next word or line end time)
@@ -1046,7 +739,6 @@ fun RichSyncLyricsLineItem(
                     }
                 AnimatedWord(
                     word = wordTiming.text,
-                    wordIndex = index,
                     wordStartTimeMs = wordTiming.startTimeMs,
                     wordEndTimeMs = wordEndTimeMs,
                     currentTimeMs = currentTimeMs,
@@ -1055,9 +747,6 @@ fun RichSyncLyricsLineItem(
                     isPast = isCurrent && index < currentWordIndex,
                     isCurrent = isCurrent,
                     customFontSize = customFontSize,
-                    glow = glow,
-                    isLastWord = index == parsedLine.words.lastIndex,
-                    pendingColorOverride = pendingColorOverride,
                 )
             }
         }
@@ -1065,7 +754,7 @@ fun RichSyncLyricsLineItem(
         if (romanizedWords != null) {
             Text(
                 text = romanizedWords,
-                style = translatedStyleOverride ?: typo().bodyMedium,
+                style = typo().bodyMedium,
                 color = if (isCurrent) DimRomanizedCurrentColor else DimRomanizedColor,
             )
         }
@@ -1074,8 +763,8 @@ fun RichSyncLyricsLineItem(
         if (translatedWords != null) {
             Text(
                 text = translatedWords,
-                style = translatedStyleOverride ?: typo().bodyMedium,
-                color = translatedColorOverride ?: if (isCurrent) Color.Yellow else DimTranslatedColor,
+                style = typo().bodyMedium,
+                color = if (isCurrent) Color.Yellow else DimTranslatedColor,
             )
         }
 
@@ -1086,7 +775,6 @@ fun RichSyncLyricsLineItem(
 @Composable
 private fun AnimatedWord(
     word: String,
-    wordIndex: Int,
     wordStartTimeMs: Long,
     wordEndTimeMs: Long,
     currentTimeMs: Long,
@@ -1098,11 +786,6 @@ private fun AnimatedWord(
     isPast: Boolean,
     isCurrent: Boolean,
     customFontSize: TextUnit? = null,
-    glow: Shadow? = null,
-    // AMLL emphasises the closing word of a line more than the rest — that is where a singer holds.
-    isLastWord: Boolean = false,
-    // Null keeps Classic's DimRichPendingColor untouched.
-    pendingColorOverride: Color? = null,
 ) {
     val style =
         typo().headlineLarge.copy(
@@ -1110,7 +793,7 @@ private fun AnimatedWord(
         )
 
     if (!isCurrent) {
-        Text(text = word, style = style, color = pendingColorOverride ?: DimOriginalColor)
+        Text(text = word, style = style, color = DimOriginalColor)
         return
     }
 
@@ -1178,150 +861,15 @@ private fun AnimatedWord(
             else -> 0f
         }
 
-    // AMLL's emphasis strengths, derived from the word's OWN duration.
-    val emphasisDurationMs = max(EMP_MIN_DURATION_MS, wordDurationMs.toFloat())
-    val amount =
-        if (glow == null) {
-            0f
-        } else {
-            val raw = emphasisDurationMs / EMP_AMOUNT_REF_MS
-            val shaped = if (raw > 1f) sqrt(raw) else raw * raw * raw
-            min(EMP_AMOUNT_CAP, shaped * EMP_AMOUNT_GAIN * if (isLastWord) EMP_LAST_WORD_AMOUNT else 1f)
-        }
-    val blurAmount =
-        if (glow == null) {
-            0f
-        } else {
-            val raw = emphasisDurationMs / EMP_BLUR_REF_MS
-            val shaped = if (raw > 1f) sqrt(raw) else raw * raw * raw
-            min(EMP_BLUR_CAP, shaped * EMP_BLUR_GAIN * if (isLastWord) EMP_LAST_WORD_BLUR else 1f)
-        }
-    // The flare's on/off, animated instead of switched. A word that has just been sung keeps its
-    // light for FLARE_FADE_MS while the next word's comes up, so the hand-over happens across the
-    // word boundary rather than at it. Settled words hold 0 and animate nothing.
-    val flareGate by animateFloatAsState(
-        targetValue = if (isActive) 1f else 0f,
-        // The duration is picked from the direction being travelled: snap up with the singing, ebb
-        // away slowly behind it.
-        animationSpec =
-            tween(
-                durationMillis = if (isActive) FLARE_ATTACK_MS else FLARE_FADE_MS,
-                easing = LinearEasing,
-            ),
-        label = "flareGate",
-    )
-
-    val eased = if (amount <= 0f && blurAmount <= 0f) 0f else empEasing(wordProgress)
-    val fontPx = with(LocalDensity.current) { style.fontSize.toPx() }
-    val heldGlow =
-        if (eased * blurAmount <= 0.01f) {
-            null
-        } else {
-            glow?.copy(
-                color = glow.color.copy(alpha = (eased * blurAmount).coerceIn(0f, 1f)),
-                blurRadius = min(EMP_GLOW_RADIUS_EM, blurAmount * EMP_GLOW_RADIUS_EM) * fontPx,
+    Row {
+        val length = word.length.coerceAtLeast(1).toFloat()
+        word.forEachIndexed { index, character ->
+            val characterProgress = (wordProgress * length - index).coerceIn(0f, 1f)
+            Text(
+                text = character.toString(),
+                style = style,
+                color = lerp(DimRichPendingColor, Color.White, characterProgress),
             )
-        }
-
-    Box(
-        modifier =
-            Modifier.graphicsLayer {
-                val scale = 1f + eased * EMP_SCALE_EM * amount
-                scaleX = scale
-                scaleY = scale
-                // Rises slightly as it swells — AMLL's offsetY. Negative is upward.
-                translationY = -eased * EMP_RISE_EM * amount * fontPx
-            },
-    ) {
-        val chars = word.toCharArray()
-        val charCount = chars.size.coerceAtLeast(1)
-        Row {
-            chars.forEachIndexed { charIndex, ch ->
-                val charFrom = charIndex.toFloat() / charCount
-                val charTo = (charIndex + 1).toFloat() / charCount
-                val charProgress = ((wordProgress - charFrom) / (charTo - charFrom)).coerceIn(0f, 1f)
-                val charPast = wordProgress >= charTo
-                val charActive = isActive && wordProgress >= charFrom && wordProgress < charTo
-                // The flare is a CONTINUOUS falloff from the playhead, not an on/off per character:
-                // switching per character killed the light at every boundary and lit it again on the
-                // next one, which read as flicker. Fading by distance lets the brightness hand over
-                // between neighbours, so one travelling point of light moves across the word.
-                val charCenter = (charFrom + charTo) / 2f
-                val reach = (FLARE_REACH_CHARS / charCount).coerceAtLeast(0.0001f)
-                val charFlare =
-                    if (flareGate <= 0f || glow == null) {
-                        0f
-                    } else {
-                        // Ahead of the light, a short linear ramp so a character brightens as it
-                        // is approached; behind it, an exponential wake.
-                        val delta = wordProgress - charCenter
-                        val shape =
-                            if (delta > 0f) {
-                                exp(-delta / (FLARE_TAIL_CHARS / charCount))
-                            } else {
-                                (1f - abs(delta) / reach).coerceIn(0f, 1f)
-                            }
-                        shape * flareGate
-                    }
-                // Lifted when the light touches it, over CHAR_RISE_MS, and LEFT THERE. Apple
-                // never brings the glyph back down — the sung half of a line simply sits higher
-                // than the half still to come — so there is no fall to animate, only an arrival.
-                //
-                // The trigger is instant, the travel is not: the light moves on long before the
-                // character has finished rising, which is exactly what makes the line ripple
-                // instead of stepping. Its own animation, on its own clock, so a word sung faster
-                // than the rise still completes.
-                val charRise by animateFloatAsState(
-                    targetValue = if (glow != null && charProgress > 0f) 1f else 0f,
-                    animationSpec = tween(CHAR_RISE_MS, easing = FastOutSlowInEasing),
-                    label = "charRise",
-                )
-                val restingColor = pendingColorOverride ?: DimRichPendingColor
-                Box(
-                    modifier =
-                        Modifier.graphicsLayer {
-                            translationY = -charRise * CHAR_RISE_EM * fontPx
-                        },
-                ) {
-                    // Glow: transparent ink, so only the Shadow lands and it follows the glyph
-                    // outline instead of boxing the character.
-                    //
-                    val glowShadow = heldGlow ?: glow?.copy(blurRadius = SUNG_BASE_GLOW_EM * fontPx)
-                    if (glowShadow != null) {
-                        Text(
-                            text = ch.toString(),
-                            // Intensity goes into the Shadow's own alpha. NOT graphicsLayer.alpha:
-                            // any alpha below 1 forces Compose to render the node into an offscreen
-                            // layer first, and that layer is only as big as the Text's bounds — so
-                            // the bloom, which by definition spills outside them, comes back sliced
-                            // into a rectangle.
-                            //
-                            // The node is still composed unconditionally, at alpha 0 when the
-                            // playhead is far away. That is what stops the hand-over from
-                            // flickering: A fades down and B fades up, neither is ever added to or
-                            // removed from the tree.
-                            style =
-                                style.copy(
-                                    shadow =
-                                        glowShadow.copy(
-                                            color = glowShadow.color.copy(alpha = SUNG_BASE_GLOW_ALPHA * charFlare),
-                                        ),
-                                ),
-                            color = Color.Transparent,
-                        )
-                    }
-                    Text(
-                        text = ch.toString(),
-                        style = style,
-                        color =
-                            when {
-                                charPast -> Color.White
-                                charActive -> lerp(restingColor, Color.White, charProgress)
-                                else -> restingColor
-                            },
-                    )
-                }
-            }
         }
     }
 }
@@ -1339,7 +887,6 @@ fun FullscreenLyricsSheet(
     color: Color = Color(0xFF242424),
     state: NowPlayingContentState,
     actions: NowPlayingContentActions,
-    nowPlayingStyle: String,
     onDismiss: () -> Unit,
 ) {
     val sheetState =
@@ -1374,7 +921,6 @@ fun FullscreenLyricsSheet(
             color = color,
             state = state,
             actions = actions,
-            nowPlayingStyle = nowPlayingStyle,
             // A dismiss the page asks for itself slides the sheet away before it leaves
             // composition, instead of cutting it off mid-screen.
             onDismiss = {

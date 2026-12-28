@@ -255,7 +255,6 @@ fun App(
     val customThemeColorHex by viewModel.getCustomThemeColor().collectAsStateWithLifecycle(DataStoreManager.DEFAULT_THEME_COLOR_HEX)
     val isOfficialBuild by viewModel.isOfficialBuild.collectAsStateWithLifecycle()
 
-    val nowPlayingStyle by viewModel.getNowPlayingStyle().collectAsStateWithLifecycle(DataStoreManager.NOW_PLAYING_STYLE_SPOTIFY)
     val isMaterialDynamicColorEnabled by viewModel.getMaterialDynamicColor().collectAsStateWithLifecycle(true)
     val nowPlayingScreenData by viewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
     val dynamicTrackColor by viewModel.trackArtworkColor.collectAsStateWithLifecycle()
@@ -439,15 +438,7 @@ fun App(
         label = "landscapeNowPlayingBgDim",
     )
 
-    val activeDynamicSeed =
-        if (isMaterialDynamicColorEnabled &&
-            nowPlayingStyle == DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE &&
-            isShowMiniPlayer
-        ) {
-            dynamicTrackColor
-        } else {
-            null
-        }
+    val activeDynamicSeed = if (isMaterialDynamicColorEnabled && isShowMiniPlayer) dynamicTrackColor else null
 
     AppTheme(
         themeMode = themeMode,

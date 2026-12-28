@@ -437,21 +437,11 @@
     <string name="theme_mode_system">System default</string>
     <string name="theme_mode_dark">Dark</string>
     <string name="theme_mode_light">Light</string>
-    <string name="now_playing_style">Now Playing style</string>
-    <string name="now_playing_style_spotify">Classic</string>
-    <string name="now_playing_style_m3_expressive" translatable="false">Material 3 Expressive</string>
-    <string name="now_playing_style_apple_music" translatable="false">Apple Music</string>
-    <string name="now_playing_style_vinyl" translatable="false">Vinyl Record</string>
-    <string name="now_playing_style_glow" translatable="false">Ambient Glow</string>
     <string name="wave_style">Progress wave style</string>
     <string name="wave_style_expressive">Expressive wave</string>
     <string name="wave_style_gentle">Gentle wave</string>
     <string name="wave_style_flat">Smooth (Off)</string>
     <string name="ai_translated">AI translated</string>
-    <string name="lyrics_style">Lyrics style</string>
-    <string name="lyrics_style_classic">Classic</string>
-    <string name="lyrics_style_apple_music" translatable="false">Apple Music</string>
-    <string name="requires_android_12" translatable="false">Android 12+</string>
     <string name="lyrics_offset">Lyrics timing offset</string>
     <string name="lyrics_offset_message">Shift every lyric line by this many milliseconds. Use a positive number when you hear the audio later than you see it, which is what Bluetooth headphones do, and a negative number to make the lyrics appear earlier.</string>
     <string name="lyrics_offset_value">%1$s ms</string>
@@ -940,5 +930,4 @@
     <string name="modified_build_message">You are using an unofficial copy of Melophile that was modified or repackaged by someone else. It cannot be used. Download the official version from simpmusic.org.</string>
     <string name="material_dynamic_color_title" translatable="false">Dynamic Artwork Coloring</string>
     <string name="material_dynamic_color_subtitle" translatable="false">Theme the dock, mini-player, and entire app using the playing song\'s artwork palette</string>
-    <string name="material_dynamic_color_disabled_hint" translatable="false">Requires Material 3 Expressive now playing style</string>
 </resources>

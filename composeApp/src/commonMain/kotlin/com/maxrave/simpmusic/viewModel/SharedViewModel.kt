@@ -1964,10 +1964,6 @@ class SharedViewModel(
 
     fun getCustomThemeColor() = dataStoreManager.customThemeColor
 
-    fun getNowPlayingStyle() = dataStoreManager.nowPlayingStyle
-
-    fun getLyricsStyle() = dataStoreManager.lyricsStyle
-
     fun getLyricsOffsetMs() = dataStoreManager.lyricsOffsetMs
 
     fun setThemeMode(mode: String) {
@@ -1988,12 +1984,6 @@ class SharedViewModel(
         }
     }
 
-    fun setNowPlayingStyle(style: String) {
-        viewModelScope.launch {
-            dataStoreManager.setNowPlayingStyle(style)
-        }
-    }
-
     fun getWaveStyle(): Flow<String> =
         dataStoreManager.getString("wave_style").map { it?.ifBlank { WAVE_STYLE_EXPRESSIVE } ?: WAVE_STYLE_EXPRESSIVE }
 
@@ -2009,12 +1999,6 @@ class SharedViewModel(
     fun setMaterialDynamicColor(enabled: Boolean) {
         viewModelScope.launch {
             dataStoreManager.putString("material_dynamic_color", if (enabled) TRUE else FALSE)
-        }
-    }
-
-    fun setLyricsStyle(style: String) {
-        viewModelScope.launch {
-            dataStoreManager.setLyricsStyle(style)
         }
     }
 
@@ -2253,8 +2237,6 @@ class SharedViewModel(
     fun isCombineFavoriteAndYTLiked(): Boolean = runBlocking { dataStoreManager.combineLocalAndYouTubeLiked.first() == TRUE }
 
     companion object {
-        const val NOW_PLAYING_STYLE_VINYL = "vinyl"
-        const val NOW_PLAYING_STYLE_GLOW = "glow"
         const val WAVE_STYLE_EXPRESSIVE = "expressive"
         const val WAVE_STYLE_GENTLE = "gentle"
         const val WAVE_STYLE_FLAT = "flat"

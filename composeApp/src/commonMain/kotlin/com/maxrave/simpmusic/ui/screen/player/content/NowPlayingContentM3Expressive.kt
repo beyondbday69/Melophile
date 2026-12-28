@@ -26,11 +26,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -51,7 +49,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,7 +64,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -82,11 +78,9 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
-import coil3.request.crossfade
 import com.materialkolor.rememberDynamicColorScheme
 import com.maxrave.domain.mediaservice.handler.RepeatState
 import com.maxrave.simpmusic.Platform
-import com.maxrave.simpmusic.ui.component.CastSlot
 import com.maxrave.simpmusic.extension.formatDuration
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.isElementVisible
@@ -100,13 +94,7 @@ import com.maxrave.simpmusic.ui.icon.AddCircleOutline
 import com.maxrave.simpmusic.ui.icon.CheckCircle
 import com.maxrave.simpmusic.ui.icon.Favorite
 import com.maxrave.simpmusic.ui.icon.FavoriteBorder
-import com.maxrave.simpmusic.ui.icon.Info
 import com.maxrave.simpmusic.ui.icon.MoreVert
-import com.maxrave.simpmusic.ui.icon.PlaylistAdd
-import com.maxrave.simpmusic.ui.icon.QueueMusic
-import com.maxrave.simpmusic.ui.icon.Repeat
-import com.maxrave.simpmusic.ui.icon.RepeatOne
-import com.maxrave.simpmusic.ui.icon.Shuffle
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.ExpressiveFunctionButtonGroup
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.ExpressiveTransportRow
@@ -128,23 +116,7 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.crossfading
 import simpmusic.composeapp.generated.resources.now_playing_upper
 
-/**
- * The Material 3 Expressive ("Tonal pills") Now Playing style.
- *
- * A full dark tonal scheme is derived from the artwork palette and
- * everything renders through Material color roles — no black gradient, no hardcoded whites
- * on semantic surfaces. Layout skeleton (scroll, artwork pager sync, vertical rhythm,
- * below-the-fold cards, sticky toolbar) mirrors [NowPlayingContentSpotify] one-to-one so
- * both styles behave identically; only the presentation differs.
- *
- * Canvas mode behaves exactly like Classic: when canvas data exists the page goes flat
- * black, the canvas plays fullscreen as the bottom layer of the current pager page and the
- * artwork card hides while keeping its layout slot. The info block fades with
- * [NowPlayingContentState.controlLayoutAlpha], a tap on the page toggles it via
- * [NowPlayingContentActions.onToggleControls], and while hidden
- * ([NowPlayingContentState.showControlLayout] false) the Classic "unfocused" metadata
- * overlay renders over the info area. The shell owns the auto-hide state machine.
- */
+/** Artwork-themed player with a full-screen canvas behind the controls. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NowPlayingContentM3Expressive(
@@ -216,7 +188,7 @@ private fun NowPlayingM3ExpressiveLayout(
         label = "m3eControlsAlpha",
     )
 
-    // === 2. Vertical rhythm — identical mechanism to NowPlayingContentSpotify ===
+    // === 2. Vertical rhythm ===
     // The pre-fold section fills exactly one screen: measured header/artwork/info heights,
     // and the artwork sits between two equal gaps of `middleLayoutPaddingDp`.
     var topAppBarHeightDp by rememberSaveable {
@@ -668,9 +640,7 @@ internal fun ExpressiveTrackInfoRow(
                 .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // While a canvas hides the big artwork, a small thumbnail joins the row — Classic
-        // verbatim (its shared NowPlayingTrackInfoRow does exactly this). Switched off by the
-        // fullscreen lyrics landscape layout, which shows the full artwork right above the row.
+        // Landscape lyrics already shows the full artwork above this row.
         AnimatedVisibility(showCanvasThumbnail && state.screenData.canvasData != null) {
             AsyncImage(
                 model =

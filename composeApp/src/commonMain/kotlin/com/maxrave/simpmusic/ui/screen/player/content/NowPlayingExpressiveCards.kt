@@ -552,11 +552,7 @@ internal fun ExpressiveArtworkCardPage(
     }
 }
 
-/**
- * Below-the-fold content of the M3 Expressive style: lyrics, artist and description cards.
- * All logic (visibility conditions, vote gating, timestamp seeking, link opening) is ported
- * verbatim from [NowPlayingContentSpotify]; only the containers are tonal.
- */
+/** Lyrics, artist and track details below the playback controls. */
 @Composable
 internal fun ExpressiveBelowTheFold(
     state: NowPlayingContentState,

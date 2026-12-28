@@ -1,6 +1,5 @@
 package com.maxrave.simpmusic.ui.component
 
-import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -8,11 +7,9 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.StartOffset
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -25,8 +22,6 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -34,7 +29,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,7 +38,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,7 +46,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -74,21 +66,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -98,7 +87,6 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.ControlState
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.toggleMiniPlayer
@@ -129,21 +117,14 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.VolumeOff
 import com.maxrave.simpmusic.ui.icon.VolumeUp
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
-import com.maxrave.simpmusic.ui.screen.player.content.AppleMusicArtworkBackdrop
-import com.maxrave.simpmusic.ui.screen.player.content.AppleMusicMainTitleRow
 import com.maxrave.simpmusic.ui.screen.player.content.ExpressivePlaybackControls
 import com.maxrave.simpmusic.ui.screen.player.content.ExpressiveTrackInfoRow
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentActions
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentState
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingExpressiveTheme
-import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingTrackInfoRow
-import com.maxrave.simpmusic.ui.screen.player.content.SpotifyPlaybackControls
-import com.maxrave.simpmusic.ui.screen.player.content.applemusic.AppleMusicPlaybackControls
-import com.maxrave.simpmusic.ui.screen.player.content.applemusic.rememberAppleMusicTypography
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.ExpressiveTransportRow
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.WavySeekBar
 import com.maxrave.simpmusic.ui.theme.ForceDarkContent
-import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.trackArtist
 import com.maxrave.simpmusic.ui.theme.trackTitle
 import com.maxrave.simpmusic.ui.theme.typo
@@ -171,7 +152,6 @@ private val LANDSCAPE_DESKTOP_TOP_PADDING = 72.dp
 private val LANDSCAPE_ANDROID_TOP_PADDING = 24.dp
 private val LANDSCAPE_BOTTOM_PADDING = 32.dp
 
-// Apple Music's desktop full-screen player caps its artwork well short of the column it sits in.
 private val LANDSCAPE_ARTWORK_MAX_SIZE = 420.dp
 
 private val CHROME_VOLUME_SLIDER_WIDTH = 120.dp
@@ -180,9 +160,7 @@ private val CHROME_VOLUME_SLIDER_WIDTH = 120.dp
  * The fullscreen lyrics page, hosted the way Now Playing is: [FullscreenLyricsSheet] puts it in a
  * ModalBottomSheet on Android, NowPlayingScreenContent puts it in a full-window Popup on Desktop.
  *
- * The orientation picks the layout. Portrait is the page as it has always been. Landscape sets the
- * artwork, with the current Now Playing style's own track row and playback controls under it, beside
- * the lyrics — the shape of Apple Music's desktop full-screen player.
+ * Landscape places the artwork and playback controls beside the lyrics.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -192,7 +170,6 @@ fun FullscreenLyricsContent(
     color: Color,
     state: NowPlayingContentState,
     actions: NowPlayingContentActions,
-    nowPlayingStyle: String,
     onDismiss: () -> Unit,
 ) {
     val screenDataState by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
@@ -296,7 +273,6 @@ fun FullscreenLyricsContent(
                 color = color,
                 state = state,
                 actions = actions,
-                nowPlayingStyle = nowPlayingStyle,
                 backdrop = backdrop,
             )
             if (isDesktop) {
@@ -467,7 +443,6 @@ fun FullscreenLyricsContent(
                         sharedViewModel = sharedViewModel,
                         state = state,
                         actions = actions,
-                        nowPlayingStyle = nowPlayingStyle,
                         waveStyle = waveStyle,
                         controllerState = controllerState,
                         showControlButtons = showControlButtons,
@@ -603,11 +578,6 @@ private fun LyricsHeader(
     }
 }
 
-/**
- * Landscape: the artwork with the current Now Playing style's track row and playback controls under
- * it on the left, the lyrics on the right. Only the row and the controls come from the style — its
- * action row (info, cast, queue…) stays on the Now Playing page.
- */
 @Composable
 private fun FullscreenLyricsLandscape(
     header: @Composable () -> Unit,
@@ -615,7 +585,6 @@ private fun FullscreenLyricsLandscape(
     color: Color,
     state: NowPlayingContentState,
     actions: NowPlayingContentActions,
-    nowPlayingStyle: String,
     backdrop: PlatformBackdrop,
 ) {
     val localDensity = LocalDensity.current
@@ -623,21 +592,10 @@ private fun FullscreenLyricsLandscape(
         // The glass backdrop source. The Desktop chrome drawn over this layout is a sibling of this
         // whole Box, never a child of it.
         Box(modifier = Modifier.fillMaxSize().layerBackdrop(backdrop)) {
-            if (nowPlayingStyle == DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC) {
-                // The same seed rule the Apple Music page applies: the shell's colour starts on black
-                // and only turns into the palette colour once the palette resolves.
-                val paletteColor = state.startColor.value
-                AppleMusicArtworkBackdrop(
-                    state = state,
-                    actions = actions,
-                    seedColor = if (paletteColor == Color.Black) seed else paletteColor,
-                )
-            } else {
-                AnimatedLyricsGradientBackground(
-                    color = color,
-                    secondaryColor = state.endColor.value,
-                )
-            }
+            AnimatedLyricsGradientBackground(
+                color = color,
+                secondaryColor = state.endColor.value,
+            )
         }
         Row(
             modifier =
@@ -701,57 +659,21 @@ private fun FullscreenLyricsLandscape(
                                     .clip(RoundedCornerShape(12.dp)),
                         )
                         Spacer(modifier = Modifier.height(20.dp))
-                        when (nowPlayingStyle) {
-                            DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE ->
-                                NowPlayingExpressiveTheme(state = state) {
-                                    Column {
-                                        ExpressiveTrackInfoRow(
-                                            state = state,
-                                            actions = actions,
-                                            showCanvasThumbnail = false,
-                                        )
-                                        // Shuffle and repeat live in the connected group on Now
-                                        // Playing, which this page leaves out — so the transport
-                                        // carries them here.
-                                        ExpressivePlaybackControls(
-                                            state = state,
-                                            actions = actions,
-                                            showShuffleAndRepeat = true,
-                                        )
-                                    }
-                                }
-
-                            DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC -> {
-                                val typography = rememberAppleMusicTypography()
-                                AppleMusicMainTitleRow(state = state, actions = actions, typography = typography)
-                                Spacer(modifier = Modifier.height(16.dp))
-                                // The gutter and top inset AppleMusicBottomCluster gives these
-                                // controls on the Now Playing page; the controls leave both to
-                                // their Column.
-                                Column(
-                                    modifier =
-                                        Modifier
-                                            .padding(horizontal = 20.dp)
-                                            .padding(top = 8.dp),
-                                ) {
-                                    // Apple's own desktop player puts shuffle and repeat at the
-                                    // two ends of this row; Now Playing keeps them in the queue.
-                                    AppleMusicPlaybackControls(
-                                        state = state,
-                                        actions = actions,
-                                        typography = typography,
-                                        showShuffleAndRepeat = true,
-                                    )
-                                }
-                            }
-
-                            else -> {
-                                NowPlayingTrackInfoRow(
+                        NowPlayingExpressiveTheme(state = state) {
+                            Column {
+                                ExpressiveTrackInfoRow(
                                     state = state,
                                     actions = actions,
                                     showCanvasThumbnail = false,
                                 )
-                                SpotifyPlaybackControls(state = state, actions = actions)
+                                // Shuffle and repeat live in the connected group on Now
+                                // Playing, which this page leaves out — so the transport
+                                // carries them here.
+                                ExpressivePlaybackControls(
+                                    state = state,
+                                    actions = actions,
+                                    showShuffleAndRepeat = true,
+                                )
                             }
                         }
                     }
@@ -985,7 +907,6 @@ private fun FullscreenLyricsControlsSection(
     sharedViewModel: SharedViewModel,
     state: NowPlayingContentState,
     actions: NowPlayingContentActions,
-    nowPlayingStyle: String,
     waveStyle: String,
     controllerState: ControlState,
     showControlButtons: Boolean,
@@ -1028,165 +949,38 @@ private fun FullscreenLyricsControlsSection(
     Column(
         modifier = modifier.fillMaxWidth(),
     ) {
-        // Modern Interactive Slider (WavySeekBar for M3 Expressive, Tactile Pill for Classic)
-        if (nowPlayingStyle == DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE) {
-            NowPlayingExpressiveTheme(state = state) {
-                val colorScheme = MaterialTheme.colorScheme
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp)
-                            .padding(horizontal = 24.dp),
-                ) {
-                    WavySeekBar(
-                        progressFraction = { sliderValue / 100f },
-                        isPlaying = controllerState.isPlaying,
-                        activeColor =
-                            if (timelineState.isCrossfading) {
-                                sliderTrackColor
-                            } else {
-                                colorScheme.primary
-                            },
-                        trackColor = colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                        thumbColor = colorScheme.primary,
-                        onSliderChange = {
-                            isSliding = true
-                            sliderValue = it
-                            actions.onSliderChange(it)
-                        },
-                        onSliderChangeFinished = {
-                            isSliding = false
-                            actions.onSliderChangeFinished()
-                        },
-                        waveStyle = waveStyle,
-                        modifier = Modifier.fillMaxWidth().height(36.dp),
-                    )
-                }
-            }
-        } else {
-            val sliderInteractionSource = remember { MutableInteractionSource() }
-            val isPressed by sliderInteractionSource.collectIsPressedAsState()
-            val isDragged by sliderInteractionSource.collectIsDraggedAsState()
-            val isInteracting = isPressed || isDragged
-
-            val trackHeight by animateDpAsState(
-                targetValue = if (isInteracting) 8.dp else 5.dp,
-                animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
-                label = "lyricsSliderTrackHeight",
-            )
-            val thumbWidth by animateDpAsState(
-                targetValue = if (isInteracting) 14.dp else 8.dp,
-                animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
-                label = "lyricsSliderThumbWidth",
-            )
-            val thumbHeight by animateDpAsState(
-                targetValue = if (isInteracting) 18.dp else 14.dp,
-                animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
-                label = "lyricsSliderThumbHeight",
-            )
-
+        NowPlayingExpressiveTheme(state = state) {
+            val colorScheme = MaterialTheme.colorScheme
             Box(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(top = 10.dp)
-                        .padding(horizontal = 28.dp),
+                        .padding(top = 6.dp)
+                        .padding(horizontal = 24.dp),
             ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(24.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Crossfade(timelineState.loading) { loading ->
-                        if (loading) {
-                            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                LinearProgressIndicator(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .height(trackHeight)
-                                            .padding(horizontal = 2.dp)
-                                            .clip(CircleShape),
-                                    color = Color.White.copy(alpha = 0.35f),
-                                    trackColor = Color.White.copy(alpha = 0.12f),
-                                    strokeCap = StrokeCap.Round,
-                                )
-                            }
+                WavySeekBar(
+                    progressFraction = { sliderValue / 100f },
+                    isPlaying = controllerState.isPlaying,
+                    activeColor =
+                        if (timelineState.isCrossfading) {
+                            sliderTrackColor
                         } else {
-                            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                LinearProgressIndicator(
-                                    progress = { timelineState.bufferedPercent.toFloat() / 100 },
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .height(trackHeight)
-                                            .padding(horizontal = 2.dp)
-                                            .clip(CircleShape),
-                                    color = Color.White.copy(alpha = 0.35f),
-                                    trackColor = Color.White.copy(alpha = 0.12f),
-                                    strokeCap = StrokeCap.Round,
-                                    drawStopIndicator = {},
-                                )
-                            }
-                        }
-                    }
-                }
-                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                    Slider(
-                        value = sliderValue / 100f,
-                        onValueChange = {
-                            isSliding = true
-                            sliderValue = it * 100f
-                            actions.onSliderChange(it * 100f)
+                            colorScheme.primary
                         },
-                        onValueChangeFinished = {
-                            isSliding = false
-                            actions.onSliderChangeFinished()
-                        },
-                        interactionSource = sliderInteractionSource,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .align(Alignment.Center),
-                        track = { sliderState ->
-                            SliderDefaults.Track(
-                                modifier = Modifier.height(trackHeight),
-                                enabled = true,
-                                sliderState = sliderState,
-                                colors =
-                                    SliderDefaults.colors().copy(
-                                        thumbColor = sliderTrackColor,
-                                        activeTrackColor = sliderTrackColor,
-                                        inactiveTrackColor = Color.Transparent,
-                                    ),
-                                thumbTrackGapSize = 0.dp,
-                                drawTick = { _, _ -> },
-                                drawStopIndicator = null,
-                            )
-                        },
-                        thumb = {
-                            SliderDefaults.Thumb(
-                                modifier =
-                                    Modifier
-                                        .height(thumbHeight)
-                                        .width(thumbWidth)
-                                        .clip(CircleShape),
-                                thumbSize = DpSize(thumbWidth, thumbHeight),
-                                interactionSource = sliderInteractionSource,
-                                colors =
-                                    SliderDefaults.colors().copy(
-                                        thumbColor = Color.White,
-                                        activeTrackColor = Color.White,
-                                        inactiveTrackColor = Color.Transparent,
-                                    ),
-                                enabled = true,
-                            )
-                        },
-                    )
-                }
+                    trackColor = colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                    thumbColor = colorScheme.primary,
+                    onSliderChange = {
+                        isSliding = true
+                        sliderValue = it
+                        actions.onSliderChange(it)
+                    },
+                    onSliderChangeFinished = {
+                        isSliding = false
+                        actions.onSliderChangeFinished()
+                    },
+                    waveStyle = waveStyle,
+                    modifier = Modifier.fillMaxWidth().height(36.dp),
+                )
             }
         }
 
@@ -1196,7 +990,7 @@ private fun FullscreenLyricsControlsSection(
                 Modifier
                     .fillMaxWidth()
                     .padding(
-                        horizontal = if (nowPlayingStyle == DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE) 24.dp else 28.dp,
+                        horizontal = 24.dp,
                         vertical = 2.dp,
                     ),
             verticalAlignment = Alignment.CenterVertically,
@@ -1247,20 +1041,14 @@ private fun FullscreenLyricsControlsSection(
             Column(
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             ) {
-                if (nowPlayingStyle == DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE) {
-                    NowPlayingExpressiveTheme(state = state) {
-                        ExpressiveTransportRow(
-                            controllerState = controllerState,
-                            loading = timelineState.loading,
-                            onUIEvent = { sharedViewModel.onUIEvent(it) },
-                            showShuffleAndRepeat = true,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                        )
-                    }
-                } else {
-                    PlayerControlLayout(controllerState) {
-                        sharedViewModel.onUIEvent(it)
-                    }
+                NowPlayingExpressiveTheme(state = state) {
+                    ExpressiveTransportRow(
+                        controllerState = controllerState,
+                        loading = timelineState.loading,
+                        onUIEvent = { sharedViewModel.onUIEvent(it) },
+                        showShuffleAndRepeat = true,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))

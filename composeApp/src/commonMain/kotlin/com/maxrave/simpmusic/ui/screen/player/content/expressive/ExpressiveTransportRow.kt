@@ -66,7 +66,7 @@ private val TOGGLE_SEPARATION = 8.dp
  *   neighbours shrink proportionally (Row weight normalization).
  * - Icon swaps ride Crossfade with the fast effects spec.
  * - While [loading], a small CircularProgressIndicator replaces the play/pause icon and the
- *   press is a no-op — mirroring the spinner block in NowPlayingContentSpotify's toolbar.
+ *   press is a no-op.
  * - Prev/next respect [ControlState.isPreviousAvailable]/[ControlState.isNextAvailable] the
  *   way the Classic style does: icon at 0.4f alpha and a no-op click.
  *

@@ -373,11 +373,7 @@
     <string name="theme_mode_system">Mặc định theo hệ thống</string>
     <string name="theme_mode_dark">Tối</string>
     <string name="theme_mode_light">Sáng</string>
-    <string name="now_playing_style">Kiểu Đang phát</string>
-    <string name="now_playing_style_spotify">Cổ điển</string>
     <string name="ai_translated">Được dịch bởi AI</string>
-    <string name="lyrics_style">Kiểu lời bài hát</string>
-    <string name="lyrics_style_classic">Cổ điển</string>
     <string name="lyrics_romanization">La tinh hóa lời bài hát</string>
     <string name="lyrics_romanization_description">Hiển thị lời bài hát bằng chữ Latinh cho ngôn ngữ bạn chọn</string>
     <string name="romanization_japanese_dict_downloading">Đang tải từ điển tiếng Nhật xuống…</string>

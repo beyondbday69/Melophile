@@ -9,7 +9,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -46,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -65,12 +63,9 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
-import com.maxrave.simpmusic.extension.GradientAngle
-import com.maxrave.simpmusic.extension.GradientOffset
 import com.maxrave.simpmusic.extension.KeepScreenOn
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.hsvToColor
@@ -88,14 +83,9 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.player.FullscreenDestination
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentActions
-import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentAmbientGlow
-import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentAppleMusic
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentM3Expressive
-import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentSpotify
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentState
-import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentVinyl
 import com.maxrave.simpmusic.ui.screen.player.content.PlayerBackdropColor
-import com.maxrave.simpmusic.ui.screen.player.content.toAudioCodecLabel
 import com.maxrave.simpmusic.viewModel.LyricsProvider
 import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetUIEvent
 import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetViewModel
@@ -270,9 +260,6 @@ fun NowPlayingScreenContent(
     val lyricsOffsetMs by sharedViewModel.getLyricsOffsetMs().collectAsStateWithLifecycle(0)
     val likeStatus by sharedViewModel.likeStatus.collectAsStateWithLifecycle()
     val castState by sharedViewModel.castState.collectAsStateWithLifecycle()
-    // Apple Music style's progress-bar codec badge — see NowPlayingContentState.toAudioCodecLabel.
-    val formatState by sharedViewModel.format.collectAsStateWithLifecycle(initialValue = null)
-
     val shouldShowVideo by sharedViewModel.getVideo.collectAsStateWithLifecycle()
     val translatedVoteState by sharedViewModel.translatedVoteState.collectAsStateWithLifecycle()
     val lyricsVoteState by sharedViewModel.lyricsVoteState.collectAsStateWithLifecycle()
@@ -280,12 +267,7 @@ fun NowPlayingScreenContent(
         .isUserLoggedInFlow()
         .collectAsStateWithLifecycle(initialValue = false)
 
-    // Which Now Playing style renders the content layer (Settings → Now Playing style).
-    val nowPlayingStyle by sharedViewModel
-        .getNowPlayingStyle()
-        .collectAsStateWithLifecycle(initialValue = DataStoreManager.NOW_PLAYING_STYLE_SPOTIFY)
-
-    // Artwork Pager state — Spotify-style horizontal swipe between queue tracks.
+    // Swipe between tracks in the queue.
     // The pager wraps the Canvas + Thumbnail layers. Controller layout below stays fixed.
     val nowPlayingState by sharedViewModel.nowPlayingState.collectAsStateWithLifecycle()
     val queueDataState by sharedViewModel.getQueueDataState().collectAsStateWithLifecycle()
@@ -331,12 +313,7 @@ fun NowPlayingScreenContent(
             artworkPagerState.isScrollInProgress to isAnimatingFromPlayer
         }.collect { (scrolling, animating) ->
             isUserDraggingActive = scrolling && !animating
-            // Latched, and cleared only once a seek has been dispatched for it. settledPage can
-            // move for reasons that are NOT a swipe — the pager being composed for the first time,
-            // or re-composed after the Apple Music style spent a while on its Queue/Lyrics tab,
-            // where the pager does not exist at all and its settledPage stays frozen on the track
-            // that was playing when the user left MAIN. Without this latch, coming back from that
-            // tab replays a stale page as though it had just been swiped to.
+            // Only a user drag should turn a settled page into a playback request.
             if (isUserDraggingActive) pendingUserSwipe = true
         }
     }
@@ -384,13 +361,6 @@ fun NowPlayingScreenContent(
     // snapshotFlow on every track change, and a new flow's FIRST emission is whatever settledPage
     // happens to hold — distinctUntilChanged has no previous value to suppress it against — so a
     // STALE page was dispatched as though the user had just swiped to it.
-    //
-    // That is what broke the Apple Music queue: its pager lives inside MAIN, so while QUEUE is on
-    // screen the pager is not composed at all and settledPage still points at the previous track.
-    // Tapping a row seeked correctly, the track changed, this effect was rebuilt, and it
-    // immediately read the stale page — computeSeekAction(previous, current) == Previous — which
-    // sent the player straight back to the song that had just been playing.
-    // AppleMusicQueueView already uses rememberUpdatedState for exactly this hazard (its offset).
     val latestOrderIndex by rememberUpdatedState(currentOrderIndex)
     val latestQueueSize by rememberUpdatedState(artworkQueue.size)
     LaunchedEffect(artworkPagerState) {
@@ -398,10 +368,7 @@ fun NowPlayingScreenContent(
             .distinctUntilChanged()
             .collect { settled ->
                 if (isAnimatingFromPlayer) return@collect
-                // The seek is a response to a SWIPE, so there must have been one. This is what
-                // stops the Apple Music queue from being overruled: tapping a row seeks correctly,
-                // the track changes, and then this effect would otherwise notice the pager sitting
-                // on the old page and "correct" it right back.
+                // Ignore stale pager positions after a queue selection.
                 if (!pendingUserSwipe) return@collect
                 pendingUserSwipe = false
                 val queueSize = latestQueueSize
@@ -499,17 +466,8 @@ fun NowPlayingScreenContent(
         remember {
             Animatable(if (initialColor != Color.Black) PlayerBackdropColor else Color.Black)
         }
-    val gradientOffset by remember {
-        mutableStateOf(GradientOffset(GradientAngle.CW135))
-    }
-
-    var spotShadowColor by remember {
-        mutableStateOf(if (initialColor != Color.Black) initialColor else Color.White)
-    }
-
     LaunchedEffect(cachedTrackColor) {
         val target = cachedTrackColor ?: Color.Black
-        spotShadowColor = cachedTrackColor ?: Color.White
         val backdrop = if (cachedTrackColor == null) Color.Black else PlayerBackdropColor
         if (startColor.value == Color.Black) {
             startColor.snapTo(target)
@@ -570,17 +528,6 @@ fun NowPlayingScreenContent(
     var showHideControlLayout by rememberSaveable {
         mutableStateOf(true)
     }
-    val controlLayoutAlphaState = animateFloatAsState(
-        targetValue = if (showHideControlLayout) 1f else 0f,
-        animationSpec =
-            tween(
-                durationMillis = 500,
-                easing = LinearEasing,
-            ),
-        label = "ControlLayoutAlpha",
-    )
-    val controlLayoutAlpha: Float by controlLayoutAlphaState
-
     var showHideJob by remember {
         mutableStateOf(true)
     }
@@ -690,32 +637,21 @@ fun NowPlayingScreenContent(
             artworkPagerState = artworkPagerState,
             startColor = startColor,
             endColor = endColor,
-            spotShadowColor = spotShadowColor,
-            gradientOffset = gradientOffset,
             sliderTrackColorState = sliderTrackColorState,
             sliderValueState = sliderValueState,
             currentLyricLineIndexState = currentLyricLineIndexState,
             showControlLayout = showHideControlLayout,
-            controlLayoutAlphaState = controlLayoutAlphaState,
             showHideMiddleLayout = showHideMiddleLayout,
             shouldShowToolbar = shouldShowToolbar,
             isInPipMode = isInPipMode,
             mainScrollState = mainScrollState,
             isExpanded = isExpanded,
             dismissIcon = dismissIcon,
-            // codecs, NOT mimeType. StreamRepositoryImpl splits YouTube's
-            // `audio/webm; codecs="opus"` with a regex and stores the two halves in SEPARATE
-            // columns: mimeType keeps "audio/webm", codecs keeps "opus". Asking mimeType for the
-            // codec therefore never matched anything and the badge never rendered, on any track.
-            audioCodecLabel = formatState?.codecs.toAudioCodecLabel(),
         )
     val artworkVideoId = nowPlayingState?.songEntity?.videoId ?: nowPlayingState?.mediaItem?.mediaId
     val actions =
         NowPlayingContentActions(
             onUIEvent = { sharedViewModel.onUIEvent(it) },
-            onSeekToQueueIndex = { index ->
-                mediaPlayerHandler.playMediaItemInMediaSource(index)
-            },
             onArtworkBitmap = { sharedViewModel.setBitmap(artworkVideoId, it) },
             onSliderChange = { newValue ->
                 isSliding = true
@@ -758,18 +694,8 @@ fun NowPlayingScreenContent(
             },
             onDismiss = onDismiss,
             onToolbarVisibilityChange = { shouldShowToolbar = it },
-            onMoveQueueItem = { from, to ->
-                coroutineScope.launch {
-                    mediaPlayerHandler.swap(from, to)
-                }
-            },
-            onRemoveQueueItem = { index ->
-                mediaPlayerHandler.removeMediaItem(index)
-            },
         )
 
-    // Below `state`/`actions`: the landscape lyrics layout renders the current style's own track row
-    // and playback controls, so it takes the same contract the style content does.
     if (showFullscreenLyrics) {
         if (getPlatform() == Platform.Desktop) {
             // Desktop's Now Playing is a side panel, not a sheet, so the page opens as a Popup over
@@ -834,7 +760,6 @@ fun NowPlayingScreenContent(
                             color = startColor.value,
                             state = state,
                             actions = actions,
-                            nowPlayingStyle = nowPlayingStyle,
                             onDismiss = closePage,
                         )
                     }
@@ -847,7 +772,6 @@ fun NowPlayingScreenContent(
                 color = startColor.value,
                 state = state,
                 actions = actions,
-                nowPlayingStyle = nowPlayingStyle,
             ) {
                 showFullscreenLyrics = false
             }
@@ -947,35 +871,5 @@ fun NowPlayingScreenContent(
         )
     }
 
-    when (nowPlayingStyle) {
-        DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE ->
-            NowPlayingContentM3Expressive(
-                state = state,
-                actions = actions,
-            )
-
-        DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC ->
-            NowPlayingContentAppleMusic(
-                state = state,
-                actions = actions,
-            )
-
-        SharedViewModel.NOW_PLAYING_STYLE_VINYL ->
-            NowPlayingContentVinyl(
-                state = state,
-                actions = actions,
-            )
-
-        SharedViewModel.NOW_PLAYING_STYLE_GLOW ->
-            NowPlayingContentAmbientGlow(
-                state = state,
-                actions = actions,
-            )
-
-        else ->
-            NowPlayingContentSpotify(
-                state = state,
-                actions = actions,
-            )
-    }
+    NowPlayingContentM3Expressive(state = state, actions = actions)
 }

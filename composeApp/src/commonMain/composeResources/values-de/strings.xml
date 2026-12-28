@@ -376,11 +376,7 @@
     <string name="theme_mode_system">Systemstandard</string>
     <string name="theme_mode_dark">Dunkel</string>
     <string name="theme_mode_light">Hell</string>
-    <string name="now_playing_style">„Wiedergabe-Player“-Stil</string>
-    <string name="now_playing_style_spotify">Klassisch (Spotify-Style)</string>
     <string name="ai_translated">Von KI übersetzt</string>
-    <string name="lyrics_style">Songtext-Stil</string>
-    <string name="lyrics_style_classic">Klassisch (Spotify)</string>
     <string name="lyrics_romanization">Songtext-Romanisierung</string>
     <string name="lyrics_romanization_description">Songtexte in lateinischer Schrift für die von dir ausgewählten Sprachen anzeigen</string>
     <string name="romanization_japanese_dict_downloading">Das japanische Wörterbuch wird heruntergeladen…</string>

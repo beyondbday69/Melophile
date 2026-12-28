@@ -17,7 +17,6 @@ import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.domain.data.player.GenericCastState
 import com.maxrave.domain.mediaservice.handler.ControlState
-import com.maxrave.simpmusic.extension.GradientOffset
 import com.maxrave.simpmusic.viewModel.LyricsProvider
 import com.maxrave.simpmusic.viewModel.NowPlayingScreenData
 import com.maxrave.simpmusic.viewModel.UIEvent
@@ -37,11 +36,6 @@ internal fun restingNowPlayingAlpha(progress: Float): Float =
  * SimpMusic record itself — so the provider tag alone is NOT the condition: `simpMusicLyrics`
  * must actually be there. Either half qualifying is enough, because the dialog rates whichever
  * of the two came from SimpMusic.
- *
- * Lives on the contract the three styles share. The Apple Music style shipped its floating vote
- * button ungated — offering a rating on YouTube, LRCLIB and Spotify lyrics alike — precisely
- * because this rule existed only as an expression copy-pasted inside the other two styles, where
- * a new style had no reason to go looking for it.
  */
 internal fun NowPlayingScreenData.LyricsData?.canVote(): Boolean {
     val data = this ?: return false
@@ -64,27 +58,10 @@ private val WHITESPACE_REGEX = Regex("""\s+""")
 
 // Word-by-word lyrics carry a timestamp per word; replace each with a space
 // (not ""), then collapse — otherwise the words run together.
-// Shared by every Now Playing content style (Spotify + M3 Expressive).
 internal fun String.stripRichSyncTimestamps(): String =
     replace(RICH_SYNC_TIMESTAMP_REGEX, " ")
         .replace(WHITESPACE_REGEX, " ")
         .trim()
-
-// Codec label for the Apple Music style's progress-bar badge. Derived from the stream's
-// mimeType (e.g. `audio/webm; codecs="opus"`, `audio/mp4; codecs="mp4a.40.2"`) rather than the
-// itag, which the two YouTube audio families always encode as one of these two codecs. Returns
-// null for anything else so the badge hides instead of showing a guess.
-internal fun String?.toAudioCodecLabel(): String? {
-    // Fed NewFormatEntity.codecs — "opus", or "mp4a.40.2" for AAC. The regex that fills that
-    // column falls back to the WHOLE mimeType when it fails to match, so both shapes have to be
-    // recognised here; "aac" covers the Piped path, which reports the codec by name.
-    val codec = this ?: return null
-    return when {
-        codec.contains("opus", ignoreCase = true) -> "OPUS"
-        codec.contains("mp4a", ignoreCase = true) || codec.contains("aac", ignoreCase = true) -> "AAC"
-        else -> null
-    }
-}
 
 /**
  * Everything a Now Playing content layer reads. The shell ([com.maxrave.simpmusic.ui.screen.player.NowPlayingScreenContent])
@@ -106,27 +83,21 @@ class NowPlayingContentState(
     val artworkPagerState: PagerState,
     val startColor: Animatable<Color, AnimationVector4D>,
     val endColor: Animatable<Color, AnimationVector4D>,
-    val spotShadowColor: Color,
-    val gradientOffset: GradientOffset,
     val sliderTrackColorState: androidx.compose.runtime.State<Color>,
     val sliderValueState: androidx.compose.runtime.State<Float>,
     val currentLyricLineIndexState: androidx.compose.runtime.State<Int>,
     val showControlLayout: Boolean,
-    val controlLayoutAlphaState: androidx.compose.runtime.State<Float>,
     val showHideMiddleLayout: Boolean,
     val shouldShowToolbar: Boolean,
     val isInPipMode: Boolean,
     val mainScrollState: ScrollState,
     val isExpanded: Boolean,
     val dismissIcon: ImageVector,
-    /** Current track's audio codec ("OPUS"/"AAC"), or null while unknown — see [toAudioCodecLabel]. */
-    val audioCodecLabel: String? = null,
 ) {
     val timelineState: TimeLine get() = timelineStateState.value
     val sliderTrackColor: Color get() = sliderTrackColorState.value
     val sliderValue: Float get() = sliderValueState.value
     val currentLyricLineIndex: Int get() = currentLyricLineIndexState.value
-    val controlLayoutAlpha: Float get() = controlLayoutAlphaState.value
 }
 
 /**
@@ -136,7 +107,6 @@ class NowPlayingContentState(
 @Stable
 class NowPlayingContentActions(
     val onUIEvent: (UIEvent) -> Unit,
-    val onSeekToQueueIndex: (Int) -> Unit,
     val onArtworkBitmap: (ImageBitmap) -> Unit,
     val onSliderChange: (Float) -> Unit,
     val onSliderChangeFinished: () -> Unit,
@@ -152,8 +122,4 @@ class NowPlayingContentActions(
     val onEnterFullscreenVideo: () -> Unit,
     val onDismiss: () -> Unit,
     val onToolbarVisibilityChange: (Boolean) -> Unit,
-    /** Reorders the queue. `from`/`to` are absolute indices into [NowPlayingContentState.artworkQueue]. */
-    val onMoveQueueItem: (from: Int, to: Int) -> Unit,
-    /** Removes one queue entry. `index` is an absolute index into [NowPlayingContentState.artworkQueue]. */
-    val onRemoveQueueItem: (index: Int) -> Unit,
 )

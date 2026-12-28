@@ -368,11 +368,7 @@
     <string name="theme_mode_system">Predeterminado del sistema</string>
     <string name="theme_mode_dark">Oscuro</string>
     <string name="theme_mode_light">Claro</string>
-    <string name="now_playing_style">Estilo de Sonando Ahora</string>
-    <string name="now_playing_style_spotify">Clásico</string>
     <string name="ai_translated">Traducido con IA</string>
-    <string name="lyrics_style">Estilo de letras de canciones</string>
-    <string name="lyrics_style_classic">Clásico</string>
     <string name="lyrics_romanization">Romanización de letras</string>
     <string name="lyrics_romanization_description">Muestra las letras en abecedario latín para los idiomas que elijas</string>
     <string name="romanization_japanese_dict_downloading">Descargando el diccionario japonés…</string>

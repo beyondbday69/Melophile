@@ -58,7 +58,11 @@ import com.maxrave.simpmusic.ui.icon.Download
 import com.maxrave.simpmusic.ui.icon.KeyboardArrowDown
 import com.maxrave.simpmusic.ui.icon.Share
 import com.maxrave.simpmusic.ui.icon.SimpIcons
-import com.maxrave.simpmusic.ui.screen.player.content.applemusic.appleMusicVerticalFadeEdges
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.launch
 import multiplatform.network.cmptoast.ToastGravity
 import multiplatform.network.cmptoast.showToast
@@ -310,7 +314,7 @@ private fun ShareLyricsPicker(
     Box(modifier = modifier.fillMaxWidth()) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxWidth().appleMusicVerticalFadeEdges(topFade = 24.dp, bottomFade = 96.dp),
+            modifier = Modifier.fillMaxWidth().verticalFadeEdges(topFade = 24.dp, bottomFade = 96.dp),
             // Room for the floating pill to hover over the last lines rather than cover them.
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp),
         ) {
@@ -543,3 +547,26 @@ private fun ShareLyricsPalette(
         }
     }
 }
+
+private fun Modifier.verticalFadeEdges(
+    topFade: Dp,
+    bottomFade: Dp,
+): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val topPx = topFade.toPx().coerceAtMost(size.height / 2f)
+            val bottomPx = bottomFade.toPx().coerceAtMost(size.height / 2f)
+            val topStop = if (size.height > 0f) topPx / size.height else 0f
+            val bottomStop = if (size.height > 0f) 1f - bottomPx / size.height else 1f
+            drawRect(
+                brush =
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        topStop to Color.Black,
+                        bottomStop to Color.Black,
+                        1f to Color.Transparent,
+                    ),
+                blendMode = BlendMode.DstIn,
+            )
+        }

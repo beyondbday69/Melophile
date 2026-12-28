@@ -376,11 +376,7 @@
     <string name="theme_mode_system">Системная</string>
     <string name="theme_mode_dark">Тёмная</string>
     <string name="theme_mode_light">Светлая</string>
-    <string name="now_playing_style">Стиль окна \"Сейчас играет\"</string>
-    <string name="now_playing_style_spotify">Классический</string>
     <string name="ai_translated">ИИ перевод</string>
-    <string name="lyrics_style">Стиль текстов песен</string>
-    <string name="lyrics_style_classic">Классический</string>
     <string name="lyrics_romanization_description">Показывать текст песни латинским скриптом для выбранных языков</string>
     <string name="romanization_japanese_dict_downloading">Загрузка японского словаря…</string>
     <string name="theme_color">Цвет темы</string>

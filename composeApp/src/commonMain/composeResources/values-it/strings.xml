@@ -374,11 +374,7 @@
     <string name="theme_mode_system">Impostazioni predefinite di sistema</string>
     <string name="theme_mode_dark">Scuro</string>
     <string name="theme_mode_light">Chiaro</string>
-    <string name="now_playing_style">Stile di In riproduzione</string>
-    <string name="now_playing_style_spotify">Classico</string>
     <string name="ai_translated">Tradotto con AI</string>
-    <string name="lyrics_style">Stile testi</string>
-    <string name="lyrics_style_classic">Classico</string>
     <string name="lyrics_romanization">Romanizzazione testi</string>
     <string name="lyrics_romanization_description">Mostra i testi in caratteri latini per le lingue che scegli</string>
     <string name="romanization_japanese_dict_downloading">Download del dizionario giapponese…</string>

@@ -387,11 +387,7 @@
     <string name="theme_mode_system">Paramètres par défaut du système</string>
     <string name="theme_mode_dark">Sombre</string>
     <string name="theme_mode_light">Clair</string>
-    <string name="now_playing_style">Style « En cours de lecture »</string>
-    <string name="now_playing_style_spotify">Classique</string>
     <string name="ai_translated">Traduction par IA</string>
-    <string name="lyrics_style">Style des paroles</string>
-    <string name="lyrics_style_classic">Classique</string>
     <string name="lyrics_romanization">Transcription des paroles</string>
     <string name="lyrics_romanization_description">Afficher les paroles en caractères latins pour les langues que vous sélectionnez</string>
     <string name="romanization_japanese_dict_downloading">Téléchargement du dictionnaire japonais…</string>
