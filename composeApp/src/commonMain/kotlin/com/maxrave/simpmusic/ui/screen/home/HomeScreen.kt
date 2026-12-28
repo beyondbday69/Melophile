@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -35,7 +35,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -67,11 +66,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -90,6 +85,7 @@ import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.CenterLoadingPullToRefreshIndicator
 import com.maxrave.simpmusic.ui.component.EndOfPage
+import com.maxrave.simpmusic.ui.component.ExpressiveHomeButtonGroup
 import com.maxrave.simpmusic.ui.component.HomeItem
 import com.maxrave.simpmusic.ui.component.HomeShimmer
 import com.maxrave.simpmusic.ui.component.ListenTogetherIconButton
@@ -121,7 +117,6 @@ import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.utils.rememberPaletteNetworkLoader
 import io.ktor.http.Url
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -129,8 +124,6 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.cancel
 import simpmusic.composeapp.generated.resources.do_not_show_again
 import simpmusic.composeapp.generated.resources.go_to_log_in_page
-import simpmusic.composeapp.generated.resources.google_sans_flex_max
-import simpmusic.composeapp.generated.resources.home
 import simpmusic.composeapp.generated.resources.home_next_quick_picks
 import simpmusic.composeapp.generated.resources.home_previous_quick_picks
 import simpmusic.composeapp.generated.resources.log_in_warning
@@ -371,7 +364,12 @@ fun HomeScreen(
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
             ) {
-                HomeTopAppBar(navController)
+                HomeTopAppBar(navController, params, loading) { selected ->
+                    if (params != selected) {
+                        viewModel.setParams(selected)
+                        coroutineScope.launch { scrollState.scrollToItem(0) }
+                    }
+                }
             }
         }
         PullToRefreshBox(
@@ -427,7 +425,7 @@ fun HomeScreen(
                     val moods = mood?.sections?.let { it.getOrNull((it.size - 2).coerceAtLeast(0)) }
                     LazyColumn(
                         state = scrollState,
-                        verticalArrangement = Arrangement.spacedBy(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
                         item(key = "home_intro") {
                             Box(
@@ -437,7 +435,7 @@ fun HomeScreen(
                                     ),
                                 ),
                             ) {
-                                Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                                Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                                     HomeShortcuts(shortcuts, navController)
                                     FeaturedTracks(featured, viewModel, sharedViewModel, navController)
                                 }
@@ -456,7 +454,7 @@ fun HomeScreen(
                             }
                         }
                         itemsIndexed(newRelease, key = { index, item -> "release_${item.title}_${item.channelId}_$index" }) { _, item ->
-                            HomeItem(homeViewModel = viewModel, navController = navController, data = item, isRelease = true)
+                            HomeItem(homeViewModel = viewModel, navController = navController, data = item)
                         }
                         itemsIndexed(
                             recommendations,
@@ -479,7 +477,7 @@ fun HomeScreen(
                         }
                     }
                 } else {
-                    Box(Modifier.padding(top = 18.dp)) {
+                    Box(Modifier.padding(top = 10.dp)) {
                         HomeShimmer()
                     }
                 }
@@ -490,33 +488,26 @@ fun HomeScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeTopAppBar(navController: NavController) {
+private fun HomeTopAppBar(
+    navController: NavController,
+    selectedParam: String?,
+    loading: Boolean,
+    onSelectParam: (String?) -> Unit,
+) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(
-                    TopAppBarDefaults.windowInsets.exclude(
-                        TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Start),
-                    ),
-                )
-                .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+                .windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal))
+                .padding(end = 12.dp, top = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val maximumWeight = FontWeight(1000)
-        val headingStyle = typo().displaySmall.copy(
-            fontFamily = FontFamily(Font(Res.font.google_sans_flex_max, maximumWeight)),
-            fontWeight = maximumWeight,
-        )
-        Text(
-            text = stringResource(Res.string.home),
-            style = headingStyle,
-            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = headingStyle.fontSize),
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Clip,
-            modifier = Modifier.weight(1f, fill = false).padding(vertical = 4.dp),
+        ExpressiveHomeButtonGroup(
+            selectedParam = selectedParam,
+            isLoading = loading,
+            onSelectParam = onSelectParam,
+            scrollState = rememberScrollState(),
+            modifier = Modifier.weight(1f),
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,

@@ -1,7 +1,6 @@
 package com.maxrave.simpmusic.ui.screen.library
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,13 +13,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
@@ -48,10 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -78,6 +71,7 @@ import com.maxrave.simpmusic.ui.component.ArtistFullWidthItems
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.PlaylistFullWidthItems
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
+import com.maxrave.simpmusic.ui.component.ListenTogetherIconButton
 import com.maxrave.simpmusic.ui.component.ExpressiveLibraryButtonGroup
 import com.maxrave.simpmusic.ui.component.expressive.ExpressiveCarousel
 import com.maxrave.simpmusic.ui.component.expressive.ExpressiveCarouselItem
@@ -87,15 +81,12 @@ import com.maxrave.simpmusic.ui.component.expressive.ExpressivePlaylistCard
 import com.maxrave.simpmusic.ui.component.expressive.MaterialShapePreset
 import com.maxrave.simpmusic.ui.component.expressive.PlaylistCoverCustomizerSheet
 import com.maxrave.simpmusic.ui.component.expressive.QuickAccessGrid
-import com.maxrave.simpmusic.ui.component.expressive.expressiveSpring
-import com.maxrave.simpmusic.ui.component.expressive.pressFeedback
 import kotlin.math.absoluteValue
 import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
 import com.maxrave.simpmusic.ui.component.selection.rememberSongSelectionState
 import com.maxrave.simpmusic.ui.icon.Add
 import com.maxrave.simpmusic.ui.icon.ArrowForwardIos
-import com.maxrave.simpmusic.ui.icon.Groups
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.ListenTogetherDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.RecentlySongsDestination
@@ -105,7 +96,6 @@ import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.LocalPlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PodcastDestination
-import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.LibraryDynamicPlaylistViewModel
 import com.maxrave.simpmusic.viewModel.LibraryViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
@@ -121,8 +111,6 @@ import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.all
 import simpmusic.composeapp.generated.resources.create
-import simpmusic.composeapp.generated.resources.library
-import simpmusic.composeapp.generated.resources.listen_together
 import simpmusic.composeapp.generated.resources.playlist_name
 import simpmusic.composeapp.generated.resources.playlist_name_cannot_be_empty
 import simpmusic.composeapp.generated.resources.playlists
@@ -320,74 +308,32 @@ fun LibraryScreen(
                 )
             }
 
-            // 1. Header (minimum height 56dp, padding horizontal 16dp)
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(Res.string.library),
-                    style = typo().displaySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(vertical = 4.dp),
-                )
-
-                var isCommunityPressed by remember { mutableStateOf(false) }
-                val animatedScale by animateFloatAsState(
-                    targetValue = if (isCommunityPressed) 0.94f else 1.0f,
-                    animationSpec = expressiveSpring(),
-                    label = "commScale",
-                )
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .graphicsLayer {
-                            scaleX = animatedScale
-                            scaleY = animatedScale
+                ExpressiveLibraryButtonGroup(
+                    selectedTab = selectedTab,
+                    onSelectTab = { newIndex ->
+                        selectedTab = newIndex
+                        activeHeroIndex = 0
+                        when (newIndex) {
+                            0 -> viewModel.getRecentlyAdded()
+                            1 -> viewModel.getRecentSongs()
+                            2 -> {
+                                viewModel.getLocalPlaylist()
+                                viewModel.getYouTubePlaylist()
+                            }
                         }
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .semantics { role = Role.Button }
-                        .pressFeedback(
-                            minDurationMs = 100L,
-                            onPressedChange = { isCommunityPressed = it },
-                            onClick = { navController.navigate(ListenTogetherDestination) },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = SimpIcons.Groups,
-                        contentDescription = stringResource(Res.string.listen_together),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                ListenTogetherIconButton(
+                    onClick = { navController.navigate(ListenTogetherDestination) },
+                    isFirst = true,
+                    isLast = true,
+                )
             }
-
-            // 2. Expressive Button Group (same style as Home & Search screens)
-            Spacer(modifier = Modifier.height(10.dp))
-            ExpressiveLibraryButtonGroup(
-                selectedTab = selectedTab,
-                onSelectTab = { newIndex ->
-                    selectedTab = newIndex
-                    activeHeroIndex = 0
-                    when (newIndex) {
-                        0 -> viewModel.getRecentlyAdded()
-                        1 -> viewModel.getRecentSongs()
-                        2 -> {
-                            viewModel.getLocalPlaylist()
-                            viewModel.getYouTubePlaylist()
-                        }
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-            )
             Spacer(modifier = Modifier.height(12.dp))
 
             // 3. Quick Access Grid (2 columns 1.12 : 1, 2 rows of 76dp, gap 8dp, padding horizontal 16dp)

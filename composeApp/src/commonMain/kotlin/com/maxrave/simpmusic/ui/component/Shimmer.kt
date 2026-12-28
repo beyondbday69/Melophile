@@ -131,7 +131,7 @@ fun HomeShimmer() {
     LazyColumn(
         modifier = Modifier.padding(horizontal = 16.dp),
         userScrollEnabled = false,
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -141,7 +141,6 @@ fun HomeShimmer() {
                     else -> 2
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    HomePlaceholder(Modifier.width(150.dp).height(28.dp))
                     repeat(6 / columns) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             repeat(columns) { HomePlaceholder(Modifier.weight(1f).height(60.dp)) }
@@ -153,7 +152,21 @@ fun HomeShimmer() {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 HomePlaceholder(Modifier.width(172.dp).height(28.dp))
-                HomePlaceholder(Modifier.fillMaxWidth().height(216.dp))
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val coverWidth = homeShelfItemWidth(maxWidth + 32.dp) - 16.dp
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        userScrollEnabled = false,
+                    ) {
+                        items(8) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                HomePlaceholder(Modifier.size(coverWidth))
+                                HomePlaceholder(Modifier.width(coverWidth * 0.8f).height(16.dp))
+                                HomePlaceholder(Modifier.width(coverWidth * 0.6f).height(12.dp))
+                            }
+                        }
+                    }
+                }
             }
         }
         item { QuickPicksShimmer() }

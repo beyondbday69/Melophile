@@ -12,13 +12,10 @@ def check_home_header_buttons():
     source = HOME.read_text()
     bar = source.split("fun HomeTopAppBar(", 1)[1].split("fun QuickPicks(", 1)[0]
 
-    # Check title autoSize and single-line overflow guard
-    assert "autoSize = TextAutoSize.StepBased" in bar, "Title must use TextAutoSize.StepBased to fit on narrow screens"
-    assert "maxFontSize = headingStyle.fontSize" in bar, "Respect the Home heading size"
-    assert "maxLines = 1" in bar, "Title must be single-line to avoid vertical growth"
-    assert "softWrap = false" in bar, "Title must disable soft wrapping to enable width-overflow autosizing"
-    assert "overflow = TextOverflow.Clip" in bar, "Title must use TextOverflow.Clip so autosizer accurately checks width overflow"
-    assert "Modifier.weight(1f, fill = false)" in bar, "Leave room for all four end buttons"
+    assert "Res.string.home)" not in bar
+    assert "ExpressiveHomeButtonGroup(" in bar and "Modifier.weight(1f)" in bar
+    assert "viewModel.setParams(selected)" in source
+    assert "scrollState.scrollToItem(0)" in source
 
     # Check button group arrangement
     assert "horizontalArrangement = Arrangement.spacedBy(4.dp)" in bar, "Buttons must use 4dp gap"

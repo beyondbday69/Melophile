@@ -12,13 +12,13 @@ def check_home_header_blur():
     header = header.split("fun QuickPicks(", 1)[0]
     assert "haze" not in source.lower() and ".blur(" not in source, "Keep Home free of backdrop blur"
     assert "visible = !isHeaderScrolled || isScrollingUp" in screen
-    assert screen.index("HomeTopAppBar(navController)") < screen.index("PullToRefreshBox(")
+    assert screen.index("HomeTopAppBar(navController, params, loading)") < screen.index("PullToRefreshBox(")
     assert "WindowInsets.statusBars.only(WindowInsetsSides.Top)" in screen
     assert "animatedColor.copy(alpha = 0.45f)" in screen
     assert "HomeExpandedHeight" not in source and "headerSpace" not in source
-    assert "Arrangement.SpaceBetween" in header and "typo().displaySmall.copy(" in header
+    assert "ExpressiveHomeButtonGroup(" in header
     assert "panelHeight" not in header and "animateFloatAsState" not in header
-    assert header.count("text = stringResource(Res.string.home)") == 1
+    assert "text = stringResource(Res.string.home)" not in header
     assert all(effect not in header for effect in ("Crossfade", ".alpha(", ".scale(", "graphicsLayer"))
 
 

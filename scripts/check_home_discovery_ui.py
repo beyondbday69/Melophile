@@ -17,7 +17,11 @@ def test_discovery_order():
     positions = [feed.index(section) for section in sections]
     assert positions == sorted(positions), "Keep discovery ahead of the unbounded recommendation feed"
     assert "homeData.partition" in home and "recommendations.take(" not in feed
-    assert "isRelease = true" in feed and "if (isRelease)" in adapters
+    highlights = (UI / "screen/home/HomeHighlights.kt").read_text()
+    assert "HomeShelf {" in highlights and "ExpressiveCarousel(" not in highlights
+    assert "HomeItemSong(" in highlights and "UIEvent.PlayPause" in highlights
+    assert "onLongClick = { menu = track }" in highlights and "track.playRadio(viewModel)" in highlights
+    assert "homeShelfItemWidth" in shimmer and "Modifier.size(coverWidth)" in shimmer
     assert "if (homeListState == ListState.PAGINATION_EXHAUST)" not in feed, "Discovery must not wait for an infinite recommendation feed to end"
     assert "homeListState == ListState.PAGINATING" in feed
     assert "contents = pickShelves.flatMap { it.contents }" in home, "Do not discard repeated Quick Picks shelves"
@@ -41,7 +45,7 @@ def test_quick_picks():
     assert "fontScale" in tile and "TextOverflow.Ellipsis" in tile
     assert "contentDescription = null" in tile, "Artwork must not repeat a generic description in accessibility"
     resources = ET.parse(ROOT / "composeApp/src/commonMain/composeResources/values/strings.xml")
-    for name in ("home_previous_quick_picks", "home_next_quick_picks", "home_quick_access", "home_made_for_you"):
+    for name in ("home_previous_quick_picks", "home_next_quick_picks", "home_made_for_you"):
         assert resources.find(f"./string[@name='{name}']") is not None
 
 
@@ -53,7 +57,8 @@ def test_material_filters_and_shelves():
     assert "graphicsLayer" not in group and "appAccent" not in group, "Use native M3 states instead of custom red press animations"
     shelf = adapters.split("fun HomeItem(", 1)[1].split("fun HomeContentCard(", 1)[0]
     assert "BoxWithConstraints(" in shelf and "fillMaxWidth = true" in shelf
-    assert "contentPadding = PaddingValues(horizontal = 6.dp)" in shelf
+    assert "contentPadding = PaddingValues(horizontal = 8.dp)" in shelf
+    assert "SnapPosition.Start" in shelf and "homeShelfItemWidth(maxWidth)" in shelf
     assert "HomeContentCard(" in shelf and "navigateToMoreEndpoint" in shelf and "ArtistDestination(" in shelf
     assert "track = it.toTrack()" in shelf and "bottomSheetShow = true" in shelf
     for caption in ("let_s_start_with_a_radio", "let_s_pick_a_playlist_for_you", "what_is_best_choice_today"):

@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
+import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -124,12 +126,8 @@ fun HomeItem(
     homeViewModel: HomeViewModel = koinViewModel(),
     navController: NavController,
     data: HomeItem,
-    isRelease: Boolean = false,
 ) {
     var bottomSheetShow by remember { mutableStateOf(false) }
-
-    val lazyListState = rememberLazyListState()
-    val snapperFlingBehavior = rememberSnapFlingBehavior(SnapLayoutInfoProvider(lazyListState = lazyListState))
 
     var track by remember { mutableStateOf<Track?>(null) }
 
@@ -206,7 +204,7 @@ fun HomeItem(
                 }
                 Text(
                     text = data.title,
-                    style = typo().titleLarge.copy(fontWeight = FontWeight.ExtraBold, fontSize = 22.sp),
+                    style = typo().titleLarge.copy(fontWeight = FontWeight.ExtraBold, fontSize = 21.sp, letterSpacing = (-0.45).sp),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -221,45 +219,62 @@ fun HomeItem(
                 }
             }
         }
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val cardWidth = if (isRelease) {
-                (maxWidth * 0.58f).coerceIn(196.dp, 256.dp)
-            } else {
-                (maxWidth * 0.44f).coerceIn(152.dp, 212.dp)
-            }
-            LazyRow(
-                state = lazyListState,
-                flingBehavior = snapperFlingBehavior,
-                contentPadding = PaddingValues(horizontal = 6.dp),
-            ) {
-                items(data.contents) { temp ->
-                    if (temp != null) {
-                        Box(Modifier.width(cardWidth)) {
-                            HomeContentCard(
-                                temp = temp,
-                                navController = navController,
-                                viewModel = homeViewModel,
-                                fillMaxWidth = true,
-                                onLongClick = {
-                                    track = it.toTrack()
-                                    bottomSheetShow = true
-                                },
-                            )
-                        }
+        HomeShelf { cardWidth ->
+            items(data.contents) { temp ->
+                if (temp != null) {
+                    Box(Modifier.width(cardWidth)) {
+                        HomeContentCard(
+                            temp = temp,
+                            navController = navController,
+                            viewModel = homeViewModel,
+                            fillMaxWidth = true,
+                            onLongClick = {
+                                track = it.toTrack()
+                                bottomSheetShow = true
+                            },
+                        )
                     }
                 }
             }
         }
-        if (getPlatform() == Platform.Desktop) {
-            HorizontalScrollBar(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                scrollState = lazyListState,
-                flingBehavior = snapperFlingBehavior,
-            )
+    }
+}
+
+// Include the card's 8dp side padding. Leave part of the next cover visible at the end.
+internal fun homeShelfItemWidth(width: Dp): Dp {
+    val count = when {
+        width < 550.dp -> 2.25f
+        width < 840.dp -> 3.25f
+        width < 1100.dp -> 4.25f
+        else -> 5.25f
+    }
+    return ((width - 8.dp) / count).coerceIn(144.dp, 244.dp)
+}
+
+@Composable
+internal fun HomeShelf(content: LazyListScope.(Dp) -> Unit) {
+    val lazyListState = rememberLazyListState()
+    val snapperFlingBehavior = rememberSnapFlingBehavior(SnapLayoutInfoProvider(lazyListState = lazyListState, snapPosition = SnapPosition.Start))
+
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cardWidth = homeShelfItemWidth(maxWidth)
+        LazyRow(
+            state = lazyListState,
+            flingBehavior = snapperFlingBehavior,
+            contentPadding = PaddingValues(horizontal = 8.dp),
+        ) {
+            content(cardWidth)
         }
+    }
+    if (getPlatform() == Platform.Desktop) {
+        HorizontalScrollBar(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            scrollState = lazyListState,
+            flingBehavior = snapperFlingBehavior,
+        )
     }
 }
 
@@ -274,7 +289,7 @@ fun HomeContentCard(
     navController: NavController,
     viewModel: BaseViewModel,
     onLongClick: (Content) -> Unit,
-    // Every card fills its grid cell, as on the "More" page; Home's rows keep the fixed sizes.
+    // Home shelves and browse grids supply their own card widths.
     fillMaxWidth: Boolean = false,
 ) {
     val browseId = temp.browseId
@@ -400,6 +415,10 @@ fun NavController.navigateToMoreEndpoint(
     }
 }
 
+private fun Modifier.homeCardSpacing(fillMaxWidth: Boolean, minHeight: Dp = 230.dp): Modifier =
+    if (fillMaxWidth) padding(horizontal = 8.dp)
+    else padding(start = 10.dp, top = 10.dp, end = 10.dp, bottom = 6.dp).heightIn(min = minHeight)
+
 @Composable
 fun HomeItemContentPlaylist(
     onClick: () -> Unit,
@@ -420,17 +439,7 @@ fun HomeItemContentPlaylist(
                 onClick()
             },
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .padding(start = 10.dp, top = 10.dp, end = 10.dp, bottom = 6.dp)
-                    // One floor for every home card, so a row mixing them stays one height. 70
-                    // covers the tallest text block among them, HomeItemSong's: 69.5dp when the
-                    // text engine counts Poppins' line gap (Skia on Desktop does), 65.8dp when not.
-                    // A cell-filling card has no such row to match and its artwork is narrower than
-                    // thumbSize, so the floor would only add empty space under every tile.
-                    .then(if (fillMaxWidth) Modifier else Modifier.heightIn(min = thumbSize + 70.dp)),
-        ) {
+        Column(Modifier.homeCardSpacing(fillMaxWidth, thumbSize + 70.dp)) {
             val thumb =
                 when (data) {
                     is Content -> data.thumbnails.lastOrNull()?.url
@@ -535,7 +544,7 @@ fun HomeItemContentPlaylist(
                     (if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier.size(thumbSize))
                         .aspectRatio(1f)
                         .clip(
-                            RoundedCornerShape(16.dp),
+                            RoundedCornerShape(if (fillMaxWidth) 12.dp else 16.dp),
                         ),
             )
             Text(
@@ -557,7 +566,7 @@ fun HomeItemContentPlaylist(
                         is MonthlyRecapItem -> data.title
                         else -> ""
                     },
-                style = typo().titleSmall,
+                style = if (fillMaxWidth) typo().titleSmall.copy(fontWeight = FontWeight.Bold) else typo().titleSmall,
                 color = titleColor,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -643,17 +652,14 @@ fun HomeItemContentPlaylist(
                         }
                     },
                 style = typo().bodySmall,
+                color = if (forceDark) Color.LightGray else MaterialTheme.colorScheme.onSurfaceVariant,
                 minLines = 1,
-                maxLines = 1,
+                maxLines = if (fillMaxWidth) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier =
                     textWidth
                         .wrapContentHeight(align = Alignment.CenterVertically)
-                        .basicMarquee(
-                            initialDelayMillis = 2000,
-                            repeatDelayMillis = 2000,
-                            velocity = 25.dp,
-                        ),
+                        .then(if (fillMaxWidth) Modifier else Modifier.basicMarquee(velocity = 25.dp)),
             )
         }
     }
@@ -746,6 +752,7 @@ fun HomeItemSong(
     data: Content,
     // Fill a grid cell instead of the fixed 160dp, as Metrolist's browse grid does.
     fillMaxWidth: Boolean = false,
+    playing: Boolean = false,
 ) {
     val textWidth = if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier.width(160.dp)
     Box(
@@ -759,16 +766,11 @@ fun HomeItemSong(
                     onLongClick = onLongClick,
                 ),
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .padding(start = 10.dp, top = 10.dp, end = 10.dp, bottom = 6.dp)
-                    .heightIn(min = 230.dp),
-        ) {
+        Column(Modifier.homeCardSpacing(fillMaxWidth)) {
             val thumb =
                 data.thumbnails.lastOrNull()?.url?.let {
                     if (it.contains("w120")) {
-                        W120_REGEX.replace(it, "$1544")
+                        W120_REGEX.replace(it) { match -> match.groupValues[1] + "544" }
                     } else {
                         it
                     }
@@ -791,13 +793,13 @@ fun HomeItemSong(
                         .align(Alignment.CenterHorizontally)
                         .then(if (fillMaxWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(160.dp))
                         .clip(
-                            RoundedCornerShape(16.dp),
+                            RoundedCornerShape(if (fillMaxWidth) 12.dp else 16.dp),
                         ),
             )
             Text(
                 text = data.title,
-                style = typo().titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = if (fillMaxWidth) typo().titleSmall.copy(fontWeight = FontWeight.Bold) else typo().titleSmall,
+                color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier =
@@ -811,8 +813,7 @@ fun HomeItemSong(
                         modifier =
                             Modifier
                                 .size(20.dp)
-                                .padding(end = 4.dp)
-                                .weight(1f),
+                                .padding(end = 4.dp),
                     )
                 }
                 Text(
@@ -825,6 +826,7 @@ fun HomeItemSong(
                             data.album?.name?.takeIf { it.isNotBlank() },
                         ).joinToString(" • "),
                     style = typo().bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     minLines = 1,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -864,12 +866,7 @@ fun HomeItemVideo(
                 onLongClick = onLongClick,
             ),
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .padding(start = 10.dp, top = 10.dp, end = 10.dp, bottom = 6.dp)
-                    .heightIn(min = 230.dp),
-        ) {
+        Column(Modifier.homeCardSpacing(fillMaxWidth)) {
             val thumb = data.thumbnails.lastOrNull()?.url
             AsyncImage(
                 model =
@@ -890,12 +887,12 @@ fun HomeItemVideo(
                         .then(if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier.height(160.dp))
                         .aspectRatio(16f / 9f)
                         .clip(
-                            RoundedCornerShape(16.dp),
+                            RoundedCornerShape(if (fillMaxWidth) 12.dp else 16.dp),
                         ),
             )
             Text(
                 text = data.title,
-                style = typo().titleSmall,
+                style = if (fillMaxWidth) typo().titleSmall.copy(fontWeight = FontWeight.Bold) else typo().titleSmall,
                 color = titleColor,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -950,12 +947,7 @@ fun HomeItemArtist(
                 onClick()
             },
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .padding(start = 10.dp, top = 10.dp, end = 10.dp, bottom = 6.dp)
-                    .heightIn(min = 230.dp),
-        ) {
+        Column(Modifier.homeCardSpacing(fillMaxWidth)) {
             val thumb = data.thumbnails.lastOrNull()?.url
             AsyncImage(
                 model =
@@ -980,7 +972,7 @@ fun HomeItemArtist(
             )
             Text(
                 text = data.title,
-                style = typo().titleSmall,
+                style = if (fillMaxWidth) typo().titleSmall.copy(fontWeight = FontWeight.Bold) else typo().titleSmall,
                 color = titleColor,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the Home and Library heading styles and their bundled fonts."""
+"""Check dock-only page titles, section typography and bundled fonts."""
 import struct
 from pathlib import Path
 
@@ -19,20 +19,12 @@ def check_heading_style():
     assert "Font(Res.font.plus_jakarta_sans_extrabold, FontWeight.ExtraBold, FontStyle.Normal)" in theme
     for name in ("Home", "Library"):
         source = (UI / f"screen/{name.lower()}/{name}Screen.kt").read_text()
-        title = source.split(f"text = stringResource(Res.string.{name.lower()}),", 1)[1]
-        if name == "Home":
-            assert "val headingStyle = typo().displaySmall.copy(" in source
-            assert "val maximumWeight = FontWeight(1000)" in source
-            assert "Font(Res.font.google_sans_flex_max, maximumWeight)" in source
-            assert "fontWeight = maximumWeight" in source
-            assert title.lstrip().startswith("style = headingStyle,")
-            assert "maxFontSize = headingStyle.fontSize" in title
-            assert "TextAutoSize.StepBased" in title.split("modifier =", 1)[0]
-        else:
-            assert title.lstrip().startswith("style = typo().displaySmall,")
-            header = source.split("// 1. Header", 1)[1].split("var isCommunityPressed", 1)[0]
-            assert ".heightIn(min = 56.dp)" in header, "Allow larger font settings"
-            assert ".height(56.dp)" not in header, "A fixed header can clip the scaled title"
+        assert f"text = stringResource(Res.string.{name.lower()})," not in source
+        if name == "Library":
+            assert "ExpressiveLibraryButtonGroup(" in source
+            assert "ListenTogetherIconButton(" in source and "SongSelectionTopAppBar(" in source
+    highlights = (UI / "screen/home/HomeHighlights.kt").read_text()
+    assert "FontWeight.ExtraBold" in highlights and "HomeSectionTitle(" in highlights
 
 
 def check_font_face():
