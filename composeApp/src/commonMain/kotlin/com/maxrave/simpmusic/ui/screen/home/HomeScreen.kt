@@ -1,6 +1,5 @@
 package com.maxrave.simpmusic.ui.screen.home
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -460,7 +459,7 @@ fun HomeScreen(
                             HomeItem(homeViewModel = viewModel, navController = navController, data = item)
                         }
                         item(key = "home_pagination") {
-                            AnimatedVisibility(
+                            androidx.compose.animation.AnimatedVisibility(
                                 homeListState == ListState.PAGINATING,
                                 enter = fadeIn() + expandVertically(),
                                 exit = fadeOut() + shrinkVertically(),
