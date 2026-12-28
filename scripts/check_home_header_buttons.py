@@ -18,7 +18,7 @@ def check_home_header_buttons():
     assert "maxLines = 1" in bar, "Title must be single-line to avoid vertical growth"
     assert "softWrap = false" in bar, "Title must disable soft wrapping to enable width-overflow autosizing"
     assert "overflow = TextOverflow.Clip" in bar, "Title must use TextOverflow.Clip so autosizer accurately checks width overflow"
-    assert "Modifier.weight(1f)" in bar, "Leave room for all four end buttons"
+    assert "Modifier.weight(1f, fill = false)" in bar, "Leave room for all four end buttons"
 
     # Check button group arrangement
     assert "horizontalArrangement = Arrangement.spacedBy(4.dp)" in bar, "Buttons must use 4dp gap"

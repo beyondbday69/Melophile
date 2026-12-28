@@ -2,7 +2,6 @@ package com.maxrave.simpmusic.ui.screen.home
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -15,9 +14,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Row
@@ -42,7 +42,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -151,14 +151,6 @@ fun HomeScreen(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val scrollState = rememberLazyListState()
-    val collapseThreshold = with(LocalDensity.current) { 70.dp.roundToPx() }
-    val collapsed by remember(scrollState, collapseThreshold) {
-        derivedStateOf {
-            scrollState.firstVisibleItemIndex > 0 || scrollState.firstVisibleItemScrollOffset >= collapseThreshold
-        }
-    }
-    // Reserve the expanded height throughout the animation so the list offset stays stable.
-    val headerSpace = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + HomeExpandedHeight
     val isScrollingUp by scrollState.isScrollingUp()
     val isHeaderScrolled by remember(scrollState) {
         derivedStateOf {
@@ -368,9 +360,22 @@ fun HomeScreen(
         )
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxWidth()
+                .background(animatedColor.copy(alpha = 0.45f))
+                .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)),
+        ) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !isHeaderScrolled || isScrollingUp,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                HomeTopAppBar(navController)
+            }
+        }
         PullToRefreshBox(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
             state = pullToRefreshState,
             onRefresh = onRefresh,
             isRefreshing = isRefreshing,
@@ -378,7 +383,7 @@ fun HomeScreen(
                 CenterLoadingPullToRefreshIndicator(
                     state = pullToRefreshState,
                     isRefreshing = isRefreshing,
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = headerSpace),
+                    modifier = Modifier.align(Alignment.TopCenter),
                     maxDistance = PullToRefreshDefaults.PositionalThreshold,
                 )
             },
@@ -387,7 +392,6 @@ fun HomeScreen(
                 if (!loading) {
                     if (homeData.isEmpty()) {
                         OfflineErrorState(
-                            modifier = Modifier.padding(top = headerSpace),
                             onRetry = onRefresh,
                             onOpenDownloaded = {
                                 navController.navigate(
@@ -423,7 +427,6 @@ fun HomeScreen(
                     val moods = mood?.sections?.let { it.getOrNull((it.size - 2).coerceAtLeast(0)) }
                     LazyColumn(
                         state = scrollState,
-                        contentPadding = PaddingValues(top = headerSpace),
                         verticalArrangement = Arrangement.spacedBy(24.dp),
                     ) {
                         item(key = "home_intro") {
@@ -476,112 +479,95 @@ fun HomeScreen(
                         }
                     }
                 } else {
-                    Box(Modifier.padding(top = headerSpace + 18.dp)) {
+                    Box(Modifier.padding(top = 18.dp)) {
                         HomeShimmer()
                     }
                 }
             }
         }
-        HomeTopAppBar(navController, collapsed, animatedColor)
     }
 }
 
-private val HomeExpandedHeight = 120.dp
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeTopAppBar(navController: NavController, collapsed: Boolean, panelColor: Color) {
-    val progress by animateFloatAsState(
-        targetValue = if (collapsed) 1f else 0f,
-        animationSpec = tween(durationMillis = 250),
-        label = "Home panel collapse",
-    )
-    val panelHeight = HomeExpandedHeight - (HomeExpandedHeight - 68.dp) * progress
-    val corner = (32f - 10f * progress).dp
-    val maximumWeight = FontWeight(1000)
-    val headingStyle = typo().displaySmall.copy(
-        fontFamily = FontFamily(Font(Res.font.google_sans_flex_max, maximumWeight)),
-        fontWeight = maximumWeight,
-        fontSize = (44f - 20f * progress).sp,
-        lineHeight = (50f - 20f * progress).sp,
-    )
-    val lightPanel = panelColor.luminance() > 0.179f
-    val titleColor = if (lightPanel) Color.Black else Color.White
-    val edgeColor = lerp(panelColor, if (lightPanel) Color.White else Color.Black, 0.22f)
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = panelColor,
-        contentColor = titleColor,
-        shape = RoundedCornerShape(bottomStart = corner, bottomEnd = corner),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth()
-                .background(Brush.horizontalGradient(listOf(panelColor, edgeColor)))
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .height(panelHeight)
-                .padding(start = 18.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(Res.string.home),
-                style = headingStyle,
-                color = titleColor,
-                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = headingStyle.fontSize),
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Clip,
-                modifier = Modifier.weight(1f).padding(end = 8.dp),
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                PlaylistHeaderGroupButton(
-                    contentDescription = "Notifications",
-                    onClick = {
-                        navController.navigate(NotificationDestination)
-                    },
-                    isFirst = true,
-                    isLast = false,
-                ) {
-                    Icon(
-                        imageVector = SimpIcons.Notifications,
-                        contentDescription = null,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-                PlaylistHeaderGroupButton(
-                    contentDescription = "History",
-                    onClick = {
-                        navController.navigate(RecentlySongsDestination)
-                    },
-                    isFirst = false,
-                    isLast = false,
-                ) {
-                    Icon(
-                        imageVector = SimpIcons.History,
-                        contentDescription = null,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-                ListenTogetherIconButton(
-                    onClick = { navController.navigate(ListenTogetherDestination) },
-                    isFirst = false,
-                    isLast = false,
+fun HomeTopAppBar(navController: NavController) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(
+                    TopAppBarDefaults.windowInsets.exclude(
+                        TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Start),
+                    ),
                 )
-                PlaylistHeaderGroupButton(
-                    contentDescription = "Settings",
-                    onClick = {
-                        navController.navigate(SettingsDestination)
-                    },
-                    isFirst = false,
-                    isLast = true,
-                ) {
-                    Icon(
-                        imageVector = SimpIcons.Settings,
-                        contentDescription = null,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
+                .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val maximumWeight = FontWeight(1000)
+        val headingStyle = typo().displaySmall.copy(
+            fontFamily = FontFamily(Font(Res.font.google_sans_flex_max, maximumWeight)),
+            fontWeight = maximumWeight,
+        )
+        Text(
+            text = stringResource(Res.string.home),
+            style = headingStyle,
+            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = headingStyle.fontSize),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip,
+            modifier = Modifier.weight(1f, fill = false).padding(vertical = 4.dp),
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            PlaylistHeaderGroupButton(
+                contentDescription = "Notifications",
+                onClick = {
+                    navController.navigate(NotificationDestination)
+                },
+                isFirst = true,
+                isLast = false,
+            ) {
+                Icon(
+                    imageVector = SimpIcons.Notifications,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            PlaylistHeaderGroupButton(
+                contentDescription = "History",
+                onClick = {
+                    navController.navigate(RecentlySongsDestination)
+                },
+                isFirst = false,
+                isLast = false,
+            ) {
+                Icon(
+                    imageVector = SimpIcons.History,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            ListenTogetherIconButton(
+                onClick = { navController.navigate(ListenTogetherDestination) },
+                isFirst = false,
+                isLast = false,
+            )
+            PlaylistHeaderGroupButton(
+                contentDescription = "Settings",
+                onClick = {
+                    navController.navigate(SettingsDestination)
+                },
+                isFirst = false,
+                isLast = true,
+            ) {
+                Icon(
+                    imageVector = SimpIcons.Settings,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                )
             }
         }
     }
