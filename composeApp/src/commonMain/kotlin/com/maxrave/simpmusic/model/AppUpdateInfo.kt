@@ -4,7 +4,9 @@ data class AppUpdateInfo(
     val tagName: String,
     val releaseTime: String?,
     val body: String,
-    val downloadUrl: String? = null,
-    val fileName: String? = null,
-    val apkSize: Long? = null,
+    val downloadUrl: String,
+    val fileName: String,
+    val apkSize: Long,
+    val sha256: String,
+    val versionCode: Int,
 )

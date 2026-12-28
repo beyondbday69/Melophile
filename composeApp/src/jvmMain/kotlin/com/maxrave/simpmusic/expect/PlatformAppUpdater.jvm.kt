@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic.expect
 
+import com.maxrave.simpmusic.model.AppUpdateInfo
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.awt.Desktop
@@ -9,8 +11,7 @@ import java.net.URL
 
 actual object PlatformAppUpdater {
     actual suspend fun downloadUpdate(
-        url: String,
-        fileName: String,
+        update: AppUpdateInfo,
         onProgress: (bytesDownloaded: Long, totalBytes: Long) -> Unit,
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
@@ -19,12 +20,12 @@ actual object PlatformAppUpdater {
             if (!downloadDir.exists()) {
                 downloadDir.mkdirs()
             }
-            val destinationFile = File(downloadDir, fileName)
+            val destinationFile = File(downloadDir, update.fileName)
             if (destinationFile.exists()) {
                 destinationFile.delete()
             }
 
-            var currentUrl = url
+            var currentUrl = update.downloadUrl
             var redirectCount = 0
             var connection: HttpURLConnection
 

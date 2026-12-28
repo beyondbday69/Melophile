@@ -1,9 +1,10 @@
 package com.maxrave.simpmusic.expect
 
+import com.maxrave.simpmusic.model.AppUpdateInfo
+
 expect object PlatformAppUpdater {
     suspend fun downloadUpdate(
-        url: String,
-        fileName: String,
+        update: AppUpdateInfo,
         onProgress: (bytesDownloaded: Long, totalBytes: Long) -> Unit,
     ): Result<String>
 

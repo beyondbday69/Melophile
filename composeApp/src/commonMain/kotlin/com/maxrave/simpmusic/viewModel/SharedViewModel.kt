@@ -28,7 +28,6 @@ import com.maxrave.domain.data.model.download.DownloadProgress
 import com.maxrave.domain.data.model.intent.GenericIntent
 import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.data.model.streams.TimeLine
-import com.maxrave.domain.data.model.update.UpdateData
 import com.maxrave.domain.data.player.GenericCastState
 import com.maxrave.domain.extension.decodeHtmlEntities
 import com.maxrave.domain.extension.isSong
@@ -54,7 +53,9 @@ import com.maxrave.domain.repository.LyricsCanvasRepository
 import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.repository.StreamRepository
-import com.maxrave.domain.repository.UpdateRepository
+import com.maxrave.simpmusic.BuildKonfig
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.isActive
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.toListName
 import com.maxrave.domain.utils.toLyrics
@@ -131,7 +132,6 @@ sealed interface UpdateDownloadState {
 class SharedViewModel(
     private val dataStoreManager: DataStoreManager,
     private val streamRepository: StreamRepository,
-    private val updateRepository: UpdateRepository,
     private val songRepository: SongRepository,
     private val albumRepository: AlbumRepository,
     private val localPlaylistRepository: LocalPlaylistRepository,
@@ -143,7 +143,6 @@ class SharedViewModel(
     var isFirstLiked: Boolean = false
     var isFirstMiniplayer: Boolean = false
     var isFirstSuggestions: Boolean = false
-    var showedUpdateDialog: Boolean = false
 
     private val _isCheckingUpdate = MutableStateFlow(false)
     val isCheckingUpdate: StateFlow<Boolean> = _isCheckingUpdate
@@ -1088,95 +1087,36 @@ class SharedViewModel(
 
     fun checkForUpdate(fromUserClick: Boolean = false) {
         viewModelScope.launch {
-            _isCheckingUpdate.value = true
-            val updateChannel = dataStoreManager.updateChannel.first()
-            dataStoreManager.putString(
-                "CheckForUpdateAt",
-                System.currentTimeMillis().toString(),
-            )
-            if (fromUserClick) {
-                dataStoreManager.putString("DismissedUpdateVersion", "")
-            }
-            if (updateChannel == DataStoreManager.FDROID) {
-                updateRepository.checkForFdroidUpdate().collectLatest { response ->
-                    val data = response.data
-                    when (response) {
-                        is Resource.Success if (data != null) -> {
-                            val currentVersion = VersionManager.getVersionName().trim()
-                            val latestVersion = data.tagName.removePrefix("v").trim()
-                            if (!VersionManager.isNewerVersion(latestVersion, currentVersion)) {
-                                if (fromUserClick) {
-                                    makeToast(getString(Res.string.no_update))
-                                }
-                            } else {
-                                val dismissedVersion = dataStoreManager.getString("DismissedUpdateVersion").firstOrNull()
-                                if (fromUserClick || dismissedVersion != data.tagName) {
-                                    _updateResponse.value = null
-                                    _updateResponse.value =
-                                        AppUpdateInfo(
-                                            tagName = data.tagName,
-                                            releaseTime = data.releaseTime,
-                                            body = data.body,
-                                            downloadUrl = "https://f-droid.org/packages/com.maxrave/simpmusic/",
-                                            fileName = null,
-                                            apkSize = null,
-                                        )
-                                    showedUpdateDialog = true
-                                }
-                            }
-                        }
-
-                        else -> {
-                            log("Check for update error: ${response.message}", LogLevel.WARN)
-                            if (fromUserClick) {
-                                makeToast("${getString(Res.string.error)}: ${response.message}")
-                            }
-                        }
-                    }
-                    _isCheckingUpdate.value = false
+            if (!_isCheckingUpdate.compareAndSet(false, true)) return@launch
+            try {
+                if (!fromUserClick && !shouldCheckForUpdate()) return@launch
+                val info = appUpdateService.getLatestRelease()
+                dataStoreManager.putString("CheckForUpdateAt", System.currentTimeMillis().toString())
+                if (info.versionCode <= BuildKonfig.versionCode) {
+                    if (fromUserClick) makeToast(getString(Res.string.no_update))
+                } else if (fromUserClick || dataStoreManager.getString("DismissedUpdateVersion").firstOrNull() != info.tagName) {
+                    _updateResponse.value = info
                 }
-            } else {
-                appUpdateService.getLatestRelease().fold(
-                    onSuccess = { info ->
-                        val currentVersion = VersionManager.getVersionName().trim()
-                        val latestVersion = info.tagName.removePrefix("v").trim()
-                        if (!VersionManager.isNewerVersion(latestVersion, currentVersion)) {
-                            if (fromUserClick) {
-                                makeToast(getString(Res.string.no_update))
-                            }
-                        } else {
-                            val dismissedVersion = dataStoreManager.getString("DismissedUpdateVersion").firstOrNull()
-                            if (fromUserClick || dismissedVersion != info.tagName) {
-                                _updateResponse.value = null
-                                _updateResponse.value = info
-                                showedUpdateDialog = true
-                            }
-                        }
-                        _isCheckingUpdate.value = false
-                    },
-                    onFailure = { err ->
-                        log("Check for update error: ${err.message}", LogLevel.WARN)
-                        if (fromUserClick) {
-                            makeToast("${getString(Res.string.error)}: ${err.message ?: "Unknown error"}")
-                        }
-                        _isCheckingUpdate.value = false
-                    },
-                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (err: Exception) {
+                log("Check for update error: ${err.message}", LogLevel.WARN)
+                if (fromUserClick) makeToast("${getString(Res.string.error)}: ${err.message.orEmpty()}")
+            } finally {
+                _isCheckingUpdate.value = false
             }
         }
     }
 
     fun startDownloadUpdate(updateData: AppUpdateInfo) {
-        val downloadUrl = updateData.downloadUrl ?: return
-        val fileName = updateData.fileName ?: "SimpMusic-${updateData.tagName}.apk"
         updateDownloadJob?.cancel()
         updateDownloadJob =
-            viewModelScope.launch(Dispatchers.IO) {
-                _updateDownloadState.value = UpdateDownloadState.Downloading(0f, 0L, updateData.apkSize ?: 0L)
+            viewModelScope.launch {
+                _updateDownloadState.value = UpdateDownloadState.Downloading(0f, 0L, updateData.apkSize)
                 PlatformAppUpdater.downloadUpdate(
-                    url = downloadUrl,
-                    fileName = fileName,
+                    update = updateData,
                     onProgress = { downloaded, total ->
+                        if (!isActive) return@downloadUpdate
                         val progress = if (total > 0) downloaded.toFloat() / total.toFloat() else -1f
                         _updateDownloadState.value = UpdateDownloadState.Downloading(progress, downloaded, total)
                     },
@@ -1194,6 +1134,7 @@ class SharedViewModel(
 
     fun installUpdate(filePath: String) {
         PlatformAppUpdater.installUpdate(filePath).onFailure { err ->
+            makeToast(err.message)
             log("Install update error: ${err.message}", LogLevel.WARN)
         }
     }
@@ -1212,7 +1153,6 @@ class SharedViewModel(
         }
         cancelDownloadUpdate()
         _updateResponse.value = null
-        showedUpdateDialog = false
     }
 
     /**
@@ -2024,15 +1964,11 @@ class SharedViewModel(
         _reloadDestination.value = null
     }
 
-    fun shouldCheckForUpdate(): Boolean =
-        runBlocking {
-            if (dataStoreManager.autoCheckForUpdates.first() != TRUE) return@runBlocking false
-            val lastCheckedStr = dataStoreManager.getString("CheckForUpdateAt").firstOrNull()
-            val lastChecked = lastCheckedStr?.toLongOrNull() ?: 0L
-            val now = System.currentTimeMillis()
-            // Throttle automatic update checks on launch to at most once every 10 minutes
-            now - lastChecked > 600_000L
-        }
+    private suspend fun shouldCheckForUpdate(): Boolean {
+        if (dataStoreManager.autoCheckForUpdates.first() != TRUE) return false
+        val lastChecked = dataStoreManager.getString("CheckForUpdateAt").firstOrNull()?.toLongOrNull() ?: return true
+        return System.currentTimeMillis() - lastChecked !in 0L until 600_000L
+    }
 
     private var _downloadFileProgress = MutableStateFlow<DownloadProgress>(DownloadProgress.INIT)
     val downloadFileProgress: StateFlow<DownloadProgress> get() = _downloadFileProgress

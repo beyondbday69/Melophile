@@ -211,14 +211,12 @@ fun AppUpdateDialog(
                 // Bottom Action Buttons
                 UpdateActionRow(
                     downloadState = downloadState,
-                    response = response,
                     isDownloading = isDownloading,
                     onStartDownload = onStartDownload,
                     onCancelDownload = onCancelDownload,
                     onInstallUpdate = onInstallUpdate,
                     onRetryDownload = onRetryDownload,
                     onDismiss = onDismissRequest,
-                    onOpenUrl = onOpenUrl,
                 )
             }
         }
@@ -375,7 +373,7 @@ private fun UpdateIdleContent(
 
     val apkSizeMb =
         remember(response.apkSize) {
-            if (response.apkSize != null && response.apkSize > 0) {
+            if (response.apkSize > 0) {
                 "${response.apkSize / 1048576}.${(response.apkSize % 1048576) * 10 / 1048576} MB"
             } else {
                 null
@@ -883,21 +881,19 @@ private fun UpdateErrorContent(
             }
         }
 
-        if (response.downloadUrl != null) {
-            TextButton(
-                onClick = { onOpenUrl(response.downloadUrl) },
-            ) {
-                Icon(
-                    imageVector = SimpIcons.OpenInNew,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "Download manually from browser",
-                    style = typo().labelMedium,
-                )
-            }
+        TextButton(
+            onClick = { onOpenUrl(response.downloadUrl) },
+        ) {
+            Icon(
+                imageVector = SimpIcons.OpenInNew,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "Download manually from browser",
+                style = typo().labelMedium,
+            )
         }
     }
 }
@@ -908,14 +904,12 @@ private fun UpdateErrorContent(
 @Composable
 private fun UpdateActionRow(
     downloadState: UpdateDownloadState,
-    response: AppUpdateInfo,
     isDownloading: Boolean,
     onStartDownload: () -> Unit,
     onCancelDownload: () -> Unit,
     onInstallUpdate: (filePath: String) -> Unit,
     onRetryDownload: () -> Unit,
     onDismiss: () -> Unit,
-    onOpenUrl: (String) -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -938,13 +932,7 @@ private fun UpdateActionRow(
                 Spacer(modifier = Modifier.width(10.dp))
 
                 Button(
-                    onClick = {
-                        if (response.downloadUrl != null) {
-                            onStartDownload()
-                        } else {
-                            onOpenUrl("https://github.com/beyondbday69/SimpMusic/releases")
-                        }
-                    },
+                    onClick = onStartDownload,
                     shape = RoundedCornerShape(18.dp),
                     colors =
                         ButtonDefaults.buttonColors(

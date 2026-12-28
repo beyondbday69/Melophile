@@ -847,6 +847,7 @@ buildkonfig {
                 ?: libs.versions.version.code.get().toInt()
 
         buildConfigField(STRING, "versionName", computedVersionName)
+        buildConfigField(STRING, "apkVariant", if (isFullBuild) "full" else "foss")
         buildConfigField(INT, "versionCode", "$computedVersionCode")
 
         if (isFullBuild) {

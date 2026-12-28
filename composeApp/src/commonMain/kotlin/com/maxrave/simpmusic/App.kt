@@ -55,7 +55,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import com.maxrave.simpmusic.viewModel.UpdateDownloadState
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -145,7 +144,6 @@ import com.maxrave.simpmusic.ui.theme.desktopWindowLight
 import com.maxrave.simpmusic.ui.theme.fontFamily
 import com.maxrave.simpmusic.ui.theme.parseThemeColorHex
 import com.maxrave.simpmusic.ui.theme.typo
-import com.maxrave.simpmusic.utils.VersionManager
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.ui.component.update.AppUpdateDialog
 import org.jetbrains.compose.resources.stringResource
@@ -160,8 +158,6 @@ import simpmusic.composeapp.generated.resources.settings
 import simpmusic.composeapp.generated.resources.sleep_timer_off
 import simpmusic.composeapp.generated.resources.this_app_needs_to_access_your_notification
 import simpmusic.composeapp.generated.resources.unknown
-import simpmusic.composeapp.generated.resources.update_available
-import simpmusic.composeapp.generated.resources.update_message
 import simpmusic.composeapp.generated.resources.version_format
 import simpmusic.composeapp.generated.resources.yes
 import kotlin.time.ExperimentalTime
@@ -312,10 +308,6 @@ fun App(
         mutableStateOf(true)
     }
 
-    var shouldShowUpdateDialog by rememberSaveable {
-        mutableStateOf(false)
-    }
-
     var isScrolledToTop by rememberSaveable {
         mutableStateOf(false)
     }
@@ -328,17 +320,6 @@ fun App(
             navController = navController,
             viewModel = viewModel,
         )
-    }
-
-    LaunchedEffect(updateData, viewModel.showedUpdateDialog) {
-        val response = updateData ?: return@LaunchedEffect
-        val currentVersion = VersionManager.getVersionName().trim()
-        val latestVersion = response.tagName.removePrefix("v").trim()
-        if (viewModel.showedUpdateDialog &&
-            VersionManager.isNewerVersion(latestVersion, currentVersion)
-        ) {
-            shouldShowUpdateDialog = true
-        }
     }
 
     LaunchedEffect(navController) {
@@ -964,15 +945,13 @@ fun App(
                     )
                 }
 
-                if (shouldShowUpdateDialog) {
-                    val response = updateData ?: return@Scaffold
+                updateData?.let { response ->
                     val downloadState by viewModel.updateDownloadState.collectAsStateWithLifecycle()
 
                     AppUpdateDialog(
                         response = response,
                         downloadState = downloadState,
                         onDismissRequest = {
-                            shouldShowUpdateDialog = false
                             viewModel.dismissUpdateDialog()
                         },
                         onStartDownload = {
