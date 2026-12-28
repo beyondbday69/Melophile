@@ -200,34 +200,26 @@ private fun NowPlayingM3ExpressiveLayout(
     var infoLayoutHeightDp by rememberSaveable {
         mutableIntStateOf(0)
     }
-    var middleLayoutPaddingDp by rememberSaveable {
-        mutableIntStateOf(0)
-    }
-    val minimumPaddingDp by rememberSaveable {
-        mutableIntStateOf(
-            30,
-        )
-    }
-    LaunchedEffect(
-        topAppBarHeightDp,
-        // Unlike Classic, the M3E artwork frame CHANGES height (square ↔ 16:9 while a video
-        // plays), so the fold math must re-run when the measured middle height moves too —
-        // without this key the gap keeps the previous track's numbers and the layout drifts.
-        middleLayoutHeightDp,
-        screenInfo,
-        infoLayoutHeightDp,
-        minimumPaddingDp,
-    ) {
-        if (topAppBarHeightDp > 0 && middleLayoutHeightDp > 0 && infoLayoutHeightDp > 0 && screenInfo.hDP > 0) {
-            val result = (screenInfo.hDP - topAppBarHeightDp - middleLayoutHeightDp - infoLayoutHeightDp - minimumPaddingDp) / 2
-            middleLayoutPaddingDp =
-                if (result > minimumPaddingDp) {
-                    result
-                } else {
-                    minimumPaddingDp
-                }
+    val tabletPortrait = getPlatform() == Platform.Android &&
+        screenInfo.wDP >= 600 && screenInfo.hDP >= screenInfo.wDP
+    val artworkRatio = if (state.screenData.isVideo && state.shouldShowVideo) 16f / 9 else 1f
+    val measured = topAppBarHeightDp > 0 && infoLayoutHeightDp > 0 && screenInfo.hDP > 0
+    // Reserve the controls, bottom clearance and two 30 dp gaps before sizing a tablet cover.
+    val availableHeight = screenInfo.hDP - topAppBarHeightDp - infoLayoutHeightDp - 30
+    val artworkInset =
+        if (tabletPortrait && measured) {
+            val maxArtworkWidth = (availableHeight - 60).coerceAtLeast(160) * artworkRatio
+            ((screenInfo.wDP - maxArtworkWidth) / 2f).coerceAtLeast(20f).dp
+        } else {
+            20.dp
         }
-    }
+    val middleLayoutPaddingDp =
+        if (measured && middleLayoutHeightDp > 0) {
+            val gap = ((availableHeight - middleLayoutHeightDp) / 2).coerceAtLeast(30)
+            if (tabletPortrait && state.showHideMiddleLayout) gap.coerceAtMost(48) else gap
+        } else {
+            0
+        }
 
     // Video overlay controls (fullscreen / ±5s / subtitles) auto-hide after 3s.
     var showHideFullscreenOverlay by rememberSaveable {
@@ -273,6 +265,8 @@ private fun NowPlayingM3ExpressiveLayout(
                         page = page,
                         topAppBarHeightDp = topAppBarHeightDp,
                         middleLayoutPaddingDp = middleLayoutPaddingDp,
+                        artworkInset = artworkInset,
+                        cardAspectRatio = artworkRatio,
                         showHideFullscreenOverlay = showHideFullscreenOverlay,
                         onToggleFullscreenOverlay = {
                             showHideFullscreenOverlay = !showHideFullscreenOverlay
@@ -398,7 +392,7 @@ private fun NowPlayingM3ExpressiveLayout(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 20.dp)
+                                    .padding(horizontal = artworkInset)
                                     .onGloballyPositioned { coords ->
                                         middleLayoutHeightDp =
                                             with(localDensity) {
@@ -407,9 +401,7 @@ private fun NowPlayingM3ExpressiveLayout(
                                                     .value
                                                     .toInt()
                                             }
-                                    }.aspectRatio(
-                                        if (state.screenData.isVideo && state.shouldShowVideo) 16f / 9 else 1f,
-                                    ),
+                                    }.aspectRatio(artworkRatio),
                         )
 
                         // === 5. Inline current-lyric line, centered in the lower gap ===

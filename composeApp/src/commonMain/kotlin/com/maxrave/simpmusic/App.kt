@@ -846,61 +846,22 @@ fun App(
                         },
                     )
                     ForceDarkContent {
-                        if (isTablet) {
-                            Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer { alpha = PlayerMorphCurves.fullControlsProgress(morphProgressState.value) }
-                                    .background(Color.Black.copy(alpha = 0.55f))
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick = { isShowNowPlaylistScreen = false },
-                                    ),
-                                contentAlignment = Alignment.Center,
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    val progress = morphProgressState.value
+                                    val f = PlayerMorphCurves.fullControlsProgress(progress)
+                                    alpha = f
+                                    translationY = (1f - f) * 24.dp.toPx()
+                                    clip = true
+                                    shape = RoundedCornerShape(lerp(28f, 0f, progress.coerceIn(0f, 1f)).dp)
+                                },
+                        ) {
+                            NowPlayingScreen(
+                                navController = navController,
                             ) {
-                                Box(
-                                    Modifier
-                                        .fillMaxHeight()
-                                        .widthIn(max = 600.dp)
-                                        .graphicsLayer {
-                                            val progress = morphProgressState.value.coerceIn(0f, 1f)
-                                            val f = PlayerMorphCurves.fullControlsProgress(progress)
-                                            translationY = (1f - f) * 24.dp.toPx()
-                                            clip = true
-                                            shape = RoundedCornerShape(lerp(28f, 16f, progress).dp)
-                                        }
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                            onClick = {},
-                                        ),
-                                ) {
-                                    NowPlayingScreen(
-                                        navController = navController,
-                                    ) {
-                                        isShowNowPlaylistScreen = false
-                                    }
-                                }
-                            }
-                        } else {
-                            Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        val progress = morphProgressState.value
-                                        val f = PlayerMorphCurves.fullControlsProgress(progress)
-                                        alpha = f
-                                        translationY = (1f - f) * 24.dp.toPx()
-                                        clip = true
-                                        shape = RoundedCornerShape(lerp(28f, 0f, progress.coerceIn(0f, 1f)).dp)
-                                    },
-                            ) {
-                                NowPlayingScreen(
-                                    navController = navController,
-                                ) {
-                                    isShowNowPlaylistScreen = false
-                                }
+                                isShowNowPlaylistScreen = false
                             }
                         }
                     }

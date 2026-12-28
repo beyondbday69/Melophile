@@ -171,6 +171,8 @@ internal fun ExpressiveArtworkCardPage(
     page: Int,
     topAppBarHeightDp: Int,
     middleLayoutPaddingDp: Int,
+    artworkInset: Dp,
+    cardAspectRatio: Float,
     showHideFullscreenOverlay: Boolean,
     onToggleFullscreenOverlay: () -> Unit,
 ) {
@@ -178,10 +180,6 @@ internal fun ExpressiveArtworkCardPage(
     val pageTrack = state.artworkQueue.getOrNull(page)
     val isCurrentArtworkPage = page == state.currentOrderIndex
     val pageHasCanvas = isCurrentArtworkPage && state.screenData.canvasData != null
-    // While a video plays, the card frame itself shrinks to the video's 16:9 — no letterbox
-    // bands inside a square card. Every page shares the ratio so the pager height matches the
-    // measuring spacer in the content column (which uses the same condition).
-    val cardAspectRatio = if (state.screenData.isVideo && state.shouldShowVideo) 16f / 9 else 1f
 
     Box(
         contentAlignment = Alignment.Center,
@@ -305,7 +303,7 @@ internal fun ExpressiveArtworkCardPage(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
+                        .padding(horizontal = artworkInset)
                         .graphicsLayer {
                             alpha = if (pageHasCanvas) 0f else restingNowPlayingAlpha(morphProgress.value)
                         }
