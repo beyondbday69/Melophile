@@ -11,14 +11,17 @@ def check_home_header_blur():
     screen, header = source.split("fun HomeTopAppBar(", 1)
     header = header.split("fun QuickPicks(", 1)[0]
     assert "haze" not in source.lower() and ".blur(" not in source, "Keep Home free of backdrop blur"
-    assert "TopAppBarDefaults.exitUntilCollapsedScrollBehavior()" in screen
-    assert ".nestedScroll(appBarScroll.nestedScrollConnection)" in screen
-    assert screen.index("HomeTopAppBar(navController, appBarScroll)") < screen.index("PullToRefreshBox(")
-    assert "topAppBarHeightPx" not in screen, "The app bar already occupies layout space"
-    assert "appBarScroll.state.heightOffset = 0f" in screen, "Expand the bar on Home reselection"
-    assert "MediumFlexibleTopAppBar(" in header and "scrollBehavior = scrollBehavior" in header
-    assert "containerColor = MaterialTheme.colorScheme.surface," in header
-    assert "scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer," in header
+    assert "70.dp.roundToPx()" in screen and "firstVisibleItemScrollOffset >= collapseThreshold" in screen
+    assert "scrollState.firstVisibleItemIndex > 0" in screen
+    assert screen.index("PullToRefreshBox(") < screen.index("HomeTopAppBar(navController, collapsed)")
+    assert "contentPadding = PaddingValues(top = headerSpace)" in screen
+    assert "tween(durationMillis = 250)" in header
+    assert "Color(0xFF502B50)" in header
+    assert "RoundedCornerShape(bottomStart = corner, bottomEnd = corner)" in header
+    assert "(32f - 10f * progress).dp" in header
+    assert "(44f - 20f * progress).sp" in header
+    assert header.count("text = stringResource(Res.string.home)") == 1
+    assert all(effect not in header for effect in ("Crossfade", ".alpha(", ".scale(", "graphicsLayer"))
 
 
 if __name__ == "__main__":
