@@ -3,7 +3,6 @@ package com.maxrave.simpmusic.ui.screen.home
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -18,17 +17,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -42,7 +36,11 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MediumFlexibleTopAppBar
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -53,7 +51,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -64,15 +61,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.Shader
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -94,7 +86,6 @@ import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.extension.isScrollingUp
 import com.maxrave.simpmusic.extension.rgbFactor
-import com.maxrave.simpmusic.extension.smoothScrimBrush
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.CenterLoadingPullToRefreshIndicator
@@ -127,13 +118,6 @@ import com.maxrave.simpmusic.viewModel.HomeViewModel
 import com.maxrave.simpmusic.viewModel.ListState
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazePerformanceMode
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.HazeColorEffect
-import dev.chrisbanes.haze.blur.hazeBlur
 import com.maxrave.simpmusic.utils.rememberPaletteNetworkLoader
 import io.ktor.http.Url
 import kotlinx.coroutines.launch
@@ -167,18 +151,14 @@ fun HomeScreen(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val scrollState = rememberLazyListState()
-    val headerHazeState = rememberHazeState()
+    val appBarScroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val isScrollingUp by scrollState.isScrollingUp()
-    val isHeaderScrolled by remember(scrollState) {
+    val isHeaderScrolled by remember(scrollState, appBarScroll.state) {
         derivedStateOf {
-            scrollState.firstVisibleItemIndex != 0 || scrollState.firstVisibleItemScrollOffset != 0
+            appBarScroll.state.heightOffset < 0f ||
+                scrollState.firstVisibleItemIndex != 0 || scrollState.firstVisibleItemScrollOffset != 0
         }
     }
-    val headerBlurAlpha = animateFloatAsState(
-        targetValue = if (isHeaderScrolled) 1f else 0f,
-        animationSpec = tween(300),
-        label = "Home header blur",
-    )
     val recentLibrary by viewModel.recentLibrary.collectAsStateWithLifecycle()
     val mood by viewModel.exploreMoodItem.collectAsStateWithLifecycle()
     val homeData by viewModel.homeItemList.collectAsStateWithLifecycle()
@@ -209,35 +189,6 @@ fun HomeScreen(
         } else {
             backgroundColor
         }
-    val headerFadeHeight = 32.dp
-    val headerFadeHeightPx = with(LocalDensity.current) { headerFadeHeight.roundToPx().toFloat() }
-    val headerBlurMask = remember(headerFadeHeightPx) {
-        object : ShaderBrush() {
-            override fun createShader(size: Size): Shader {
-                val paint = Paint()
-                smoothScrimBrush(
-                    from = Color.Black,
-                    to = Color.Black.copy(alpha = 0f),
-                    startY = (size.height - headerFadeHeightPx).coerceAtLeast(0f),
-                    endY = size.height,
-                ).applyTo(size, paint, 1f)
-                return requireNotNull(paint.shader)
-            }
-        }
-    }
-    // Haze observes opacity without rebuilding the screen/style on every animation frame.
-    val headerBlurStyle = remember(pageBackground, headerBlurMask) {
-        HazeBlurStyle {
-            blurEnabled(true)
-            blurRadius(24.dp)
-            backgroundColor(pageBackground)
-            val tint = HazeColorEffect.tint(pageBackground.copy(alpha = 0.2f))
-            colorEffects(listOf(tint))
-            fallbackColorEffect(tint)
-            mask(headerBlurMask)
-            alpha(headerBlurAlpha.value)
-        }
-    }
     var topHeaderColor by remember {
         mutableStateOf(backgroundColor)
     }
@@ -269,11 +220,6 @@ fun HomeScreen(
         mutableStateOf(false)
     }
 
-    var topAppBarHeightPx by rememberSaveable {
-        mutableIntStateOf(0)
-    }
-
-
     LaunchedEffect(scrollState) {
         snapshotFlow { !isHeaderScrolled || isScrollingUp }
             .distinctUntilChanged()
@@ -292,6 +238,8 @@ fun HomeScreen(
             if (isHeaderScrolled) {
                 Logger.w("HomeScreen", "scrollState.firstVisibleItemIndex: ${scrollState.firstVisibleItemIndex}")
                 scrollState.animateScrollToItem(0)
+                appBarScroll.state.heightOffset = 0f
+                appBarScroll.state.contentOffset = 0f
                 sharedViewModel.reloadDestinationDone()
             } else {
                 Logger.w("HomeScreen", "scrollState.firstVisibleItemIndex: ${scrollState.firstVisibleItemIndex}")
@@ -418,9 +366,10 @@ fun HomeScreen(
         )
     }
 
-    Box {
+    Column(Modifier.fillMaxSize().nestedScroll(appBarScroll.nestedScrollConnection)) {
+        HomeTopAppBar(navController, appBarScroll)
         PullToRefreshBox(
-            modifier = Modifier.hazeSource(headerHazeState),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
             state = pullToRefreshState,
             onRefresh = onRefresh,
             isRefreshing = isRefreshing,
@@ -428,15 +377,7 @@ fun HomeScreen(
                 CenterLoadingPullToRefreshIndicator(
                     state = pullToRefreshState,
                     isRefreshing = isRefreshing,
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(
-                                top =
-                                    with(LocalDensity.current) {
-                                        topAppBarHeightPx.toDp()
-                                    },
-                            ),
+                    modifier = Modifier.align(Alignment.TopCenter),
                     maxDistance = PullToRefreshDefaults.PositionalThreshold,
                 )
             },
@@ -490,8 +431,7 @@ fun HomeScreen(
                                     ),
                                 ),
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                                    Spacer(Modifier.height(with(LocalDensity.current) { topAppBarHeightPx.toDp() }))
+                                Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                                     HomeShortcuts(shortcuts, navController)
                                     FeaturedTracks(featured, viewModel, sharedViewModel, navController)
                                 }
@@ -533,139 +473,94 @@ fun HomeScreen(
                         }
                     }
                 } else {
-                    Column {
-                        Spacer(
-                            Modifier.height(
-                                with(LocalDensity.current) {
-                                    topAppBarHeightPx.toDp()
-                                },
-                            ),
-                        )
+                    Box(Modifier.padding(top = 18.dp)) {
                         HomeShimmer()
                     }
                 }
             }
         }
-        // Persistent header backdrop: animate its opacity, never replace the controls or blur node.
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .hazeBlur(
-                    input = HazeInput.Sources(headerHazeState),
-                    style = headerBlurStyle,
-                    // Keep sampling fixed; changing resolution can worsen Android blur shimmer.
-                    performanceMode = HazePerformanceMode.Quality,
-                ),
-        ) {
-            Column(
-                modifier = Modifier
-                    .onGloballyPositioned { coordinates ->
-                        topAppBarHeightPx = coordinates.size.height
-                    }
-                    // The status-bar region must not shrink/fade with the title row.
-                    .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)),
-            ) {
-                AnimatedVisibility(
-                    visible = isScrollingUp,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
-                ) {
-                    HomeTopAppBar(navController)
-                }
-            }
-            // Extend the same backdrop without changing scrolling-content spacing.
-            Spacer(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(headerFadeHeight),
-            )
-        }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun HomeTopAppBar(navController: NavController) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(
-                    TopAppBarDefaults.windowInsets.exclude(
-                        TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Start),
-                    ),
-                )
-                .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val maximumWeight = FontWeight(1000)
-        val headingStyle = typo().displaySmall.copy(
-            fontFamily = FontFamily(Font(Res.font.google_sans_flex_max, maximumWeight)),
-            fontWeight = maximumWeight,
-        )
-        Text(
-            text = stringResource(Res.string.home),
-            style = headingStyle,
-            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = headingStyle.fontSize),
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Clip,
-            modifier = Modifier.weight(1f, fill = false).padding(vertical = 4.dp),
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            PlaylistHeaderGroupButton(
-                contentDescription = "Notifications",
-                onClick = {
-                    navController.navigate(NotificationDestination)
-                },
-                isFirst = true,
-                isLast = false,
-            ) {
-                Icon(
-                    imageVector = SimpIcons.Notifications,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            PlaylistHeaderGroupButton(
-                contentDescription = "History",
-                onClick = {
-                    navController.navigate(RecentlySongsDestination)
-                },
-                isFirst = false,
-                isLast = false,
-            ) {
-                Icon(
-                    imageVector = SimpIcons.History,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            ListenTogetherIconButton(
-                onClick = { navController.navigate(ListenTogetherDestination) },
-                isFirst = false,
-                isLast = false,
+private fun HomeTopAppBar(navController: NavController, scrollBehavior: TopAppBarScrollBehavior) {
+    val maximumWeight = FontWeight(1000)
+    val headingStyle = typo().displaySmall.copy(
+        fontFamily = FontFamily(Font(Res.font.google_sans_flex_max, maximumWeight)),
+        fontWeight = maximumWeight,
+    )
+    MediumFlexibleTopAppBar(
+        scrollBehavior = scrollBehavior,
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+        title = {
+            Text(
+                text = stringResource(Res.string.home),
+                style = headingStyle,
+                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = headingStyle.fontSize),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
             )
-            PlaylistHeaderGroupButton(
-                contentDescription = "Settings",
-                onClick = {
-                    navController.navigate(SettingsDestination)
-                },
-                isFirst = false,
-                isLast = true,
+        },
+        actions = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Icon(
-                    imageVector = SimpIcons.Settings,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
+                PlaylistHeaderGroupButton(
+                    contentDescription = "Notifications",
+                    onClick = {
+                        navController.navigate(NotificationDestination)
+                    },
+                    isFirst = true,
+                    isLast = false,
+                ) {
+                    Icon(
+                        imageVector = SimpIcons.Notifications,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                PlaylistHeaderGroupButton(
+                    contentDescription = "History",
+                    onClick = {
+                        navController.navigate(RecentlySongsDestination)
+                    },
+                    isFirst = false,
+                    isLast = false,
+                ) {
+                    Icon(
+                        imageVector = SimpIcons.History,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                ListenTogetherIconButton(
+                    onClick = { navController.navigate(ListenTogetherDestination) },
+                    isFirst = false,
+                    isLast = false,
                 )
+                PlaylistHeaderGroupButton(
+                    contentDescription = "Settings",
+                    onClick = {
+                        navController.navigate(SettingsDestination)
+                    },
+                    isFirst = false,
+                    isLast = true,
+                ) {
+                    Icon(
+                        imageVector = SimpIcons.Settings,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             }
-        }
-    }
+        },
+    )
 }
 
 @ExperimentalFoundationApi

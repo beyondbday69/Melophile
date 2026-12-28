@@ -10,15 +10,15 @@ LISTEN = ROOT / "composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/compo
 
 def check_home_header_buttons():
     source = HOME.read_text()
-    bar = source.split("fun HomeTopAppBar(", 1)[1].split("fun AccountLayout(", 1)[0]
+    bar = source.split("fun HomeTopAppBar(", 1)[1].split("fun QuickPicks(", 1)[0]
 
     # Check title autoSize and single-line overflow guard
     assert "autoSize = TextAutoSize.StepBased" in bar, "Title must use TextAutoSize.StepBased to fit on narrow screens"
-    assert "maxFontSize = 32.sp" in bar, "Title must retain 32sp maximum"
+    assert "maxFontSize = headingStyle.fontSize" in bar, "Respect the Home heading size"
     assert "maxLines = 1" in bar, "Title must be single-line to avoid vertical growth"
     assert "softWrap = false" in bar, "Title must disable soft wrapping to enable width-overflow autosizing"
     assert "overflow = TextOverflow.Clip" in bar, "Title must use TextOverflow.Clip so autosizer accurately checks width overflow"
-    assert "weight(1f, fill = false)" in bar, "Title must yield space to buttons on narrow screens"
+    assert "title = {" in bar and "actions = {" in bar, "Let Material size the title around actions"
 
     # Check button group arrangement
     assert "horizontalArrangement = Arrangement.spacedBy(4.dp)" in bar, "Buttons must use 4dp gap"
