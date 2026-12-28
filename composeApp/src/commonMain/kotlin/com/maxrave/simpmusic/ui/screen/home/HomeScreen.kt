@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -85,7 +84,6 @@ import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.CenterLoadingPullToRefreshIndicator
 import com.maxrave.simpmusic.ui.component.EndOfPage
-import com.maxrave.simpmusic.ui.component.ExpressiveHomeButtonGroup
 import com.maxrave.simpmusic.ui.component.HomeItem
 import com.maxrave.simpmusic.ui.component.HomeShimmer
 import com.maxrave.simpmusic.ui.component.ListenTogetherIconButton
@@ -158,7 +156,6 @@ fun HomeScreen(
     val reloadDestination by sharedViewModel.reloadDestination.collectAsStateWithLifecycle()
     val pullToRefreshState = rememberPullToRefreshState()
     var isRefreshing by remember { mutableStateOf(false) }
-    val params by viewModel.params.collectAsStateWithLifecycle()
     val homeListState by viewModel.homeListState.collectAsStateWithLifecycle()
     val continuation by viewModel.continuation.collectAsStateWithLifecycle()
 
@@ -219,7 +216,7 @@ fun HomeScreen(
 
     val onRefresh: () -> Unit = {
         isRefreshing = true
-        viewModel.getHomeItemList(params)
+        viewModel.getHomeItemList()
         Logger.w("HomeScreen", "onRefresh")
     }
     LaunchedEffect(key1 = reloadDestination) {
@@ -364,12 +361,7 @@ fun HomeScreen(
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
             ) {
-                HomeTopAppBar(navController, params, loading) { selected ->
-                    if (params != selected) {
-                        viewModel.setParams(selected)
-                        coroutineScope.launch { scrollState.scrollToItem(0) }
-                    }
-                }
+                HomeTopAppBar(navController)
             }
         }
         PullToRefreshBox(
@@ -488,12 +480,7 @@ fun HomeScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeTopAppBar(
-    navController: NavController,
-    selectedParam: String?,
-    loading: Boolean,
-    onSelectParam: (String?) -> Unit,
-) {
+private fun HomeTopAppBar(navController: NavController) {
     Row(
         modifier =
             Modifier
@@ -501,65 +488,54 @@ private fun HomeTopAppBar(
                 .windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal))
                 .padding(end = 12.dp, top = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
     ) {
-        ExpressiveHomeButtonGroup(
-            selectedParam = selectedParam,
-            isLoading = loading,
-            onSelectParam = onSelectParam,
-            scrollState = rememberScrollState(),
-            modifier = Modifier.weight(1f),
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        PlaylistHeaderGroupButton(
+            contentDescription = "Notifications",
+            onClick = {
+                navController.navigate(NotificationDestination)
+            },
+            isFirst = true,
+            isLast = false,
         ) {
-            PlaylistHeaderGroupButton(
-                contentDescription = "Notifications",
-                onClick = {
-                    navController.navigate(NotificationDestination)
-                },
-                isFirst = true,
-                isLast = false,
-            ) {
-                Icon(
-                    imageVector = SimpIcons.Notifications,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            PlaylistHeaderGroupButton(
-                contentDescription = "History",
-                onClick = {
-                    navController.navigate(RecentlySongsDestination)
-                },
-                isFirst = false,
-                isLast = false,
-            ) {
-                Icon(
-                    imageVector = SimpIcons.History,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            ListenTogetherIconButton(
-                onClick = { navController.navigate(ListenTogetherDestination) },
-                isFirst = false,
-                isLast = false,
+            Icon(
+                imageVector = SimpIcons.Notifications,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
             )
-            PlaylistHeaderGroupButton(
-                contentDescription = "Settings",
-                onClick = {
-                    navController.navigate(SettingsDestination)
-                },
-                isFirst = false,
-                isLast = true,
-            ) {
-                Icon(
-                    imageVector = SimpIcons.Settings,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+        }
+        PlaylistHeaderGroupButton(
+            contentDescription = "History",
+            onClick = {
+                navController.navigate(RecentlySongsDestination)
+            },
+            isFirst = false,
+            isLast = false,
+        ) {
+            Icon(
+                imageVector = SimpIcons.History,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        ListenTogetherIconButton(
+            onClick = { navController.navigate(ListenTogetherDestination) },
+            isFirst = false,
+            isLast = false,
+        )
+        PlaylistHeaderGroupButton(
+            contentDescription = "Settings",
+            onClick = {
+                navController.navigate(SettingsDestination)
+            },
+            isFirst = false,
+            isLast = true,
+        ) {
+            Icon(
+                imageVector = SimpIcons.Settings,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+            )
         }
     }
 }

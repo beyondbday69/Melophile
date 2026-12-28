@@ -13,12 +13,11 @@ def check_home_header_buttons():
     bar = source.split("fun HomeTopAppBar(", 1)[1].split("fun QuickPicks(", 1)[0]
 
     assert "Res.string.home)" not in bar
-    assert "ExpressiveHomeButtonGroup(" in bar and "Modifier.weight(1f)" in bar
-    assert "viewModel.setParams(selected)" in source
-    assert "scrollState.scrollToItem(0)" in source
+    assert all(token not in bar for token in ("ExpressiveHomeButtonGroup(", "FilterChip(", "TabRow(", "Modifier.weight("))
+    assert "viewModel.setParams(" not in source
 
     # Check button group arrangement
-    assert "horizontalArrangement = Arrangement.spacedBy(4.dp)" in bar, "Buttons must use 4dp gap"
+    assert "horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)" in bar, "Buttons must use 4dp gap"
     assert "RippleIconButton" not in bar, "Circular 38dp controls must be replaced"
     assert "CircleShape" not in bar, "Circular surfaces must be replaced by tonal segment buttons"
 

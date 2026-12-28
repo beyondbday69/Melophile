@@ -7,7 +7,6 @@ ROOT = Path(__file__).resolve().parents[1]
 UI = ROOT / "composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui"
 home = (UI / "screen/home/HomeScreen.kt").read_text()
 adapters = (UI / "component/AdapterItems.kt").read_text()
-filters = (UI / "component/ExpressiveHomeButtonGroup.kt").read_text()
 shimmer = (UI / "component/Shimmer.kt").read_text()
 
 
@@ -49,12 +48,7 @@ def test_quick_picks():
         assert resources.find(f"./string[@name='{name}']") is not None
 
 
-def test_material_filters_and_shelves():
-    group = filters.split("fun ExpressiveHomeButtonGroup(", 1)[1]
-    assert "FilterChip(" in group and "selected = isSelected" in group
-    assert "if (isSelected && category.param != null) null else category.param" in group
-    assert "isSelected && isLoading" in group and "CircularProgressIndicator(" in group
-    assert "graphicsLayer" not in group and "appAccent" not in group, "Use native M3 states instead of custom red press animations"
+def test_material_shelves():
     shelf = adapters.split("fun HomeItem(", 1)[1].split("fun HomeContentCard(", 1)[0]
     assert "BoxWithConstraints(" in shelf and "fillMaxWidth = true" in shelf
     assert "contentPadding = PaddingValues(horizontal = 8.dp)" in shelf
@@ -73,7 +67,7 @@ def test_loading_layout():
 
 if __name__ == "__main__":
     failed = []
-    for test in (test_discovery_order, test_quick_picks, test_material_filters_and_shelves, test_loading_layout):
+    for test in (test_discovery_order, test_quick_picks, test_material_shelves, test_loading_layout):
         try:
             test()
             print(f"PASS: {test.__name__}")

@@ -86,8 +86,6 @@ class HomeViewModel(
     private val _songEntity: MutableStateFlow<SongEntity?> = MutableStateFlow(null)
     val songEntity: StateFlow<SongEntity?> = _songEntity
 
-    private var _params: MutableStateFlow<String?> = MutableStateFlow(null)
-    val params: StateFlow<String?> = _params
 
     // For showing alert that should log in to YouTube
     private val _showLogInAlert: MutableStateFlow<Boolean> = MutableStateFlow(false)
@@ -120,7 +118,7 @@ class HomeViewModel(
                 launch {
                     dataStoreManager.location.distinctUntilChanged().collect {
                         regionCode = it
-                        getHomeItemList(params.value)
+                        getHomeItemList()
                     }
                 }
             //  refresh when language change
@@ -128,13 +126,13 @@ class HomeViewModel(
                 launch {
                     dataStoreManager.language.distinctUntilChanged().collect {
                         language = it
-                        getHomeItemList(params.value)
+                        getHomeItemList()
                     }
                 }
             val job3 =
                 launch {
                     dataStoreManager.cookie.distinctUntilChanged().collect {
-                        getHomeItemList(params.value)
+                        getHomeItemList()
                         _accountInfo.emit(
                             Pair(
                                 dataStoreManager.getString("AccountName").first(),
@@ -145,12 +143,6 @@ class HomeViewModel(
                 }
             val job4 =
                 launch {
-                    params.collectLatest {
-                        getHomeItemList(it)
-                    }
-                }
-            val job5 =
-                launch {
                     dataStoreManager
                         .cookie
                         .distinctUntilChanged()
@@ -159,11 +151,11 @@ class HomeViewModel(
                                 Logger.w(tag, "Cookie changed, refreshing home")
                                 loading.value = true
                                 delay(1000) // To wait for the cookie to be saved properly
-                                getHomeItemList(params.value)
+                                getHomeItemList()
                             }
                         }
                 }
-            val job6 =
+            val job5 =
                 launch {
                     homeItemList.collectLatest { list ->
                         _mainHomeThumbnail.value = list.firstNotNullOfOrNull { shelf ->
@@ -178,7 +170,6 @@ class HomeViewModel(
             job3.join()
             job4.join()
             job5.join()
-            job6.join()
         }
     }
 
@@ -191,7 +182,7 @@ class HomeViewModel(
         }
     }
 
-    fun getHomeItemList(params: String? = null) {
+    fun getHomeItemList() {
         loading.value = true
         _homeListState.value = ListState.LOADING
         homeJob?.cancel()
@@ -203,7 +194,7 @@ class HomeViewModel(
                 regionCode = dataStoreManager.location.first()
                 combine(
                     homeRepository.getHomeData(
-                        params,
+                        null,
                         getString(Res.string.view_count),
                         getString(Res.string.song),
                     ),
@@ -353,26 +344,8 @@ class HomeViewModel(
         }
     }
 
-    fun setParams(params: String?) {
-        _params.value = params
-    }
-
     override fun onCleared() {
         super.onCleared()
         homeJob?.cancel()
-    }
-
-    companion object {
-        // Home params
-        const val HOME_PARAMS_RELAX = "ggM8SgQIBxADSgQIBRABSgQICRABSgQIChABSgQIDRABSgQICBABSgQIBBABSgQIDhABSgQIAxABSgQIBhAB"
-        const val HOME_PARAMS_SLEEP = "ggM8SgQIBxABSgQIBRADSgQICRABSgQIChABSgQIDRABSgQICBABSgQIBBABSgQIDhABSgQIAxABSgQIBhAB"
-        const val HOME_PARAMS_ENERGIZE = "ggM8SgQIBxABSgQIBRABSgQICRADSgQIChABSgQIDRABSgQICBABSgQIBBABSgQIDhABSgQIAxABSgQIBhAB"
-        const val HOME_PARAMS_SAD = "ggM8SgQIBxABSgQIBRABSgQICRABSgQIChADSgQIDRABSgQICBABSgQIBBABSgQIDhABSgQIAxABSgQIBhAB"
-        const val HOME_PARAMS_ROMANCE = "ggM8SgQIBxABSgQIBRABSgQICRABSgQIChABSgQIDRADSgQICBABSgQIBBABSgQIDhABSgQIAxABSgQIBhAB"
-        const val HOME_PARAMS_FEEL_GOOD = "ggM8SgQIBxABSgQIBRABSgQICRABSgQIChABSgQIDRABSgQICBADSgQIBBABSgQIDhABSgQIAxABSgQIBhAB"
-        const val HOME_PARAMS_WORKOUT = "ggM8SgQIBxABSgQIBRABSgQICRABSgQIChABSgQIDRABSgQICBABSgQIBBADSgQIDhABSgQIAxABSgQIBhAB"
-        const val HOME_PARAMS_PARTY = "ggM8SgQIBxABSgQIBRABSgQICRABSgQIChABSgQIDRABSgQICBABSgQIBBABSgQIDhADSgQIAxABSgQIBhAB"
-        const val HOME_PARAMS_COMMUTE = "ggM8SgQIBxABSgQIBRABSgQICRABSgQIChABSgQIDRABSgQICBABSgQIBBABSgQIDhABSgQIAxADSgQIBhAB"
-        const val HOME_PARAMS_FOCUS = "ggM8SgQIBxABSgQIBRABSgQICRABSgQIChABSgQIDRABSgQICBABSgQIBBABSgQIDhABSgQIAxABSgQIBhAD"
     }
 }
