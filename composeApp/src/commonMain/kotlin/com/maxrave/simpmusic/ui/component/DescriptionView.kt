@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +46,7 @@ fun DescriptionView(
     modifier: Modifier = Modifier,
     text: String,
     limitLine: Int = 3,
+    expressive: Boolean = false,
     onTimeClicked: (time: String) -> Unit,
     onURLClicked: (url: String) -> Unit,
 ) {
@@ -57,7 +60,9 @@ fun DescriptionView(
 
     LaunchedEffect(layoutResult) {
         val lineCount = layoutResult?.lineCount ?: 0
-        if (lineCount < limitLine) {
+        if (expressive) {
+            shouldHideExpandButton = lineCount <= limitLine
+        } else if (lineCount < limitLine) {
             shouldHideExpandButton = true
         }
     }
@@ -71,7 +76,7 @@ fun DescriptionView(
     var currentIndex = 0
     val style =
         SpanStyle(
-            color = Color(0xFF00B0FF),
+            color = if (expressive) MaterialTheme.colorScheme.primary else Color(0xFF00B0FF),
             fontWeight = FontWeight.Normal,
         )
     val combinedRegex = Regex("${timeRegex.pattern}|${urlRegex.pattern}")
@@ -106,7 +111,7 @@ fun DescriptionView(
     }
 
     val textMeasurer = rememberTextMeasurer()
-    val textStyle = typo().bodyMedium
+    val textStyle = if (expressive) typo().bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant) else typo().bodyMedium
 
     Column(modifier) {
         // The full text is always laid out; what animates is the HEIGHT of the window onto it, in
@@ -178,15 +183,19 @@ fun DescriptionView(
         }
         Spacer(modifier = Modifier.height(8.dp))
         androidx.compose.animation.AnimatedVisibility(!shouldHideExpandButton) {
-            Text(
-                text = if (expanded) stringResource(Res.string.less) else stringResource(Res.string.more),
-                color = Color.LightGray,
-                modifier =
-                    Modifier.clickable {
-                        expanded = !expanded
-                    },
-                style = typo().labelSmall,
-            )
+            val label = if (expanded) stringResource(Res.string.less) else stringResource(Res.string.more)
+            if (expressive) {
+                FilledTonalButton(onClick = { expanded = !expanded }) {
+                    Text(label)
+                }
+            } else {
+                Text(
+                    text = label,
+                    color = Color.LightGray,
+                    modifier = Modifier.clickable { expanded = !expanded },
+                    style = typo().labelSmall,
+                )
+            }
         }
     }
 }

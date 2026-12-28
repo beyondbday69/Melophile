@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,6 +40,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -51,6 +53,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,6 +70,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -92,6 +96,8 @@ import com.maxrave.simpmusic.ui.component.lyrics.ShareLyricsSheet
 import com.maxrave.simpmusic.ui.component.lyrics.toShareLyricsLines
 import com.maxrave.simpmusic.ui.component.rememberHeartBurstState
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
+import com.maxrave.simpmusic.ui.icon.ArrowOutward
+import com.maxrave.simpmusic.ui.icon.CalendarToday
 import com.maxrave.simpmusic.ui.icon.Explicit
 import com.maxrave.simpmusic.ui.icon.Favorite
 import com.maxrave.simpmusic.ui.icon.FavoriteBorder
@@ -104,6 +110,8 @@ import com.maxrave.simpmusic.ui.icon.Share
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.Subtitles
 import com.maxrave.simpmusic.ui.icon.SubtitlesOff
+import com.maxrave.simpmusic.ui.icon.ThumbDown
+import com.maxrave.simpmusic.ui.icon.ThumbUp
 import com.maxrave.simpmusic.ui.icon.ThumbsUpDown
 import com.maxrave.simpmusic.ui.theme.blackMoreOverlay
 import com.maxrave.simpmusic.ui.theme.overlay
@@ -117,7 +125,6 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.description
 import simpmusic.composeapp.generated.resources.like
-import simpmusic.composeapp.generated.resources.like_and_dislike
 import simpmusic.composeapp.generated.resources.line_synced
 import simpmusic.composeapp.generated.resources.lyrics
 import simpmusic.composeapp.generated.resources.lyrics_provider_betterlyrics
@@ -125,7 +132,9 @@ import simpmusic.composeapp.generated.resources.lyrics_provider_lrc
 import simpmusic.composeapp.generated.resources.lyrics_provider_simpmusic
 import simpmusic.composeapp.generated.resources.lyrics_provider_youtube
 import simpmusic.composeapp.generated.resources.offline_mode
+import simpmusic.composeapp.generated.resources.player_dislikes
 import simpmusic.composeapp.generated.resources.player_explicit
+import simpmusic.composeapp.generated.resources.player_likes
 import simpmusic.composeapp.generated.resources.player_pause
 import simpmusic.composeapp.generated.resources.player_play
 import simpmusic.composeapp.generated.resources.published_at
@@ -555,7 +564,6 @@ internal fun ExpressiveBelowTheFold(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val localDensity = LocalDensity.current
-    val uriHandler = LocalUriHandler.current
     var showShareLyricsSheet by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = 20.dp)) {
         // Lyrics card
@@ -704,150 +712,8 @@ internal fun ExpressiveBelowTheFold(
             }
         }
         Spacer(modifier = Modifier.height(10.dp))
-        // Artist card
         AnimatedVisibility(visible = state.screenData.songInfoData != null) {
-            Surface(
-                onClick = {
-                    actions.onNavigateToArtist()
-                },
-                shape = ExpressiveCardShape,
-                color = colorScheme.surfaceContainer,
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    // Artwork occupies the top of the card; only the section label sits on
-                    // top of it. Name and subscriber count live below on the card surface.
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .height(250.dp),
-                    ) {
-                        val thumb = state.screenData.songInfoData?.authorThumbnail
-                        AsyncImage(
-                            model =
-                                ImageRequest
-                                    .Builder(LocalPlatformContext.current)
-                                    .data(thumb)
-                                    .diskCachePolicy(CachePolicy.ENABLED)
-                                    .diskCacheKey(thumb)
-                                    
-                                    .build(),
-                            placeholder = rememberHolderPainter(isVideo = true),
-                            error = rememberHolderPainter(isVideo = true),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                        // Scrim behind the label — artist photos are often bright at the top.
-                        Box(
-                            modifier =
-                                Modifier
-                                    .matchParentSize()
-                                    .background(
-                                        smoothScrimBrush(
-                                            from = Color.Black.copy(alpha = 0.6f),
-                                            to = Color.Black.copy(alpha = 0f),
-                                            endFraction = 0.4f,
-                                        ),
-                                    ),
-                        )
-                        Text(
-                            text = stringResource(Res.string.artists),
-                            style = typo().labelMedium,
-                            // Over the photo scrim, not on a semantic surface.
-                            color = Color.White,
-                            modifier =
-                                Modifier
-                                    .align(Alignment.TopStart)
-                                    .padding(15.dp),
-                        )
-                    }
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 15.dp, vertical = 12.dp),
-                    ) {
-                        Text(
-                            text = state.screenData.songInfoData?.author ?: "",
-                            style = typo().titleMedium,
-                            color = Color.White,
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = state.screenData.songInfoData?.subscribers ?: "",
-                            style = typo().bodySmall,
-                            color = Color.White.copy(alpha = 0.7f),
-                        )
-                    }
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        // Description card
-        AnimatedVisibility(visible = state.screenData.songInfoData != null) {
-            Surface(
-                shape = ExpressiveCardShape,
-                color = colorScheme.surfaceContainer,
-            ) {
-                Column(
-                    Modifier
-                        .padding(15.dp)
-                        .fillMaxWidth(),
-                ) {
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Text(
-                        text = stringResource(Res.string.published_at, state.screenData.songInfoData?.uploadDate ?: ""),
-                        style = typo().labelSmall,
-                        color = Color.White,
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text =
-                            stringResource(
-                                Res.string.view_count,
-                                "%,d".format(state.screenData.songInfoData?.viewCount),
-                            ),
-                        style = typo().labelMedium,
-                        color = Color.White,
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text =
-                            stringResource(
-                                Res.string.like_and_dislike,
-                                state.screenData.songInfoData?.like ?: 0,
-                                state.screenData.songInfoData?.dislike ?: 0,
-                            ),
-                        style = typo().bodyMedium,
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = stringResource(Res.string.description),
-                        style = typo().labelSmall,
-                        color = Color.White,
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    DescriptionView(
-                        text = state.screenData.songInfoData?.description ?: "",
-                        onTimeClicked = { raw ->
-                            val timestamp = parseTimestampToMilliseconds(raw)
-                            if (timestamp != 0.0 && timestamp < state.timelineState.total) {
-                                actions.onUIEvent(
-                                    UIEvent.UpdateProgress(
-                                        ((timestamp * 100) / state.timelineState.total).toFloat(),
-                                    ),
-                                )
-                            }
-                        },
-                        onURLClicked = { url ->
-                            uriHandler.openUri(
-                                url,
-                            )
-                        },
-                    )
-                }
-            }
+            PlayerInfoCards(state, actions)
         }
         Spacer(modifier = Modifier.height(10.dp))
         Spacer(
@@ -869,6 +735,152 @@ internal fun ExpressiveBelowTheFold(
                 initialLineIndex = state.currentLyricLineIndex,
                 onDismiss = { showShareLyricsSheet = false },
             )
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun PlayerInfoCards(state: NowPlayingContentState, actions: NowPlayingContentActions) {
+    val info = state.screenData.songInfoData ?: return
+    val colors = MaterialTheme.colorScheme
+    val uriHandler = LocalUriHandler.current
+    val details = !info.description.isNullOrBlank() || !info.uploadDate.isNullOrBlank() ||
+        info.viewCount != null || info.like != null || info.dislike != null
+    val seam = if (details) 8.dp else 28.dp
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Surface(
+            onClick = { actions.onNavigateToArtist() },
+            shape = RoundedCornerShape(28.dp, 28.dp, seam, seam),
+            color = colors.surfaceContainerHigh,
+        ) {
+            Column {
+                info.authorThumbnail?.takeIf { it.isNotBlank() }?.let { thumb ->
+                    Box(Modifier.fillMaxWidth().height(250.dp)) {
+                        AsyncImage(
+                            model = thumb,
+                            placeholder = rememberHolderPainter(isVideo = true),
+                            error = rememberHolderPainter(isVideo = true),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        Surface(
+                            modifier = Modifier.padding(14.dp),
+                            shape = CircleShape,
+                            color = colors.secondaryContainer,
+                            contentColor = colors.onSecondaryContainer,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.artists),
+                                style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                            )
+                        }
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            text = info.author?.takeIf { it.isNotBlank() } ?: state.screenData.artistName,
+                            style = typo().titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onSurface,
+                        )
+                        info.subscribers?.takeIf { it.isNotBlank() }?.let {
+                            Text(it, style = typo().bodyMedium, color = colors.onSurfaceVariant)
+                        }
+                    }
+                    Box(
+                        modifier = Modifier.size(44.dp).background(colors.primaryContainer, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(SimpIcons.ArrowOutward, contentDescription = null, tint = colors.onPrimaryContainer)
+                    }
+                }
+            }
+        }
+        if (details) {
+            Surface(
+                shape = RoundedCornerShape(8.dp, 8.dp, 28.dp, 28.dp),
+                color = colors.surfaceContainer,
+            ) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    info.viewCount?.let {
+                        Text(
+                            text = stringResource(Res.string.view_count, "%,d".format(it)),
+                            style = typo().titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onSurface,
+                        )
+                    }
+                    info.uploadDate?.takeIf { it.isNotBlank() }?.let {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(SimpIcons.CalendarToday, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
+                            Text(stringResource(Res.string.published_at, it), style = typo().bodyMedium, color = colors.onSurfaceVariant)
+                        }
+                    }
+                    if (info.like != null || info.dislike != null) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            info.like?.let { ReactionCount(it, positive = true) }
+                            info.dislike?.let { ReactionCount(it, positive = false) }
+                        }
+                    }
+                    info.description?.takeIf { it.isNotBlank() }?.let { description ->
+                        HorizontalDivider(color = colors.outlineVariant)
+                        Text(
+                            text = stringResource(Res.string.description),
+                            style = typo().titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onSurface,
+                        )
+                        key(info.videoId, description) {
+                            DescriptionView(
+                                text = description.trim(),
+                                expressive = true,
+                                onTimeClicked = { raw ->
+                                    val timestamp = parseTimestampToMilliseconds(raw)
+                                    val duration = state.timelineState.total
+                                    if (timestamp >= 0.0 && timestamp < duration) {
+                                        actions.onUIEvent(UIEvent.UpdateProgress(((timestamp * 100) / duration).toFloat()))
+                                    }
+                                },
+                                onURLClicked = { uriHandler.openUri(it) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReactionCount(count: Int, positive: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = CircleShape,
+        color = if (positive) colors.secondaryContainer else colors.surfaceContainerHighest,
+        contentColor = if (positive) colors.onSecondaryContainer else colors.onSurfaceVariant,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Icon(
+                imageVector = if (positive) SimpIcons.ThumbUp else SimpIcons.ThumbDown,
+                contentDescription = stringResource(if (positive) Res.string.player_likes else Res.string.player_dislikes),
+                modifier = Modifier.size(17.dp),
+            )
+            Text("%,d".format(count), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

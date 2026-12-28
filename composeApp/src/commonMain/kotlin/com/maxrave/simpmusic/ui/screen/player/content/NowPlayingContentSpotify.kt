@@ -90,7 +90,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -114,11 +113,9 @@ import com.maxrave.simpmusic.extension.formatDuration
 import com.maxrave.simpmusic.extension.getColorFromPalette
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.isElementVisible
-import com.maxrave.simpmusic.extension.parseTimestampToMilliseconds
 import com.maxrave.simpmusic.extension.smoothScrimBrush
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.AIBadge
-import com.maxrave.simpmusic.ui.component.DescriptionView
 import com.maxrave.simpmusic.ui.component.HeartCheckBox
 import com.maxrave.simpmusic.ui.component.LyricsView
 import com.maxrave.simpmusic.ui.component.PlayerControlLayout
@@ -155,8 +152,6 @@ import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.crossfading
-import simpmusic.composeapp.generated.resources.description
-import simpmusic.composeapp.generated.resources.like_and_dislike
 import simpmusic.composeapp.generated.resources.line_synced
 import simpmusic.composeapp.generated.resources.lyrics
 import simpmusic.composeapp.generated.resources.lyrics_provider_betterlyrics
@@ -166,14 +161,12 @@ import simpmusic.composeapp.generated.resources.lyrics_provider_youtube
 import simpmusic.composeapp.generated.resources.now_playing_upper
 import simpmusic.composeapp.generated.resources.offline_mode
 import simpmusic.composeapp.generated.resources.playing_on_device
-import simpmusic.composeapp.generated.resources.published_at
 import simpmusic.composeapp.generated.resources.rate_lyrics
 import simpmusic.composeapp.generated.resources.rich_synced
 import simpmusic.composeapp.generated.resources.share_lyrics
 import simpmusic.composeapp.generated.resources.show
 import simpmusic.composeapp.generated.resources.spotify_lyrics_provider
 import simpmusic.composeapp.generated.resources.unsynced
-import simpmusic.composeapp.generated.resources.view_count
 
 // stripRichSyncTimestamps() lives in NowPlayingContentState.kt (same package) so both
 // content styles share one copy.
@@ -192,7 +185,6 @@ fun NowPlayingContentSpotify(
     val screenInfo = getScreenSizeInfo()
 
     val localDensity = LocalDensity.current
-    val uriHandler = LocalUriHandler.current
 
     val isRepeatOne = state.controllerState.repeatState is RepeatState.One
 
@@ -1355,160 +1347,7 @@ fun NowPlayingContentSpotify(
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                         AnimatedVisibility(visible = state.screenData.songInfoData != null) {
-                            Card(
-                                onClick = {
-                                    actions.onNavigateToArtist()
-                                },
-                                shape = RoundedCornerShape(8.dp),
-                                colors =
-                                    CardDefaults.elevatedCardColors().copy(
-                                        containerColor = Color(0xFF212121),
-                                    ),
-                            ) {
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    // Artwork occupies the top of the card; only the section
-                                    // label sits on top of it. Name and subscriber count moved
-                                    // below onto the solid card surface so they stay readable
-                                    // regardless of how bright the artist photo is.
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .height(250.dp),
-                                    ) {
-                                        val thumb = state.screenData.songInfoData?.authorThumbnail
-                                        AsyncImage(
-                                            model =
-                                                ImageRequest
-                                                    .Builder(LocalPlatformContext.current)
-                                                    .data(thumb)
-                                                    .diskCachePolicy(CachePolicy.ENABLED)
-                                                    .diskCacheKey(thumb)
-                                                    
-                                                    .build(),
-                                            placeholder = rememberHolderPainter(isVideo = true),
-                                            error = rememberHolderPainter(isVideo = true),
-                                            contentDescription = null,
-                                            contentScale = ContentScale.Crop,
-                                            // No explicit clip: the Card already clips to
-                                            // its 8.dp shape, so only the card's top corners round
-                                            // and the image meets the panel below flush.
-                                            modifier = Modifier.fillMaxSize(),
-                                        )
-                                        // Scrim behind the label: artist photos are often bright
-                                        // at the top, which swallowed the white text.
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .matchParentSize()
-                                                    .background(
-                                                        smoothScrimBrush(
-                                                            from = Color.Black.copy(alpha = 0.6f),
-                                                            to = Color.Black.copy(alpha = 0f),
-                                                            endFraction = 0.4f,
-                                                        ),
-                                                    ),
-                                        )
-                                        Text(
-                                            text = stringResource(Res.string.artists),
-                                            style = typo().labelMedium,
-                                            color = Color.White,
-                                            modifier =
-                                                Modifier
-                                                    .align(Alignment.TopStart)
-                                                    .padding(15.dp),
-                                        )
-                                    }
-                                    Column(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 15.dp, vertical = 12.dp),
-                                    ) {
-                                        Text(
-                                            text = state.screenData.songInfoData?.author ?: "",
-                                            style = typo().titleMedium,
-                                            color = Color.White,
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = state.screenData.songInfoData?.subscribers ?: "",
-                                            style = typo().bodySmall,
-                                            color = Color.White.copy(alpha = 0.7f),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        AnimatedVisibility(visible = state.screenData.songInfoData != null) {
-                            Card(
-                                onClick = {},
-                                shape = RoundedCornerShape(8.dp),
-                                colors =
-                                    CardDefaults.elevatedCardColors().copy(
-                                        containerColor = state.startColor.value,
-                                    ),
-                            ) {
-                                Column(
-                                    Modifier
-                                        .padding(15.dp)
-                                        .fillMaxWidth(),
-                                ) {
-                                    Spacer(modifier = Modifier.height(5.dp))
-                                    Text(
-                                        text = stringResource(Res.string.published_at, state.screenData.songInfoData?.uploadDate ?: ""),
-                                        style = typo().labelSmall,
-                                        color = Color.White,
-                                    )
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    Text(
-                                        text =
-                                            stringResource(
-                                                Res.string.view_count,
-                                                "%,d".format(state.screenData.songInfoData?.viewCount),
-                                            ),
-                                        style = typo().labelMedium,
-                                        color = Color.White,
-                                    )
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    Text(
-                                        text =
-                                            stringResource(
-                                                Res.string.like_and_dislike,
-                                                state.screenData.songInfoData?.like ?: 0,
-                                                state.screenData.songInfoData?.dislike ?: 0,
-                                            ),
-                                        style = typo().bodyMedium,
-                                    )
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    Text(
-                                        text = stringResource(Res.string.description),
-                                        style = typo().labelSmall,
-                                        color = Color.White,
-                                    )
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    DescriptionView(
-                                        text = state.screenData.songInfoData?.description ?: "",
-                                        onTimeClicked = { raw ->
-                                            val timestamp = parseTimestampToMilliseconds(raw)
-                                            if (timestamp != 0.0 && timestamp < state.timelineState.total) {
-                                                actions.onUIEvent(
-                                                    UIEvent.UpdateProgress(
-                                                        ((timestamp * 100) / state.timelineState.total).toFloat(),
-                                                    ),
-                                                )
-                                            }
-                                        },
-                                        onURLClicked = { url ->
-                                            uriHandler.openUri(
-                                                url,
-                                            )
-                                        },
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(5.dp))
+                            PlayerInfoCards(state, actions)
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                         Spacer(
