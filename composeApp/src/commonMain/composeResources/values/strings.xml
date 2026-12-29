@@ -64,6 +64,9 @@
     <string name="home_made_for_you">Made for you</string>
     <string name="popular">Popular</string>
     <string name="error">Error</string>
+    <string name="artist_back">Back</string>
+    <string name="show_artist_photo">Show artist photo</string>
+    <string name="show_artist_video">Show artist video</string>
     <string name="follow">Follow</string>
     <string name="retry">Retry</string>
     <string name="removed_download">Removed download</string>

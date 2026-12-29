@@ -7,43 +7,41 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,24 +59,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
-import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import com.kyant.backdrop.highlight.Highlight
+import com.materialkolor.rememberDynamicColorScheme
 import com.maxrave.common.Config
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.home.Content
@@ -89,30 +88,22 @@ import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.simpmusic.expect.shareUrl
 import com.maxrave.simpmusic.expect.ui.MediaPlayerView
-import com.maxrave.simpmusic.ui.component.CastSlot
-import com.maxrave.simpmusic.expect.ui.layerBackdrop
-import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.expect.ui.toImageBitmap
-import com.maxrave.simpmusic.extension.artworkScrimBrush
 import com.maxrave.simpmusic.extension.getColorFromPalette
-import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.getStringBlocking
-import com.maxrave.simpmusic.extension.rgbFactor
-import com.maxrave.simpmusic.extension.toImmersiveBackground
 import com.maxrave.simpmusic.extension.toSquareThumbnailUrl
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
+import com.maxrave.simpmusic.ui.component.CastSlot
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
-import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.component.DescriptionView
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.HomeItemArtist
 import com.maxrave.simpmusic.ui.component.HomeItemContentPlaylist
 import com.maxrave.simpmusic.ui.component.HomeItemVideo
-import com.maxrave.simpmusic.ui.component.LiquidGlassIconButton
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
 import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderGroupButton
-import com.maxrave.simpmusic.ui.component.liquidGlass
+import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionState
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
@@ -132,14 +123,13 @@ import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.MoreAlbumsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
+import com.maxrave.simpmusic.ui.theme.artworkPaletteStyle
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.ArtistScreenState
 import com.maxrave.simpmusic.viewModel.ArtistViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.SongSelectionViewModel
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.runBlocking
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -147,10 +137,13 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.albums
+import simpmusic.composeapp.generated.resources.artist_back
 import simpmusic.composeapp.generated.resources.baseline_favorite_24
 import simpmusic.composeapp.generated.resources.description
 import simpmusic.composeapp.generated.resources.error
 import simpmusic.composeapp.generated.resources.featured_inArtist
+import simpmusic.composeapp.generated.resources.follow
+import simpmusic.composeapp.generated.resources.followed
 import simpmusic.composeapp.generated.resources.liked_songs
 import simpmusic.composeapp.generated.resources.liked_songs_by
 import simpmusic.composeapp.generated.resources.liked_songs_count
@@ -159,7 +152,10 @@ import simpmusic.composeapp.generated.resources.no_description
 import simpmusic.composeapp.generated.resources.popular
 import simpmusic.composeapp.generated.resources.radio
 import simpmusic.composeapp.generated.resources.related_artists
+import simpmusic.composeapp.generated.resources.retry
 import simpmusic.composeapp.generated.resources.share
+import simpmusic.composeapp.generated.resources.show_artist_photo
+import simpmusic.composeapp.generated.resources.show_artist_video
 import simpmusic.composeapp.generated.resources.shuffle
 import simpmusic.composeapp.generated.resources.singles
 import simpmusic.composeapp.generated.resources.unknown
@@ -206,40 +202,30 @@ fun ArtistScreen(
         }
     }
 
-    // Apple Music-inspired immersive treatment. The header adapts to the window's aspect ratio
-    // alone, not to the platform: a portrait window keeps the square artwork frame, a landscape
-    // one (including every desktop window) uses a half-viewport-tall frame instead.
-    val screenInfo = getScreenSizeInfo()
-    val isPortrait = screenInfo.wDP < screenInfo.hDP
-
-    // Palette extraction from the artist artwork (portrait Apple-style only).
+    val currentImageUrl = (artistScreenState as? ArtistScreenState.Success)?.data?.imageUrl?.toSquareThumbnailUrl()
     val paletteState = com.kmpalette.rememberPaletteState()
-    var bitmap by remember { mutableStateOf<ImageBitmap?>(null) }
-    var paletteGeneratedFor by remember { mutableStateOf<String?>(null) }
-    val currentImageUrl = (artistScreenState as? ArtistScreenState.Success)?.data?.imageUrl
-
+    var bitmap by remember(currentImageUrl) { mutableStateOf<ImageBitmap?>(null) }
+    var artworkSeed by remember(currentImageUrl) { mutableStateOf<Color?>(null) }
     LaunchedEffect(bitmap) {
-        val bm = bitmap
-        if (bm != null && currentImageUrl != null && paletteGeneratedFor != currentImageUrl) {
-            paletteState.generate(bm)
-            paletteGeneratedFor = currentImageUrl
+        bitmap?.let {
+            paletteState.generate(it)
+            artworkSeed = paletteState.palette.getColorFromPalette().takeUnless { color -> color == Color.Black }
         }
     }
-
-    // Apple Music-style page background from the artwork's dominant tone (see UIExt.toImmersiveBackground).
-    val mutedPaletteBg = paletteState.palette.toImmersiveBackground()
-    // Tint for the description card, matching the non-portrait CollapsingToolbar color.
-    val sectionTint = paletteState.palette.getColorFromPalette()
+    val seed = artworkSeed ?: MaterialTheme.colorScheme.primary
+    val artistColors = rememberDynamicColorScheme(
+        seedColor = seed,
+        isDark = true,
+        isAmoled = false,
+        style = artworkPaletteStyle(seed),
+    )
 
     // Cast session state, so the row's Cast slot tints to signal an active route.
     val castState by sharedViewModel.castState.collectAsStateWithLifecycle()
     val lazyState = rememberLazyListState()
-    val firstItemVisible by remember {
-        derivedStateOf { lazyState.firstVisibleItemIndex == 0 }
-    }
-    var shouldHideTopBar by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(firstItemVisible) {
-        shouldHideTopBar = !firstItemVisible
+    val collapseOffset = with(LocalDensity.current) { 88.dp.roundToPx() }
+    val showTopBar by remember(lazyState, collapseOffset) {
+        derivedStateOf { lazyState.firstVisibleItemIndex > 0 || lazyState.firstVisibleItemScrollOffset >= collapseOffset }
     }
 
     Crossfade(artistScreenState) { state ->
@@ -254,284 +240,81 @@ fun ArtistScreen(
             }
 
             is ArtistScreenState.Success -> {
-                // ---- Apple Music style (mobile portrait only) ----
-                Box(Modifier.fillMaxSize()) {
-                    LazyColumn(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .background(mutedPaletteBg)
-                                ,
-                        state = lazyState,
-                    ) {
-                        item(contentType = "header") {
-                            Column(
-                                // Negative spacing pulls the action row up into the header AND
-                                // shrinks the layout, so there's no leftover gap before "Popular"
-                                // (unlike Modifier.offset, which only moves pixels, not layout).
-                                verticalArrangement = Arrangement.spacedBy((-36).dp),
-                            ) {
-                                // Edge-to-edge artwork (canvas plays on top of it when available).
-                                // Glass back button MUST be a sibling of the backdrop source
-                                // (not a child) to avoid render feedback loop / RuntimeShader crash.
-                                val artworkBackdrop = rememberBackdrop(Color.Black)
-                                // Portrait fills a SQUARE frame, so the URL is clamped to a square
-                                // size there (logic from commit 5e596c5b). Landscape keeps YouTube's
-                                // own wide banner (e.g. w2880-h1200) instead: squaring the source
-                                // first would make the Crop below throw away most of its height.
-                                val headerImageUrl =
-                                    state.data.imageUrl?.let {
-                                        if (isPortrait) it.toSquareThumbnailUrl() else it
-                                    }
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .then(
-                                                if (isPortrait) {
-                                                    Modifier.aspectRatio(1f)
-                                                } else {
-                                                    // The banner's own shape, so it is shown whole instead of
-                                                    // cropped into a fixed hDP/2 strip. 2.4:1 (YouTube's
-                                                    // w2880-h1200) until it decodes; a square bitmap left over
-                                                    // from portrait is ignored so the frame never goes square.
-                                                    Modifier.aspectRatio(
-                                                        bitmap?.takeIf { it.width > it.height }?.let { it.width.toFloat() / it.height } ?: 2.4f,
-                                                    )
-                                                },
-                                            ),
-                                ) {
-                                    // Inner Box — backdrop SOURCE (artwork + canvas + overlays, NO glass)
-                                    Box(modifier = Modifier.fillMaxSize().clipToBounds().layerBackdrop(artworkBackdrop)) {
-                                        // Media layer (artwork + canvas).
-                                        Box(modifier = Modifier.fillMaxSize()) {
-                                            AsyncImage(
-                                                model =
-                                                    ImageRequest
-                                                        .Builder(LocalPlatformContext.current)
-                                                        .data(headerImageUrl)
-                                                        .diskCachePolicy(CachePolicy.ENABLED)
-                                                        .memoryCachePolicy(CachePolicy.ENABLED)
-                                                        .diskCacheKey(headerImageUrl)
-                                                        .memoryCacheKey(headerImageUrl)
-                                                        .crossfade(false)
-                                                        .build(),
-                                                placeholder = rememberHolderPainter(),
-                                                error = rememberHolderPainter(),
-                                                contentDescription = null,
-                                                // Crop properly fills the frame in both portrait (1:1 square)
-                                                // and landscape/tablet modes without letterboxing or empty bands.
-                                                contentScale = ContentScale.Crop,
-                                                // Always decoded so the page background color can be extracted
-                                                // from the artwork palette, even when a canvas is playing.
-                                                onSuccess = {
-                                                    bitmap = it.result.image.toImageBitmap()
-                                                },
-                                                // Hidden (but still decoded above) while a canvas is present —
-                                                // the canvas is shown instead. No canvas -> artwork is shown.
-                                                modifier =
-                                                    Modifier
-                                                        .fillMaxSize()
-                                                        .alpha(if (headerCanvas != null) 0f else 1f),
+                MaterialExpressiveTheme(colorScheme = artistColors, typography = typo(artistColors, forceDark = true)) {
+                    Box(Modifier.fillMaxSize().background(artistColors.surface)) {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            state = lazyState,
+                        ) {
+                            item(contentType = "header") {
+                                ArtistHero(
+                                    imageUrl = currentImageUrl,
+                                    logoUrl = artistLogo?.logoUrl,
+                                    title = state.data.title ?: stringResource(Res.string.unknown),
+                                    metadata = listOfNotNull(state.data.subscribers, state.data.playCount)
+                                        .filter { it.isNotBlank() }.joinToString(" · "),
+                                    onImage = { bitmap = it },
+                                    onBack = { navController.navigateUp() },
+                                    onShare = { shareUrl(shareTitle, "https://music.youtube.com/channel/$channelId") },
+                                    hasCanvas = canvasUrl != null,
+                                    showingCanvas = headerCanvas != null,
+                                    toggleCanvas = { showCanvasVideo = !showCanvasVideo },
+                                    video = {
+                                        headerCanvas?.let { canvas ->
+                                            MediaPlayerView(
+                                                url = canvas.first,
+                                                modifier = Modifier.fillMaxSize(),
+                                                cropToBounds = true,
                                             )
-                                            // Canvas (Spotify) plays AS the background when present;
-                                            // otherwise the static artwork above is the fallback.
-                                            headerCanvas?.let { canvas ->
-                                                // Canvas is a tall/portrait video. cropToBounds center
-                                                // scale-to-covers it into the header frame (ContentScale.Crop):
-                                                // true video aspect ratio, no stretch, overflow clipped.
-                                                MediaPlayerView(
-                                                    url = canvas.first,
-                                                    modifier = Modifier.fillMaxSize(),
-                                                    cropToBounds = true,
-                                                )
-                                            }
-                                        } // end media layer
-                                        // 5% black over the artwork/canvas, under the scrim, so
-                                        // a bright photo sits back a little behind the title.
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxSize()
-                                                    .background(Color.Black.copy(alpha = 0.05f)),
-                                        )
-                                        // Color scrim: smoothly fades into the page background (mutedPaletteBg)
-                                        // over the bottom 40% of the header, keeping the artist title and
-                                        // controls legible while leaving the artist picture clear and unblocked.
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .fillMaxHeight(0.40f)
-                                                    .align(Alignment.BottomCenter)
-                                                    .background(artworkScrimBrush(mutedPaletteBg)),
-                                        )
-                                        // Artist name (TEXT for now — logo image is roadmap) + subscriber · view
-                                        Column(
-                                            modifier =
-                                                Modifier
-                                                    .align(Alignment.BottomCenter)
-                                                    // Lift the name + subtitle together with the action row.
-                                                    .offset(y = (-36).dp)
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 20.dp)
-                                                    .padding(bottom = 16.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                        ) {
-                                            val logo = artistLogo
-                                            if (logo != null) {
-                                                // Artist name rendered as a logo image (hidden catalog),
-                                                // in place of the plain-text title.
-                                                AsyncImage(
-                                                    model = logo.logoUrl,
-                                                    contentDescription = state.data.title,
-                                                    contentScale = ContentScale.Fit,
-                                                    modifier =
-                                                        Modifier
-                                                            .fillMaxWidth(0.7f)
-                                                            .heightIn(max = 84.dp),
-                                                )
-                                            } else {
-                                                Text(
-                                                    text = state.data.title ?: stringResource(Res.string.unknown),
-                                                    style = typo().titleLarge,
-                                                    color = Color.White,
-                                                    maxLines = 2,
-                                                    textAlign = TextAlign.Center,
-                                                )
-                                            }
-                                            val meta =
-                                                listOfNotNull(
-                                                    state.data.subscribers?.takeIf { it.isNotBlank() },
-                                                    state.data.playCount?.takeIf { it.isNotBlank() },
-                                                ).joinToString(" · ")
-                                            if (meta.isNotBlank()) {
-                                                Spacer(modifier = Modifier.height(4.dp))
-                                                Text(
-                                                    text = meta,
-                                                    style = typo().bodyMedium,
-                                                    color = Color(0xC4FFFFFF),
-                                                    textAlign = TextAlign.Center,
-                                                )
-                                            }
                                         }
-                                    }
-                                    // Back button — liquid glass, sibling of the backdrop source.
-                                    LiquidGlassIconButton(
-                                        backdrop = artworkBackdrop,
-                                        imageVector = SimpIcons.ArrowBackIosNew,
-                                        shape = RoundedCornerShape(24.dp),
-                                        // Matching the other three headers: the pill-style directional rim, thickened
-                                        // from the 0.5.dp default so it stays visible around a 48dp circle.
-                                        highlight = Highlight(width = 1.dp),
-                                        modifier =
-                                            Modifier
-                                                .align(Alignment.TopStart)
-                                                .padding(12.dp)
-                                                .windowInsetsPadding(WindowInsets.statusBars)
-                                                .size(48.dp),
-                                    ) {
-                                        navController.navigateUp()
-                                    }
-                                    // Top-right pill mirroring the back button, shaped like the
-                                    // Playlist header's: [canvas ⇄ picture] when a canvas exists, then
-                                    // share. A sibling of the backdrop source, like the back button.
-                                    Row(
-                                        modifier =
-                                            Modifier
-                                                .align(Alignment.TopEnd)
-                                                .padding(12.dp)
-                                                .windowInsetsPadding(WindowInsets.statusBars)
-                                                .height(48.dp)
-                                                .liquidGlass(artworkBackdrop, RoundedCornerShape(24.dp)),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        if (canvasUrl != null) {
-                                            IconButton(onClick = { showCanvasVideo = !showCanvasVideo }) {
-                                                Icon(
-                                                    imageVector = if (showCanvasVideo) SimpIcons.MovieOff else SimpIcons.Movie,
-                                                    contentDescription = null,
-                                                    tint = Color.White,
-                                                )
-                                            }
-                                        }
-                                        IconButton(
-                                            onClick = { shareUrl(shareTitle, "https://music.youtube.com/channel/$channelId") },
-                                        ) {
-                                            Icon(SimpIcons.IosShare, contentDescription = shareTitle, tint = Color.White)
-                                        }
-                                    }
-                                }
-
-                                // Connected tonal action row matching Home header controls:
-                                // [Radio][Cast][Shuffle][Follow].
-                                ArtistActionRow(
+                                    },
+                                    actions = { ArtistActionRow(state, isFollowed, castState, viewModel) },
+                                )
+                            }
+                            item(contentType = "sections") {
+                                ArtistSections(
+                                    channelId = channelId,
                                     state = state,
-                                    isFollowed = isFollowed,
-                                    castState = castState,
+                                    selectionState = selectionState,
+                                    playingTrack = playingTrack,
+                                    navController = navController,
                                     viewModel = viewModel,
+                                    sharedViewModel = sharedViewModel,
+                                    onTrackMore = { track ->
+                                        choosingTrack = track
+                                        showBottomSheet = true
+                                    },
                                 )
                             }
                         }
-                        item(contentType = "sections") {
-                            ArtistSections(
-                                channelId = channelId,
-                                state = state,
-                                selectionState = selectionState,
-                                playingTrack = playingTrack,
-                                descriptionTint = sectionTint,
-                                navController = navController,
-                                viewModel = viewModel,
-                                sharedViewModel = sharedViewModel,
-                                onTrackMore = { track ->
-                                    choosingTrack = track
-                                    showBottomSheet = true
+
+                        AnimatedVisibility(
+                            visible = showTopBar && !selectionState.isActive,
+                            enter = fadeIn() + slideInVertically(),
+                            exit = fadeOut() + slideOutVertically(),
+                        ) {
+                            TopAppBar(
+                                title = {
+                                    Text(
+                                        text = state.data.title.orEmpty(),
+                                        style = typo().titleMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 },
+                                navigationIcon = {
+                                    IconButton(onClick = { navController.navigateUp() }) {
+                                        Icon(SimpIcons.ArrowBackIosNew, stringResource(Res.string.artist_back))
+                                    }
+                                },
+                                actions = {
+                                    IconButton(onClick = { shareUrl(shareTitle, "https://music.youtube.com/channel/$channelId") }) {
+                                        Icon(SimpIcons.IosShare, shareTitle)
+                                    }
+                                },
+                                colors = TopAppBarDefaults.topAppBarColors(containerColor = artistColors.surfaceContainerHigh),
                             )
                         }
-                    }
-
-                    // Haze top bar appears once the header scrolls away.
-                    AnimatedVisibility(
-                        visible = shouldHideTopBar && !selectionState.isActive,
-                        enter = fadeIn() + slideInVertically(),
-                        exit = fadeOut() + slideOutVertically(),
-                    ) {
-                        TopAppBar(
-                            title = {
-                                Text(
-                                    text = state.data.title ?: "",
-                                    style = typo().titleMedium,
-                                    maxLines = 1,
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .wrapContentHeight(align = Alignment.CenterVertically)
-                                            .basicMarquee(
-                                                iterations = Int.MAX_VALUE,
-                                                animationMode = MarqueeAnimationMode.Immediately,
-                                            ).focusable(),
-                                )
-                            },
-                            navigationIcon = {
-                                Box(Modifier.padding(horizontal = 5.dp)) {
-                                    IconButton(onClick = { navController.navigateUp() }) {
-                                        Icon(
-                                            imageVector = SimpIcons.ArrowBackIosNew,
-                                            contentDescription = "Back",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
-                                }
-                            },
-                            colors =
-                                TopAppBarDefaults.topAppBarColors(
-                                    containerColor = Color.Transparent,
-                                ),
-                            modifier =
-                                Modifier.background(mutedPaletteBg),
-                        )
                     }
                 }
 
@@ -607,141 +390,246 @@ fun ArtistScreen(
             }
 
             is ArtistScreenState.Error -> {
-                viewModel.makeToast(state.message ?: stringResource(Res.string.error))
-                navController.navigateUp()
+                Column(
+                    modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                ) {
+                    Text(state.message ?: stringResource(Res.string.error), textAlign = TextAlign.Center)
+                    Button(onClick = { viewModel.browseArtist(channelId) }) { Text(stringResource(Res.string.retry)) }
+                    TextButton(onClick = { navController.navigateUp() }) { Text(stringResource(Res.string.artist_back)) }
+                }
             }
         }
     }
 }
 
-/**
- * Connected tonal action row matching the Home header controls:
- * [Radio][Cast][Shuffle][Follow].
- *
- * The Cast slot renders only where Cast exists; [CastSlot] owns that gate and keeps the container
- * non-clickable so the embedded platform `MediaRouteButton` receives its own taps.
- */
+@Composable
+private fun ArtistHero(
+    imageUrl: String?,
+    logoUrl: String?,
+    title: String,
+    metadata: String,
+    onImage: (ImageBitmap) -> Unit,
+    onBack: () -> Unit,
+    onShare: () -> Unit,
+    hasCanvas: Boolean,
+    showingCanvas: Boolean,
+    toggleCanvas: () -> Unit,
+    video: @Composable () -> Unit,
+    actions: @Composable () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    BoxWithConstraints(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
+            .background(colors.surfaceContainer)
+            .padding(bottom = 20.dp),
+    ) {
+        val wide = maxWidth >= 640.dp
+        val coverSize = (maxWidth * 0.42f).coerceAtMost(408.dp)
+        val portrait: @Composable () -> Unit = {
+            Box(
+                Modifier
+                    .then(if (wide) Modifier.size(coverSize) else Modifier.fillMaxWidth().aspectRatio(1.18f))
+                    .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
+                    .background(colors.surfaceContainerHighest),
+            ) {
+                // Decode the still even while the canvas is playing so the palette stays stable.
+                AsyncImage(
+                    model = ImageRequest.Builder(LocalPlatformContext.current).data(imageUrl).crossfade(false).build(),
+                    placeholder = rememberHolderPainter(),
+                    error = rememberHolderPainter(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    onSuccess = { onImage(it.result.image.toImageBitmap()) },
+                    modifier = Modifier.fillMaxSize().alpha(if (showingCanvas) 0f else 1f),
+                )
+                video()
+                Row(
+                    modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp).background(colors.surface, CircleShape)) {
+                        Icon(SimpIcons.ArrowBackIosNew, stringResource(Res.string.artist_back), tint = colors.onSurface)
+                    }
+                    Row(Modifier.background(colors.surface, RoundedCornerShape(18.dp))) {
+                        if (hasCanvas) {
+                            IconButton(onClick = toggleCanvas) {
+                                Icon(
+                                    if (showingCanvas) SimpIcons.MovieOff else SimpIcons.Movie,
+                                    stringResource(if (showingCanvas) Res.string.show_artist_photo else Res.string.show_artist_video),
+                                    tint = colors.onSurface,
+                                )
+                            }
+                        }
+                        IconButton(onClick = onShare) {
+                            Icon(SimpIcons.IosShare, stringResource(Res.string.share), tint = colors.onSurface)
+                        }
+                    }
+                }
+            }
+        }
+        val details: @Composable () -> Unit = {
+            Column(
+                Modifier.fillMaxWidth()
+                    .then(if (wide) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier)
+                    .padding(horizontal = if (wide) 28.dp else 20.dp)
+                    .padding(top = 16.dp),
+            ) {
+                var logoFailed by remember(logoUrl) { mutableStateOf(false) }
+                if (!logoUrl.isNullOrBlank() && !logoFailed) {
+                    AsyncImage(
+                        model = logoUrl,
+                        contentDescription = title,
+                        contentScale = ContentScale.Fit,
+                        alignment = Alignment.CenterStart,
+                        onError = { logoFailed = true },
+                        modifier = Modifier.fillMaxWidth(0.8f).heightIn(max = 80.dp).semantics { heading() },
+                    )
+                } else {
+                    Text(
+                        text = title,
+                        style = typo().displaySmall,
+                        fontSize = if (wide) 44.sp else 36.sp,
+                        lineHeight = if (wide) 48.sp else 40.sp,
+                        fontWeight = FontWeight.Black,
+                        color = colors.onSurface,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
+                if (metadata.isNotBlank()) {
+                    Text(metadata, style = typo().bodyMedium, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                }
+                Spacer(Modifier.height(18.dp))
+                actions()
+            }
+        }
+        if (wide) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                portrait()
+                Box(Modifier.weight(1f)) { details() }
+            }
+        } else {
+            Column {
+                portrait()
+                details()
+            }
+        }
+    }
+}
+
 @Composable
 private fun ArtistActionRow(
     state: ArtistScreenState.Success,
     isFollowed: Boolean,
     castState: GenericCastState,
     viewModel: ArtistViewModel,
-    modifier: Modifier = Modifier,
 ) {
-    val isCastRemote = castState.isRemote
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-            .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Radio / Stations Button
-        PlaylistHeaderGroupButton(
-            contentDescription = stringResource(Res.string.radio),
-            onClick = {
-                val param = state.data.radioParam
-                if (param != null) {
-                    viewModel.onRadioClick(param)
-                } else {
-                    viewModel.makeToast(runBlocking { getString(Res.string.error) })
-                }
-            },
-            isFirst = true,
-            isLast = false,
+    val colors = MaterialTheme.colorScheme
+    val data = state.data
+    val shuffle = data.shuffleParam
+    val radio = data.radioParam
+    val channelId = data.channelId
+    val followLabel = stringResource(if (isFollowed) Res.string.followed else Res.string.follow)
+    val shuffleLabel = stringResource(Res.string.shuffle)
+    val padding = PaddingValues(horizontal = 10.dp, vertical = 12.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val fontScale = LocalDensity.current.fontScale
+        val compact = maxWidth.value < 352f * fontScale.coerceAtLeast(1f)
+        val iconOnly = compact && maxWidth.value < 208f + 58f * fontScale
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = SimpIcons.Sensors,
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
+            Button(
+                onClick = { shuffle?.let { viewModel.onShuffleClick(it) } },
+                enabled = shuffle != null,
+                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                shape = RoundedCornerShape(26.dp, 10.dp, 10.dp, 26.dp),
+                contentPadding = padding,
+            ) {
+                Icon(SimpIcons.Shuffle, if (iconOnly) shuffleLabel else null, modifier = Modifier.size(22.dp))
+                if (!iconOnly) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(shuffleLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (radio != null) {
+                PlaylistHeaderGroupButton(
+                    contentDescription = stringResource(Res.string.radio),
+                    onClick = { viewModel.onRadioClick(radio) },
+                    isFirst = false,
+                    isLast = false,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(SimpIcons.Sensors, null, modifier = Modifier.size(22.dp))
+                }
+            }
+            CastSlot(
+                tint = if (castState.isRemote) colors.primary else colors.onSurfaceVariant,
+                shape = RoundedCornerShape(10.dp),
+                color = colors.surfaceContainerHigh,
+                iconSize = 22.dp,
+                modifier = Modifier.size(48.dp),
             )
-        }
-
-        // Cast Button — hosted in a non-clickable CastSlot so the platform button (a real
-        // MediaRouteButton through AndroidView) still receives its own taps, and so the slot
-        // disappears entirely where Cast is unavailable instead of leaving an empty segment.
-        CastSlot(
-            tint =
-                if (isCastRemote) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            shape = RoundedCornerShape(8.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            iconSize = 22.dp,
-            modifier = Modifier.size(46.dp),
-        )
-
-        // Shuffle Button
-        PlaylistHeaderGroupButton(
-            contentDescription = stringResource(Res.string.shuffle),
-            onClick = {
-                val param = state.data.shuffleParam
-                if (param != null) {
-                    viewModel.onShuffleClick(param)
-                } else {
-                    viewModel.makeToast(runBlocking { getString(Res.string.error) })
+            FilledTonalButton(
+                onClick = { channelId?.let { viewModel.updateFollowed(if (isFollowed) 0 else 1, it) } },
+                enabled = channelId != null,
+                modifier = if (compact) Modifier.size(52.dp) else Modifier.weight(1f).heightIn(min = 52.dp),
+                shape = RoundedCornerShape(10.dp, 26.dp, 26.dp, 10.dp),
+                contentPadding = padding,
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = if (isFollowed) colors.primaryContainer else colors.secondaryContainer,
+                    contentColor = if (isFollowed) colors.onPrimaryContainer else colors.onSecondaryContainer,
+                ),
+            ) {
+                Crossfade(targetState = isFollowed, label = "artistFollowIcon") { followed ->
+                    Icon(if (followed) SimpIcons.Check else SimpIcons.PersonAdd, if (compact) followLabel else null, Modifier.size(22.dp))
                 }
-            },
-            isFirst = false,
-            isLast = false,
-        ) {
-            Icon(
-                imageVector = SimpIcons.Shuffle,
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
-            )
-        }
-
-        // Follow Toggle Button
-        PlaylistHeaderGroupButton(
-            contentDescription = if (isFollowed) "Followed" else "Follow",
-            onClick = {
-                state.data.channelId?.let { chId ->
-                    viewModel.updateFollowed(
-                        if (isFollowed) 0 else 1,
-                        chId,
-                    )
+                if (!compact) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(followLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-            },
-            isFirst = false,
-            isLast = true,
-        ) {
-            Crossfade(
-                targetState = isFollowed,
-                label = "artistFollowIcon",
-            ) { followed ->
-                Icon(
-                    imageVector = if (followed) SimpIcons.Check else SimpIcons.PersonAdd,
-                    contentDescription = null,
-                    tint =
-                        if (followed) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    modifier = Modifier.size(22.dp),
-                )
             }
         }
     }
 }
 
-/**
- * Shared artist body (Popular → Description). Used by both the portrait Apple-Music layout
- * and the existing CollapsingToolbar layout, so the sections themselves stay untouched.
- */
+@Composable
+private fun ArtistSectionHeading(
+    title: String,
+    destinationId: String?,
+    onMore: (String) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = typo().headlineLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        if (!destinationId.isNullOrBlank()) {
+            FilledTonalButton(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                onClick = { onMore(destinationId) },
+            ) {
+                Text(stringResource(Res.string.more))
+            }
+        }
+    }
+}
+
 @Composable
 private fun ArtistSections(
     channelId: String,
     state: ArtistScreenState.Success,
     selectionState: SongSelectionState,
     playingTrack: String?,
-    descriptionTint: Color,
     navController: NavController,
     viewModel: ArtistViewModel,
     sharedViewModel: SharedViewModel,
@@ -749,9 +637,6 @@ private fun ArtistSections(
 ) {
     val likedSongCount by viewModel.likedSongCount.collectAsStateWithLifecycle()
     Column {
-        // Liked songs by this artist (issue #2524), shaped like Spotify's section: a heading, then
-        // the artist's picture wearing the liked heart beside the count. Shown only once at least
-        // one song is liked; opens the full list with the route's channelId, the id it was counted by.
         androidx.compose.animation.AnimatedVisibility(likedSongCount > 0) {
             LikedSongsSection(
                 imageUrl = state.data.imageUrl?.toSquareThumbnailUrl(),
@@ -770,38 +655,16 @@ private fun ArtistSections(
         // Popular Songs
         AnimatedVisibility(state.data.popularSongs.isNotEmpty()) {
             Column {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.popular),
-                        style = typo().labelMedium,
-                        color = Color.White,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(
-                        onClick = {
-                            val id = state.data.listSongParam
-                            if (id != null) {
-                                navController.navigate(PlaylistDestination(id))
-                            } else {
-                                viewModel.makeToast(runBlocking { getString(Res.string.error) })
-                            }
-                        },
-                        colors =
-                            ButtonDefaults
-                                .textButtonColors()
-                                .copy(
-                                    contentColor = Color.White,
-                                ),
-                    ) {
-                        Text(stringResource(Res.string.more), style = typo().bodySmall)
-                    }
+                ArtistSectionHeading(
+                    title = stringResource(Res.string.popular),
+                    destinationId = state.data.listSongParam,
+                ) { id ->
+                    navController.navigate(PlaylistDestination(id))
                 }
                 state.data.popularSongs.forEach { song ->
                     SongFullWidthItems(
-                        forceDark = true,                        track = song,
+                        forceDark = true,
+                        track = song,
                         isPlaying = song.videoId == playingTrack,
                         modifier = Modifier.fillMaxWidth(),
                         onMoreClickListener = {
@@ -846,39 +709,11 @@ private fun ArtistSections(
                     .isNotEmpty(),
         ) {
             Column {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.singles),
-                        style = typo().labelMedium,
-                        color = Color.White,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(
-                        onClick = {
-                            if (state.data.channelId != null) {
-                                val id = "MPAD${state.data.channelId}"
-                                navController.navigate(
-                                    MoreAlbumsDestination(
-                                        id = id,
-                                        type = MoreAlbumsDestination.SINGLE_TYPE,
-                                    ),
-                                )
-                            } else {
-                                viewModel.makeToast(getStringBlocking(Res.string.error))
-                            }
-                        },
-                        colors =
-                            ButtonDefaults
-                                .textButtonColors()
-                                .copy(
-                                    contentColor = Color.White,
-                                ),
-                    ) {
-                        Text(stringResource(Res.string.more), style = typo().bodySmall)
-                    }
+                ArtistSectionHeading(
+                    title = stringResource(Res.string.singles),
+                    destinationId = state.data.channelId,
+                ) { id ->
+                    navController.navigate(MoreAlbumsDestination(id = "MPAD$id", type = MoreAlbumsDestination.SINGLE_TYPE))
                 }
                 LazyRow(
                     verticalAlignment = Alignment.CenterVertically,
@@ -888,7 +723,8 @@ private fun ArtistSections(
                     }
                     items(state.data.singles?.results ?: emptyList()) { single ->
                         HomeItemContentPlaylist(
-                            forceDark = true,                            onClick = {
+                            forceDark = true,
+                            onClick = {
                                 navController.navigate(
                                     AlbumDestination(
                                         single.browseId,
@@ -914,39 +750,11 @@ private fun ArtistSections(
                     .isNotEmpty(),
         ) {
             Column {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.albums),
-                        style = typo().labelMedium,
-                        color = Color.White,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(
-                        onClick = {
-                            if (state.data.channelId != null) {
-                                val id = "MPAD${state.data.channelId}"
-                                navController.navigate(
-                                    MoreAlbumsDestination(
-                                        id = id,
-                                        type = MoreAlbumsDestination.ALBUM_TYPE,
-                                    ),
-                                )
-                            } else {
-                                viewModel.makeToast(getStringBlocking(Res.string.error))
-                            }
-                        },
-                        colors =
-                            ButtonDefaults
-                                .textButtonColors()
-                                .copy(
-                                    contentColor = Color.White,
-                                ),
-                    ) {
-                        Text(stringResource(Res.string.more), style = typo().bodySmall)
-                    }
+                ArtistSectionHeading(
+                    title = stringResource(Res.string.albums),
+                    destinationId = state.data.channelId,
+                ) { id ->
+                    navController.navigate(MoreAlbumsDestination(id = "MPAD$id", type = MoreAlbumsDestination.ALBUM_TYPE))
                 }
                 LazyRow(
                     verticalAlignment = Alignment.CenterVertically,
@@ -956,7 +764,8 @@ private fun ArtistSections(
                     }
                     items(state.data.albums?.results ?: emptyList()) { album ->
                         HomeItemContentPlaylist(
-                            forceDark = true,                            onClick = {
+                            forceDark = true,
+                            onClick = {
                                 navController.navigate(
                                     AlbumDestination(
                                         browseId = album.browseId,
@@ -982,38 +791,11 @@ private fun ArtistSections(
                     .isNotEmpty(),
         ) {
             Column {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.videos),
-                        style = typo().labelMedium,
-                        color = Color.White,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(
-                        onClick = {
-                            val videoListParam = state.data.video?.videoListParam
-                            if (videoListParam != null) {
-                                navController.navigate(
-                                    PlaylistDestination(
-                                        videoListParam,
-                                    ),
-                                )
-                            } else {
-                                viewModel.makeToast(getStringBlocking(Res.string.error))
-                            }
-                        },
-                        colors =
-                            ButtonDefaults
-                                .textButtonColors()
-                                .copy(
-                                    contentColor = Color.White,
-                                ),
-                    ) {
-                        Text(stringResource(Res.string.more), style = typo().bodySmall)
-                    }
+                ArtistSectionHeading(
+                    title = stringResource(Res.string.videos),
+                    destinationId = state.data.video?.videoListParam,
+                ) { id ->
+                    navController.navigate(PlaylistDestination(id))
                 }
                 LazyRow(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1023,7 +805,8 @@ private fun ArtistSections(
                     }
                     items(state.data.video?.video ?: emptyList()) { video ->
                         HomeItemVideo(
-                            forceDark = true,                            onClick = {
+                            forceDark = true,
+                            onClick = {
                                 val firstQueue: Track = video
                                 viewModel.setQueueData(
                                     QueueData.Data(
@@ -1074,8 +857,8 @@ private fun ArtistSections(
                 ) {
                     Text(
                         text = stringResource(Res.string.featured_inArtist),
-                        style = typo().labelMedium,
-                        color = Color.White,
+                        style = typo().headlineLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier =
                             Modifier
                                 .weight(1f)
@@ -1090,7 +873,8 @@ private fun ArtistSections(
                     }
                     items(state.data.featuredOn) { feature ->
                         HomeItemContentPlaylist(
-                            forceDark = true,                            onClick = {
+                            forceDark = true,
+                            onClick = {
                                 navController.navigate(
                                     PlaylistDestination(
                                         feature.id,
@@ -1122,8 +906,8 @@ private fun ArtistSections(
                 ) {
                     Text(
                         text = stringResource(Res.string.related_artists),
-                        style = typo().labelMedium,
-                        color = Color.White,
+                        style = typo().headlineLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier =
                             Modifier
                                 .weight(1f)
@@ -1138,7 +922,8 @@ private fun ArtistSections(
                     }
                     items(state.data.related?.results ?: emptyList()) { related ->
                         HomeItemArtist(
-                            forceDark = true,                            onClick = {
+                            forceDark = true,
+                            onClick = {
                                 navController.navigate(
                                     ArtistDestination(
                                         channelId = related.browseId,
@@ -1181,8 +966,8 @@ private fun ArtistSections(
         ) {
             Text(
                 text = stringResource(Res.string.description),
-                style = typo().labelMedium,
-                color = Color.White,
+                style = typo().headlineLarge,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier =
                     Modifier
                         .weight(1f)
@@ -1192,16 +977,14 @@ private fun ArtistSections(
         val urlHandler = LocalUriHandler.current
         Card(
             modifier = Modifier.padding(horizontal = 20.dp),
-            shape = RoundedCornerShape(8.dp),
-            colors =
-                CardDefaults.elevatedCardColors().copy(
-                    containerColor = descriptionTint.rgbFactor(0.5f),
-                ),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
             DescriptionView(
                 modifier = Modifier.padding(16.dp),
                 text = state.data.description ?: stringResource(Res.string.no_description),
                 limitLine = 5,
+                expressive = true,
                 onTimeClicked = {},
                 onURLClicked = { url ->
                     urlHandler.openUri(url)
@@ -1230,8 +1013,8 @@ private fun LikedSongsSection(
         // the Popular and Singles headings.
         Text(
             text = stringResource(Res.string.liked_songs),
-            style = typo().labelMedium,
-            color = Color.White,
+            style = typo().headlineLarge,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
         )
         Row(
@@ -1239,8 +1022,11 @@ private fun LikedSongsSection(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .clickable(onClick = onClick)
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                    .padding(14.dp),
         ) {
             Box(modifier = Modifier.size(48.dp)) {
                 AsyncImage(
@@ -1257,7 +1043,7 @@ private fun LikedSongsSection(
                             .align(Alignment.BottomEnd)
                             .size(20.dp)
                             .clip(CircleShape)
-                            .background(Color.Black)
+                            .background(MaterialTheme.colorScheme.primaryContainer)
                             .padding(3.dp),
                 )
             }
@@ -1265,13 +1051,13 @@ private fun LikedSongsSection(
                 Text(
                     text = pluralStringResource(Res.plurals.liked_songs_count, count, count),
                     style = typo().titleSmall,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                 )
                 Text(
                     text = stringResource(Res.string.liked_songs_by, artistName),
                     style = typo().bodySmall,
-                    color = Color(0xC4FFFFFF),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
