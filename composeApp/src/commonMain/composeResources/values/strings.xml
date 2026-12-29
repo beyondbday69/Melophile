@@ -203,6 +203,13 @@
     <string name="this_link_is_not_supported">This link is not supported</string>
     <string name="added_to_playlist">Added to playlist</string>
     <string name="description">Description</string>
+    <string name="origin_island">Origin Island</string>
+    <string name="origin_island_summary">Check Android playback and find OriginOS settings</string>
+    <string name="origin_island_play">Play a song in Melophile to check the media session.</string>
+    <string name="origin_island_ready">Android reports active playback with a track title.</string>
+    <string name="origin_island_metadata">Playback is active, but Android has no track title yet.</string>
+    <string name="origin_island_unavailable">Could not read the Android media session.</string>
+    <string name="origin_island_guide">In system Settings, go to Notifications &amp; status bar → Origin Island → App reminders. Enable music if available, then return to your home screen while a song plays.\n\nOriginOS decides which apps can appear. These options vary by device and software version.</string>
     <string name="playback">Playback</string>
     <string name="save_playback_state">Save Playback State</string>
     <string name="save_shuffle_and_repeat_mode">Save shuffle and repeat mode</string>

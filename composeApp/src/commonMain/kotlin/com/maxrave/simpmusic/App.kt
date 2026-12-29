@@ -76,6 +76,8 @@ import androidx.compose.ui.draw.clip
 import com.kmpalette.rememberPaletteState
 import com.maxrave.simpmusic.extension.getColorFromPalette
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -315,6 +317,18 @@ fun App(
 
     LaunchedEffect(intent) {
         val currentIntent = intent ?: return@LaunchedEffect
+        if (currentIntent.action == SharedViewModel.OPEN_CURRENT_PLAYER && currentIntent.data == null) {
+            // Allow a cold-start service bind to restore the track. Never start playback here.
+            val active = withTimeoutOrNull(3000L) {
+                viewModel.nowPlayingState.first { state ->
+                    val item = state?.mediaItem
+                    item != null && item != GenericMediaItem.EMPTY
+                }
+            }
+            if (active != null && !isInFullscreen) isShowNowPlaylistScreen = true
+            viewModel.setIntent(null)
+            return@LaunchedEffect
+        }
         DeepLinkHandler.handle(
             intent = currentIntent,
             navController = navController,

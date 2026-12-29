@@ -2173,6 +2173,7 @@ class SharedViewModel(
     fun isCombineFavoriteAndYTLiked(): Boolean = runBlocking { dataStoreManager.combineLocalAndYouTubeLiked.first() == TRUE }
 
     companion object {
+        const val OPEN_CURRENT_PLAYER = "com.maxrave.simpmusic.OPEN_CURRENT_PLAYER"
         const val WAVE_STYLE_EXPRESSIVE = "expressive"
         const val WAVE_STYLE_GENTLE = "gentle"
         const val WAVE_STYLE_FLAT = "flat"

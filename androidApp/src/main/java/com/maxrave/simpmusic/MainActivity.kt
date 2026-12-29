@@ -94,13 +94,26 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         Logger.d("MainActivity", "onNewIntent: $intent")
-        viewModel.setIntent(
-            GenericIntent(
-                action = intent.action,
-                data = (intent.data ?: intent.getStringExtra(Intent.EXTRA_TEXT)?.toUri())?.toKmpUriOrNull(),
-                type = intent.type,
-            ),
+        forwardPlaybackOrLink(intent)
+    }
+
+    private fun forwardPlaybackOrLink(intent: Intent) {
+        val data = (intent.data ?: intent.getStringExtra(Intent.EXTRA_TEXT)?.toUri())?.toKmpUriOrNull()
+        // System music surfaces can open the player without a deep link.
+        val openPlayer = data == null && (
+            intent.action == "android.intent.action.MUSIC_PLAYER" ||
+                intent.action == "androidx.car.app.media.action.SHOW_MEDIA_PLAYBACK" ||
+                (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_APP_MUSIC))
         )
+        if (openPlayer || data != null) {
+            viewModel.setIntent(
+                GenericIntent(
+                    action = if (openPlayer) SharedViewModel.OPEN_CURRENT_PLAYER else intent.action,
+                    data = data,
+                    type = intent.type,
+                ),
+            )
+        }
     }
 
     @ExperimentalFoundationApi
@@ -122,16 +135,7 @@ class MainActivity : AppCompatActivity() {
             startMusicService()
         }
         Logger.d("MainActivity", "onCreate: ")
-        val data = (intent?.data ?: intent?.getStringExtra(Intent.EXTRA_TEXT)?.toUri())?.toKmpUriOrNull()
-        if (data != null) {
-            viewModel.setIntent(
-                GenericIntent(
-                    action = intent.action,
-                    data = data,
-                    type = intent.type,
-                ),
-            )
-        }
+        if (savedInstanceState == null) intent?.let(::forwardPlaybackOrLink)
         Logger.d("Italy", "Key: ${Locale.ITALY.toLanguageTag()}")
 
         // Check if the migration has already been done or not
