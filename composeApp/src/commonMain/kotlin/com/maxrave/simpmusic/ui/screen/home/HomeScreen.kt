@@ -353,7 +353,6 @@ fun HomeScreen(
     Column(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxWidth()
-                .background(animatedColor.copy(alpha = 0.45f))
                 .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)),
         ) {
             androidx.compose.animation.AnimatedVisibility(

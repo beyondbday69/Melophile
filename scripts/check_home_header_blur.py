@@ -14,7 +14,8 @@ def check_home_header_blur():
     assert "visible = !isHeaderScrolled || isScrollingUp" in screen
     assert screen.index("HomeTopAppBar(navController)") < screen.index("PullToRefreshBox(")
     assert "WindowInsets.statusBars.only(WindowInsetsSides.Top)" in screen
-    assert "animatedColor.copy(alpha = 0.45f)" in screen
+    container = screen.split("Column(Modifier.fillMaxSize()) {", 1)[1].split("PullToRefreshBox(", 1)[0]
+    assert ".background(" not in container + header, "Keep the Home header transparent"
     assert "HomeExpandedHeight" not in source and "headerSpace" not in source
     assert "ExpressiveHomeButtonGroup(" not in header
     assert "panelHeight" not in header and "animateFloatAsState" not in header
