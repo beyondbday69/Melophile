@@ -1,113 +1,57 @@
 <div align="center">
 
-<img src="composeApp/icon/circle_app_icon.png" width="136" alt="Melophile app icon" />
+<img src="composeApp/icon/circle_app_icon.png" width="112" alt="Melophile app icon" />
 
 <h1>Melophile</h1>
 
-<p><b>Music, made material.</b></p>
-
-<p>A modern, open-source YouTube Music client for Android and Desktop.<br />
+<p>An open-source YouTube Music client for Android and desktop.<br />
 Built with Kotlin Multiplatform, Compose, and Material 3 Expressive.</p>
 
 <p>
-  <a href="https://github.com/beyondbday69/Melophile/releases"><img src="https://img.shields.io/github/v/release/beyondbday69/Melophile?style=for-the-badge&amp;label=release&amp;labelColor=21005D&amp;color=6750A4" alt="Latest release" /></a>
-  <a href="https://github.com/beyondbday69/Melophile/releases"><img src="https://img.shields.io/github/downloads/beyondbday69/Melophile/total?style=for-the-badge&amp;label=downloads&amp;labelColor=21005D&amp;color=625B71" alt="Total downloads" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-7D5260?style=for-the-badge" alt="GPL-3.0 license" /></a>
-</p>
-
-<p>
-  <img src="https://img.shields.io/badge/Android-EADDFF?style=for-the-badge&amp;logo=android&amp;logoColor=21005D" alt="Android" />
-  <img src="https://img.shields.io/badge/Windows-D0BCFF?style=for-the-badge&amp;logo=windows&amp;logoColor=21005D" alt="Windows" />
-  <img src="https://img.shields.io/badge/macOS-FFD8E4?style=for-the-badge&amp;logo=apple&amp;logoColor=31111D" alt="macOS" />
-  <img src="https://img.shields.io/badge/Linux-E8DEF8?style=for-the-badge&amp;logo=linux&amp;logoColor=1D192B" alt="Linux" />
-  <img src="https://img.shields.io/badge/Kotlin_Multiplatform-6750A4?style=for-the-badge&amp;logo=kotlin&amp;logoColor=white" alt="Kotlin Multiplatform" />
-  <img src="https://img.shields.io/badge/Material_3_Expressive-625B71?style=for-the-badge&amp;logo=materialdesign&amp;logoColor=white" alt="Material 3 Expressive" />
-</p>
-
-<p>
-  <a href="#features"><img src="https://img.shields.io/badge/Features-EADDFF?style=flat" alt="Features" /></a>
-  <a href="#screenshots"><img src="https://img.shields.io/badge/Screenshots-D0BCFF?style=flat" alt="Screenshots" /></a>
-  <a href="#download"><img src="https://img.shields.io/badge/Download-FFD8E4?style=flat" alt="Download" /></a>
-  <a href="#privacy"><img src="https://img.shields.io/badge/Privacy-E8DEF8?style=flat" alt="Privacy" /></a>
-  <a href="#build-from-source"><img src="https://img.shields.io/badge/Build-F3EDF7?style=flat" alt="Build from source" /></a>
+  <a href="https://github.com/beyondbday69/Melophile/releases"><b>Download for Android</b></a> ·
+  <a href="#features">Features</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#privacy">Privacy</a> ·
+  <a href="#build-from-source">Build from source</a>
 </p>
 
 </div>
 
-> [!NOTE]
-> **Independent fork, honest status.** Melophile is an independent, open-source client built on the foundations of SimpMusic. Playback relies on reverse-engineered YouTube Music and YouTube endpoints (similar to NewPipe, SmartTube, and InnerTune), so occasional breakage or transient stream throttling may occur until patches land. Melophile is free, ad-free, and non-commercial — no subscriptions, no ads, no fees. Please support artists directly and consider [YouTube Premium](https://www.youtube.com/premium) where available.
+Melophile is a free, ad-free fork of [SimpMusic](https://github.com/maxrave-dev/SimpMusic). It uses unofficial YouTube Music and YouTube endpoints, so changes to those services can temporarily interrupt search or playback.
 
----
+## Download
 
-## Material 3, inside and out
+### Android
 
-Melophile is not Material 3 as a coat of paint. Color, shape, motion, and layout follow the same system on every screen — from the library to the player to settings.
+The [Android workflow](.github/workflows/build-apk.yml) publishes **ARM64 APKs for Android 8.0 and newer** as GitHub prereleases.
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Primary-%236750A4-6750A4?style=for-the-badge&amp;labelColor=21005D" alt="Primary color #6750A4" />
-  <img src="https://img.shields.io/badge/Secondary-%23625B71-625B71?style=for-the-badge&amp;labelColor=4A4458" alt="Secondary color #625B71" />
-  <img src="https://img.shields.io/badge/Tertiary-%237D5260-7D5260?style=for-the-badge&amp;labelColor=633B48" alt="Tertiary color #7D5260" />
-  <img src="https://img.shields.io/badge/Surface-%23FFFBFE-FFFBFE?style=for-the-badge&amp;labelColor=625B71" alt="Surface color #FFFBFE" />
-</p>
+1. Open [Melophile Releases](https://github.com/beyondbday69/Melophile/releases) and expand **Assets**. Choose the highest build number with a compatible APK. For example, `b52` is newer than `b9`, even if GitHub lists `b9` first.
+2. For the standard build, download the file ending in `-full-release-arm64-v8a.apk`. If you already use the FOSS build, look for `-foss-release-arm64-v8a.apk`.
+3. Open the APK and follow the Android installation prompts.
 
-| Dynamic color | Expressive motion | Adaptive by default |
-|:---:|:---:|:---:|
-| Palettes pulled from your artwork, with tonal surfaces that keep content readable in light and dark themes. | Shape morphing, fluid transitions, and tactile controls that make the interface feel alive without getting in the way. | One Compose Multiplatform codebase tuned for phones, tablets, and desktop windows. |
+### In-app updates
+
+Go to **Settings → About us → Check for update**. Enable **Automatic check for update** to check on launch. The app matches your installed variant, downloads the APK after you confirm, and checks its size, SHA-256 digest, package name, and version before opening the Android installer.
+
+If Android asks for install permission, return to Melophile after granting it and tap **Install Now**. You still confirm each installation.
+
+> [!TIP]
+> Older builds checked a different project's releases. If your copy misses an update, install the newest matching Melophile APK manually once, then use the in-app checker for future builds.
+
+### Desktop
+
+For Windows, macOS, or Linux, see the [desktop build instructions](#desktop-build). The Android APK is only for Android devices.
 
 ## Features
 
-<table>
-<tr>
-<td width="50%" valign="top">
-<h3>🎧 Background &amp; ad-free</h3>
-<p>Keep the music playing with the screen off — no ads, no interruptions, no subscriptions.</p>
-</td>
-<td width="50%" valign="top">
-<h3>🎨 Material 3 Expressive player</h3>
-<p>A Now Playing experience with expressive shapes, dynamic color, and fluid motion.</p>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<h3>🎚️ 10-band equalizer</h3>
-<p>Shape your sound with a draggable curve, presets, reverb and delay effects, plus AutoEq headphone profiles.</p>
-</td>
-<td width="50%" valign="top">
-<h3>🎤 Synced lyrics</h3>
-<p>Line-by-line and word-by-word lyrics via LRCLIB and community backends, with romanization support.</p>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<h3>🔎 Explore everything</h3>
-<p>Search the YouTube Music catalog and browse moods, genres, new releases, and charts.</p>
-</td>
-<td width="50%" valign="top">
-<h3>📚 Your library</h3>
-<p>Playlists, albums, artists, local playback, and offline caching — all in one place.</p>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<h3>📊 Widgets &amp; stats</h3>
-<p>Turntable player, quick playlists, and listening statistics on your home screen — computed on-device.</p>
-</td>
-<td width="50%" valign="top">
-<h3>👥 Listen Together</h3>
-<p>Host or join a shared listening room and keep everyone on the same track.</p>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<h3>🌈 Material You theming</h3>
-<p>Dynamic artwork palettes, dark and light themes, and customizable accent colors.</p>
-</td>
-<td width="50%" valign="top">
-<h3>🚗 Anywhere playback</h3>
-<p>Sleep timer, Android Auto, and native desktop builds for Linux, Windows, and macOS.</p>
-</td>
-</tr>
-</table>
+| Area | What you can do |
+| --- | --- |
+| Home | Jump into recent shortcuts, browse **Made for you**, and explore **Quick picks** and **Moods & moments**. The transparent header keeps notifications, history, Listen Together, and settings within reach. |
+| Now Playing | Expand the mini player into a full-screen player with artwork-based color, playback controls, and a queue. On portrait tablets, the cover scales to leave room for the controls. |
+| Lyrics | Open the lyrics card for animated full-screen lyrics. Line and word highlighting depend on the timing data available for each song. |
+| Library | Organize playlists, albums, and artists, play local tracks, and access downloaded music. |
+| Listening | Keep playing with the screen off, set a sleep timer, or host a shared session with Listen Together. |
+| Sound | Adjust the 10-band equalizer, choose a preset, or apply an AutoEq headphone profile. |
 
 ## Screenshots
 
@@ -142,40 +86,44 @@ Melophile is not Material 3 as a coat of paint. Color, shape, motion, and layout
 </tr>
 </table>
 
-## Download
-
-| Platform | Package | Get Melophile |
-|:---|:---|:---|
-| **Android 8.0+** | `.apk` | [Download the latest release](https://github.com/beyondbday69/Melophile/releases) |
-| **Windows 10/11** | `.msix` / `.exe` | [Download the latest release](https://github.com/beyondbday69/Melophile/releases) |
-| **macOS** | `.dmg` | [Download the latest release](https://github.com/beyondbday69/Melophile/releases) |
-| **Linux** | `.AppImage` | [Download the latest release](https://github.com/beyondbday69/Melophile/releases) |
-
 ## Privacy
 
-- **Zero tracking.** No tracking SDKs, no telemetry harvesting, and no third-party marketing trackers in standard builds.
-- **Local-first listening.** Your library, playback history, and listening statistics live on your device.
-- **Optional Google history.** Melophile only contacts Google recommendation endpoints if you explicitly log in and choose to sync your history back to your YouTube account.
+- Melophile stores your library, listening history, and statistics on your device.
+- Browsing and playback send requests to YouTube services. Lyrics providers such as LRCLIB receive requests when you look up lyrics.
+- The Android updater contacts GitHub for release metadata and APK downloads. You can turn off automatic checks in **Settings → About us**.
+- Full builds can enable crash reporting when a Sentry DSN is configured. The [APK workflow](.github/workflows/build-apk.yml) leaves it empty.
 
 ## Build from source
 
-**Prerequisites:** JDK 21, the Android SDK for Android builds, and Git.
+Install Git and JDK 21. Android builds also require the Android SDK. These instructions target the branch containing the player and updater changes described above.
 
 ```bash
-git clone --recurse-submodules https://github.com/beyondbday69/Melophile.git
+git clone --branch refactor/untangle-composeapp --recurse-submodules https://github.com/beyondbday69/Melophile.git
 cd Melophile
+```
 
-# Android
-./gradlew :androidApp:assembleDebug
+For an existing checkout, run `git submodule update --init --recursive` to fetch the pinned `core` module.
 
-# Desktop — stage libmpv, then run
+### Android build
+
+Set `sdk.dir` in the root `local.properties` file to your Android SDK path, then run the debug build.
+
+```bash
+./gradlew :androidApp:assembleDebug -PisFullBuild=false
+```
+
+Find the debug APK under `androidApp/build/outputs/apk/debug/`. Use `-PisFullBuild=true` for the full variant. For the release configuration and version numbering, see the [Android build workflow](.github/workflows/build-apk.yml).
+
+### Desktop build
+
+Stage the native mpv libraries, then launch the desktop app.
+
+```bash
 ./gradlew :composeApp:mpvSetupAll
 ./gradlew :desktopApp:run
 ```
 
-> The `core` module is a git submodule. If you cloned without `--recurse-submodules`, run `git submodule update --init --recursive` first.
-
-**Stack:** Kotlin Multiplatform · Compose Multiplatform · Material 3 · Media3 · Room · Ktor · Koin
+On Windows, use `gradlew.bat` in place of `./gradlew`.
 
 ## Repository layout
 
@@ -189,11 +137,13 @@ cd Melophile
 | `scripts/` | Build, signing, and packaging helpers |
 | `asset/` | Screenshots and project artwork |
 
-Design references: [Material 3 guide](docs/design/MATERIAL_DESIGN_3_GUIDE.md) · [Expressive slider guide](docs/design/CUSTOM_M3_EXPRESSIVE_SLIDER_GUIDE.md) · [Material 3 knowledge base](docs/design/m3_material_design/README.md).
-
-Run the [APK signing helper](scripts/build_and_sign_apk.sh) from the repository root with the required signing credentials set: `bash scripts/build_and_sign_apk.sh`.
+See the [Material 3 guide](docs/design/MATERIAL_DESIGN_3_GUIDE.md), [expressive slider guide](docs/design/CUSTOM_M3_EXPRESSIVE_SLIDER_GUIDE.md), and [design reference library](docs/design/m3_material_design/README.md).
 
 ## Community & support
+
+Before [opening an issue](https://github.com/beyondbday69/Melophile/issues), check for an existing report. Include your Melophile build number, device, OS version, and steps to reproduce the problem. For layout issues, mention the orientation and attach a screenshot with personal details removed.
+
+See [Contributing](CONTRIBUTING.md), the [Code of Conduct](CODE_OF_CONDUCT.md), and the [GPL-3.0 license](LICENSE).
 
 <p align="center">
   <a href="https://discord.gg/Rq5tWVM9Hg"><img src="https://img.shields.io/badge/Discord-Join_the_community-7D5260?style=for-the-badge&amp;logo=discord&amp;logoColor=white" alt="Join the Discord community" /></a>
@@ -207,7 +157,7 @@ Run the [APK signing helper](scripts/build_and_sign_apk.sh) from the repository 
 
 ## Legal disclaimer
 
-Melophile is an open-source, educational, personal media client. It does not store or host any audio or video files on independent servers; all media streaming is requested client-side directly from public YouTube/Google content distribution endpoints.
+Melophile is an independent project with no affiliation to YouTube or Google. The client streams media from external services. Please respect the rights of creators and the terms of the services you use.
 
 <div align="center">
 <sub>Made with Kotlin, Compose, and a lot of Material 3.</sub>
