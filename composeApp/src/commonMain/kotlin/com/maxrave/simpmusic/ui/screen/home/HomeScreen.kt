@@ -142,6 +142,7 @@ fun HomeScreen(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val scrollState = rememberLazyListState()
+    val showHomeTopBar = false
     val isScrollingUp by scrollState.isScrollingUp()
     val isHeaderScrolled by remember(scrollState) {
         derivedStateOf {
@@ -356,7 +357,7 @@ fun HomeScreen(
                 .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)),
         ) {
             androidx.compose.animation.AnimatedVisibility(
-                visible = !isHeaderScrolled || isScrollingUp,
+                visible = showHomeTopBar && (!isHeaderScrolled || isScrollingUp),
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
             ) {
