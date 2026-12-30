@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.screen.library
 
+import com.maxrave.simpmusic.ui.component.DRAGGABLE_SONG_ROW
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterExitState
@@ -1091,7 +1092,7 @@ fun LocalPlaylistScreen(
         items(
             count = trackPagingItems.itemCount,
             key = { index -> trackPagingItems[index]?.second?.id ?: "placeholder_$index" },
-            contentType = { "song_row" },
+            contentType = { DRAGGABLE_SONG_ROW },
         ) { index ->
             val item = trackPagingItems[index]?.first
             if (item != null) {

@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -40,16 +41,8 @@ fun rememberDragDropState(
     return state
 }
 
-fun LazyListState.getVisibleItemInfoFor(absoluteIndex: Int): LazyListItemInfo? =
-    this
-        .layoutInfo
-        .visibleItemsInfo
-        .getOrNull(
-            absoluteIndex -
-                this.layoutInfo.visibleItemsInfo
-                    .first()
-                    .index,
-        )
+// The local playlist has a non-draggable header. Both lists mark the movable rows with this type.
+internal const val DRAGGABLE_SONG_ROW = "song_row"
 
 val LazyListItemInfo.offsetEnd: Int
     get() = this.offset + this.size
@@ -116,20 +109,9 @@ class DragDropState internal constructor(
 
     var currentIndexOfDraggedItem by mutableStateOf<Int?>(null)
 
-    private val initialOffsets: Pair<Int, Int>?
-        get() = initiallyDraggedElement?.let { Pair(it.offset, it.offsetEnd) }
-
-    private val currentElement: LazyListItemInfo?
-        get() =
-            currentIndexOfDraggedItem?.let {
-                state.getVisibleItemInfoFor(absoluteIndex = it)
-            }
-
-    private var currentSwapFromTo by mutableStateOf<Pair<Int, Int>?>(null)
-
     fun onDragStart(offset: Offset) {
         state.layoutInfo.visibleItemsInfo
-            .firstOrNull { item -> offset.y.toInt() in item.offset..(item.offset + item.size) }
+            .firstOrNull { item -> item.contentType == DRAGGABLE_SONG_ROW && offset.y.toInt() in item.offset until item.offsetEnd }
             ?.also {
                 currentIndexOfDraggedItem = it.index
                 initiallyDraggedElement = it
@@ -138,13 +120,18 @@ class DragDropState internal constructor(
     }
 
     fun onDragInterrupted(end: Boolean = false) {
-        currentSwapFromTo?.let { (from, to) ->
-            if (from != to && from >= 0 && to >= 0 && end) {
-                currentIndexOfDraggedItem = to
-                onSwap(from, to)
+        // Resolve once against the final layout, including any edge scrolling during the gesture.
+        val source = initiallyDraggedElement
+        if (end && source != null) {
+            val center = source.offset + source.size / 2f + draggedDistance
+            val target = state.layoutInfo.visibleItemsInfo
+                .filter { it.contentType == DRAGGABLE_SONG_ROW }
+                .minByOrNull { abs(it.offset + it.size / 2f - center) }
+            if (target != null && target.index != source.index) {
+                currentIndexOfDraggedItem = target.index
+                onSwap(source.index, target.index)
             }
         }
-        currentSwapFromTo = null
         if (currentIndexOfDraggedItem != null) {
             previousIndexOfDraggedItem = currentIndexOfDraggedItem
             val startOffset = draggingItemOffset
@@ -164,29 +151,7 @@ class DragDropState internal constructor(
     }
 
     fun onDrag(offset: Offset) {
-        draggedDistance += offset.y
-        currentSwapFromTo = null
-
-        initialOffsets?.let { (topOffset, bottomOffset) ->
-            val startOffset = topOffset + draggedDistance
-            val endOffset = bottomOffset + draggedDistance
-
-            currentElement?.let { hovered ->
-                state.layoutInfo.visibleItemsInfo
-                    .filterNot { item -> item.offsetEnd < startOffset || item.offset > endOffset || hovered.index == item.index }
-                    .firstOrNull { item ->
-                        val delta = (startOffset - hovered.offset)
-                        when {
-                            delta > 0 -> (endOffset > item.offsetEnd)
-                            else -> (startOffset < item.offset)
-                        }
-                    }?.also { item ->
-                        currentIndexOfDraggedItem?.let { current ->
-                            currentSwapFromTo = Pair(current, item.index)
-                        }
-                    }
-            }
-        }
+        if (initiallyDraggedElement != null) draggedDistance += offset.y
     }
 
     fun checkForOverScroll(): Float {

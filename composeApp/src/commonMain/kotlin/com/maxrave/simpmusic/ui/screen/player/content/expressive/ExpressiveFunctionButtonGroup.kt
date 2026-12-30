@@ -118,7 +118,7 @@ fun ExpressiveFunctionButtonGroup(
                 onClick = { actions.onUIEvent(UIEvent.Repeat) },
             ) { color ->
                 ToggleGlyph(repeat, 26f) {
-                    Crossfade(repeat is RepeatState.One, tween(150), label = "Repeat mode") { one ->
+                    Crossfade(repeat is RepeatState.One, animationSpec = tween(150), label = "Repeat mode") { one ->
                         Icon(if (one) SimpIcons.RepeatOne else SimpIcons.Repeat, null, Modifier.size(22.dp), tint = color)
                     }
                 }

@@ -528,7 +528,8 @@ fun QueueBottomSheet(
     val dragDropState =
         rememberDragDropState(lazyListState) { from, to ->
             coroutineScope.launch {
-                musicServiceHandler.swap(from, to)
+                val tracks = musicServiceHandler.queueData.value?.data?.listTracks.orEmpty()
+                if (from in tracks.indices && to in tracks.indices) musicServiceHandler.swap(from, to)
             }
         }
     var overscrollJob by remember { mutableStateOf<Job?>(null) }
@@ -680,7 +681,7 @@ fun QueueBottomSheet(
                             )
                         }
                 ) {
-                    itemsIndexed(queue, key = { index, _ -> keys[index] }) { index, track ->
+                    itemsIndexed(queue, key = { index, _ -> keys[index] }, contentType = { _, _ -> DRAGGABLE_SONG_ROW }) { index, track ->
                         DraggableItem(dragDropState, index, Modifier) { dragging ->
                             val playing = index == currentIndex
                             val fill by animateColorAsState(
@@ -692,19 +693,23 @@ fun QueueBottomSheet(
                                 label = "Queue row",
                             )
                             val radius by animateDpAsState(if (dragging || playing) 24.dp else 10.dp)
-                            SongFullWidthItems(
-                                track = track,
-                                isPlaying = playing,
-                                shouldShowDragHandle = true,
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp)
+                            Box(
+                                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp)
                                     .clip(RoundedCornerShape(radius)).background(fill),
-                                onClickListener = { musicServiceHandler.playMediaItemInMediaSource(index) },
-                                onMoreClickListener = {
-                                    clickMoreIndex = index
-                                    shouldShowQueueItemBottomSheet = true
-                                },
-                                onAddToQueue = { sharedViewModel.addListToQueue(arrayListOf(track)) },
-                            )
+                            ) {
+                                SongFullWidthItems(
+                                    track = track,
+                                    isPlaying = playing,
+                                    shouldShowDragHandle = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClickListener = { musicServiceHandler.playMediaItemInMediaSource(index) },
+                                    onMoreClickListener = {
+                                        clickMoreIndex = index
+                                        shouldShowQueueItemBottomSheet = true
+                                    },
+                                    onAddToQueue = { sharedViewModel.addListToQueue(arrayListOf(track)) },
+                                )
+                            }
                         }
                     }
                 }

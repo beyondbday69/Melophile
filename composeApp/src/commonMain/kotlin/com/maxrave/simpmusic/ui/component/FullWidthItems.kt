@@ -138,7 +138,8 @@ fun SongFullWidthItems(
         .getSongAsFlow(songEntity?.videoId ?: track?.videoId ?: "")
         .mapNotNull { it?.downloadState }
         .collectAsStateWithLifecycle(initialValue = DownloadState.STATE_NOT_DOWNLOADED)
-    val offsetX = remember { Animatable(initialValue = 0f) }
+    val itemVideoId = track?.videoId ?: songEntity?.videoId ?: ""
+    val offsetX = remember(itemVideoId, selectionMode, isPlaying, onAddToQueue != null) { Animatable(initialValue = 0f) }
     var heightDp by remember { mutableStateOf(0.dp) }
 
     Box(
@@ -166,7 +167,6 @@ fun SongFullWidthItems(
                 }
             }
         }
-        val itemVideoId = track?.videoId ?: songEntity?.videoId ?: ""
         Box(
             modifier =
                 modifier
@@ -189,9 +189,8 @@ fun SongFullWidthItems(
                                 null
                             },
                     ).animateContentSize()
-                    // Keyed on selectionMode so the swipe detector is torn down when selection
-                    // starts — keyed on Unit it would keep running with the stale flag captured.
-                    .pointerInput(selectionMode) {
+                    // A stable queue key can outlive a playback change or a reorder.
+                    .pointerInput(selectionMode, itemVideoId, isPlaying, onAddToQueue != null) {
                         if (!isPlaying && onAddToQueue != null && !selectionMode) {
                             detectHorizontalDragGestures(
                                 onHorizontalDrag = { change, dragAmount ->
@@ -204,6 +203,7 @@ fun SongFullWidthItems(
                                         }
                                     }
                                 },
+                                onDragCancel = { coroutineScope.launch { offsetX.animateTo(0f) } },
                                 onDragEnd = {
                                     if (offsetX.value == maxOffset) {
                                         onAddToQueue(
