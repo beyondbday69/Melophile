@@ -41,7 +41,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -123,6 +122,8 @@ import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.MoreAlbumsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
+import com.maxrave.simpmusic.ui.theme.ForceDarkContent
+import com.maxrave.simpmusic.ui.theme.LocalArtworkSeed
 import com.maxrave.simpmusic.ui.theme.artworkPaletteStyle
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.ArtistScreenState
@@ -212,7 +213,7 @@ fun ArtistScreen(
             artworkSeed = paletteState.palette.getColorFromPalette().takeUnless { color -> color == Color.Black }
         }
     }
-    val seed = artworkSeed ?: MaterialTheme.colorScheme.primary
+    val seed = LocalArtworkSeed.current ?: artworkSeed ?: MaterialTheme.colorScheme.primary
     val artistColors = rememberDynamicColorScheme(
         seedColor = seed,
         isDark = true,
@@ -240,7 +241,7 @@ fun ArtistScreen(
             }
 
             is ArtistScreenState.Success -> {
-                MaterialExpressiveTheme(colorScheme = artistColors, typography = typo(artistColors, forceDark = true)) {
+                ForceDarkContent(darkScheme = artistColors) {
                     Box(Modifier.fillMaxSize().background(artistColors.surface)) {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),

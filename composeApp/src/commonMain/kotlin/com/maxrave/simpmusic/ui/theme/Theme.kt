@@ -225,8 +225,8 @@ fun AppTheme(
                 style = paletteStyle,
                 modifyColorScheme = { cs ->
                     if (dynamicSeedColor != null) {
-                        if (isDark) cs.copy(background = appBlack, surface = appBlack, onBackground = appLight, onSurface = appLight)
-                        else cs.copy(background = appBackground, surface = appBackground, onBackground = appBlack, onSurface = appBlack)
+                        if (isDark) cs.copy(background = appBlack, surface = appBlack)
+                        else cs.copy(background = appBackground, surface = appBackground)
                     } else {
                         if (isDark) cs.withAppDarkSurfaces() else cs.withAppLightSurfaces()
                     }
@@ -245,7 +245,7 @@ fun AppTheme(
                 style = paletteStyle,
                 modifyColorScheme = { cs ->
                     if (dynamicSeedColor != null) {
-                        cs.copy(background = appBlack, surface = appBlack, onBackground = appLight, onSurface = appLight)
+                        cs.copy(background = appBlack, surface = appBlack)
                     } else {
                         cs.withAppDarkSurfaces()
                     }
@@ -258,7 +258,7 @@ fun AppTheme(
         content = {
             CompositionLocalProvider(
                 LocalRippleConfiguration provides SoftRippleConfiguration,
-                LocalContentColor provides colorScheme.onSurfaceVariant,
+                LocalContentColor provides colorScheme.onSurface,
                 LocalAppColors provides if (isDark) DarkAppColors else LightAppColors,
                 LocalIsDarkTheme provides isDark,
                 LocalForcedDarkColorScheme provides forcedDarkScheme,
@@ -267,7 +267,7 @@ fun AppTheme(
                 content = content,
             )
         },
-        typography = typo(colorScheme),
+        typography = typo(),
     )
 }
 
@@ -313,27 +313,27 @@ private val SoftRippleConfiguration =
  * Wraps immersive screens — artist, album, playlist, local playlist, podcast and the players — which
  * always draw over dark artwork and must therefore render dark even on the light theme.
  *
- * [LocalForceDarkText] alone is not enough: it only recolors text through [typo]. Icons, buttons and
- * every other Material default read [LocalContentColor] and [MaterialTheme.colorScheme], which at
- * light theme resolve to dark-on-light and turn grey and unreadable over the artwork. Providing the
- * dark scheme here fixes the whole subtree in one place.
+ * Pass a screen-specific scheme to keep its controls, plain text and sheets on the same palette.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ForceDarkContent(content: @Composable () -> Unit) {
-    val darkScheme = LocalForcedDarkColorScheme.current ?: MaterialTheme.colorScheme
+fun ForceDarkContent(
+    darkScheme: ColorScheme = LocalForcedDarkColorScheme.current ?: MaterialTheme.colorScheme,
+    content: @Composable () -> Unit,
+) {
     MaterialExpressiveTheme(
         colorScheme = darkScheme,
         content = {
             CompositionLocalProvider(
                 LocalForceDarkText provides true,
+                LocalForcedDarkColorScheme provides darkScheme,
                 LocalIsDarkTheme provides true,
-                LocalContentColor provides darkScheme.onSurfaceVariant,
+                LocalContentColor provides darkScheme.onSurface,
                 LocalAppColors provides DarkAppColors,
                 content = content,
             )
         },
-        typography = typo(darkScheme, forceDark = true),
+        typography = typo(),
     )
 }
 

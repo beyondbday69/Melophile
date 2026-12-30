@@ -1,7 +1,5 @@
 package com.maxrave.simpmusic.ui.theme
 
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -74,24 +72,17 @@ val LocalAppFontFamily = staticCompositionLocalOf<FontFamily?> { null }
 @Composable
 fun fontFamily(): FontFamily = LocalAppFontFamily.current ?: plusJakartaSansFamily()
 
-/**
- * When true, [typo] keeps the original always-light text colors (pure white titles, #A8A8A8 body)
- * regardless of theme. Immersive screens drawn over dark artwork provide `true` so their text stays
- * readable at light theme. Everything else leaves it false and gets theme-aware colors.
- */
+/** Marks immersive surfaces for artwork, placeholders and sheet colors. */
 val LocalForceDarkText = staticCompositionLocalOf { false }
 
+// Leave foregrounds unspecified so Material Text inherits the current control's content color,
+// including its disabled state. Artwork cards can opt into explicit colors for BasicText.
 @Composable
 fun typo(
-    colorScheme: ColorScheme = MaterialTheme.colorScheme,
-    forceDark: Boolean = LocalForceDarkText.current,
+    titleColor: Color = Color.Unspecified,
+    bodyColor: Color = Color.Unspecified,
 ): Typography {
     val fontFamily = fontFamily()
-
-    // Titles were pure white, everything else muted gray (#A8A8A8) in the old dark-only palette.
-    // forceDark keeps that; otherwise both come from the scheme (theme-aware light/dark).
-    val titleColor = if (forceDark) Color.White else colorScheme.onBackground
-    val bodyColor = if (forceDark) Color(0xFFA8A8A8) else colorScheme.onSurfaceVariant
 
     val typo =
         Typography(

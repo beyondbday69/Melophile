@@ -55,8 +55,6 @@ import com.maxrave.simpmusic.ui.icon.GraphicEq
 import com.maxrave.simpmusic.ui.icon.LibraryMusic
 import com.maxrave.simpmusic.ui.icon.QueueMusic
 import com.maxrave.simpmusic.ui.icon.SimpIcons
-import com.maxrave.simpmusic.ui.theme.appAccent
-import com.maxrave.simpmusic.ui.theme.appBlack
 import com.maxrave.simpmusic.ui.theme.typo
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.StringResource
@@ -187,8 +185,8 @@ fun ExpressiveLibraryButtonGroup(
             val restingContainer = if (isSelected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh
             val restingContent = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
 
-            val containerColor = lerp(restingContainer, appAccent, clickProgress.value)
-            val contentColor = lerp(restingContent, appBlack, clickProgress.value)
+            val containerColor = lerp(restingContainer, colorScheme.tertiary, clickProgress.value)
+            val contentColor = lerp(restingContent, colorScheme.onTertiary, clickProgress.value)
 
             Box(
                 modifier = Modifier

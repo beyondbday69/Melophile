@@ -47,7 +47,6 @@ import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -99,6 +98,7 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.ExpressiveFunctionButtonGroup
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.ExpressiveTransportRow
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.WavySeekBar
+import com.maxrave.simpmusic.ui.theme.ForceDarkContent
 import com.maxrave.simpmusic.ui.theme.LocalArtworkSeed
 import com.maxrave.simpmusic.ui.theme.LocalForcedDarkColorScheme
 import com.maxrave.simpmusic.ui.theme.artworkPaletteStyle
@@ -149,10 +149,7 @@ internal fun NowPlayingExpressiveTheme(
             isAmoled = false,
             style = artworkPaletteStyle(seedColor),
         )
-    MaterialExpressiveTheme(
-        colorScheme = derivedScheme,
-        typography = typo(derivedScheme, forceDark = true),
-    ) {
+    ForceDarkContent(darkScheme = derivedScheme) {
         val fullBounds = com.maxrave.simpmusic.ui.screen.player.LocalPlayerFullBounds.current
         LaunchedEffect(derivedScheme.background) {
             fullBounds?.cardColor = derivedScheme.background
@@ -846,7 +843,7 @@ internal fun ColumnScope.ExpressivePlaybackControls(
             // brush — no overlay, no clipping.
             val shimmerSpan = 140f
             val shimmerHead = crossfadeSweep * (shimmerSpan * 3f) - shimmerSpan
-            val labelColor = typo().bodyMedium.color
+            val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
             Text(
                 text = stringResource(Res.string.crossfading),
                 style =
