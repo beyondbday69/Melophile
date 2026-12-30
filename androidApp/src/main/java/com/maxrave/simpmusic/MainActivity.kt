@@ -119,6 +119,16 @@ class MainActivity : AppCompatActivity() {
     @ExperimentalFoundationApi
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            navigationBarStyle =
+                SystemBarStyle.dark(
+                    scrim = Color.Transparent.toArgb(),
+                ),
+            statusBarStyle =
+                SystemBarStyle.dark(
+                    scrim = Color.Transparent.toArgb(),
+                ),
+        )
         loadKoinModules(
             module {
                 single<AppCompatActivity> { this@MainActivity }
@@ -181,16 +191,6 @@ class MainActivity : AppCompatActivity() {
             putString(SELECTED_LANGUAGE, AppCompatDelegate.getApplicationLocales().toLanguageTags())
         }
 
-        enableEdgeToEdge(
-            navigationBarStyle =
-                SystemBarStyle.dark(
-                    scrim = Color.Transparent.toArgb(),
-                ),
-            statusBarStyle =
-                SystemBarStyle.dark(
-                    scrim = Color.Transparent.toArgb(),
-                ),
-        )
         viewModel.checkIsRestoring()
         try {
             val request =

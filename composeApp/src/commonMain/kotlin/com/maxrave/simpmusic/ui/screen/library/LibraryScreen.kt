@@ -282,8 +282,9 @@ fun LibraryScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(top = innerPadding.calculateTopPadding())
                 .verticalScroll(scrollState)
-                .padding(top = innerPadding.calculateTopPadding(), bottom = 180.dp),
+                .padding(bottom = 180.dp),
         ) {
             // Selection Top Bar if active
             AnimatedVisibility(visible = selectionState.isActive) {

@@ -192,6 +192,7 @@ fun AppTheme(
     customThemeColor: Color? = null,
     liquidGlassEnabled: Boolean = true,
     dynamicSeedColor: Color? = null,
+    darkSystemBarBackground: Boolean = false,
     content:
         @Composable()
         () -> Unit,
@@ -252,7 +253,7 @@ fun AppTheme(
                 },
             )
         }
-    SystemBarAppearanceEffect(isDark)
+    SystemBarAppearanceEffect(isDark || darkSystemBarBackground)
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
         content = {

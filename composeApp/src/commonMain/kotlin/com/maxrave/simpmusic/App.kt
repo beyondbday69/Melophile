@@ -118,6 +118,11 @@ import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.WrappedDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.MixForYouDestination
+import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
+import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
+import com.maxrave.simpmusic.ui.navigation.destination.list.LocalPlaylistDestination
+import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
+import com.maxrave.simpmusic.ui.navigation.destination.list.PodcastDestination
 import com.maxrave.simpmusic.ui.navigation.destination.player.FullscreenDestination
 import com.maxrave.simpmusic.ui.navigation.graph.AppNavigationGraph
 import com.maxrave.simpmusic.ui.screen.MiniPlayer
@@ -435,8 +440,21 @@ fun App(
 
     val activeDynamicSeed = if (isMaterialDynamicColorEnabled && isShowMiniPlayer) dynamicTrackColor else null
 
+    // The status bar is transparent. Immersive destinations draw dark surfaces
+    // even when the rest of the app is light. Keep one owner during transitions.
+    val currentEntry by navController.currentBackStackEntryAsState()
+    val darkArtworkVisible = currentEntry?.destination?.hierarchy?.any {
+        it.hasRoute(AlbumDestination::class) || it.hasRoute(ArtistDestination::class) ||
+            it.hasRoute(LocalPlaylistDestination::class) || it.hasRoute(PlaylistDestination::class) ||
+            it.hasRoute(PodcastDestination::class) || it.hasRoute(AnalyticsDestination::class) ||
+            it.hasRoute(WrappedDestination::class) || it.hasRoute(FullscreenDestination::class)
+    } == true
+    val playerCoversStatusBar by remember(morphController, isTabletLandscape) {
+        derivedStateOf { !isTabletLandscape && morphController.progress >= 0.9f }
+    }
     AppTheme(
         themeMode = themeMode,
+        darkSystemBarBackground = darkArtworkVisible || playerCoversStatusBar,
         themeColorSource = themeColorSource,
         customThemeColor = parseThemeColorHex(customThemeColorHex),
         // Desktop is unconditionally true — the liquid-glass setting row is Android-only, and the

@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +59,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -351,10 +352,34 @@ fun HomeScreen(
         )
     }
 
-    Column(Modifier.fillMaxSize()) {
+    val statusBars = WindowInsets.statusBars
+    Column(
+        Modifier.fillMaxSize().drawBehind {
+            // Paint one continuous surface behind the clock and the intro. Only the
+            // controls are inset. Read scroll geometry at draw time to avoid recomposition.
+            if (!loading && homeData.isNotEmpty()) {
+                val intro = scrollState.layoutInfo.visibleItemsInfo.firstOrNull()
+                if (intro?.key == "home_intro" && intro.size > 0) {
+                    // Scale the scroll offset too, so the last trace of tint leaves
+                    // with the intro instead of snapping off under the clock.
+                    val height = intro.size.toFloat() + statusBars.getTop(this)
+                    val start = intro.offset * (height / intro.size)
+                    val end = start + height
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(animatedColor.copy(alpha = 0.45f), pageBackground),
+                            startY = start,
+                            endY = end,
+                        ),
+                        size = Size(size.width, end.coerceIn(0f, size.height)),
+                    )
+                }
+            }
+        },
+    ) {
         Column(
             Modifier.fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)),
+                .windowInsetsPadding(statusBars.only(WindowInsetsSides.Top)),
         ) {
             androidx.compose.animation.AnimatedVisibility(
                 visible = showHomeTopBar && (!isHeaderScrolled || isScrollingUp),
@@ -420,17 +445,9 @@ fun HomeScreen(
                         verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
                         item(key = "home_intro") {
-                            Box(
-                                Modifier.background(
-                                    Brush.verticalGradient(
-                                        listOf(animatedColor.copy(alpha = 0.45f), pageBackground),
-                                    ),
-                                ),
-                            ) {
-                                Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                                    HomeShortcuts(shortcuts, navController)
-                                    FeaturedTracks(featured, viewModel, sharedViewModel, navController)
-                                }
+                            Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                                HomeShortcuts(shortcuts, navController)
+                                FeaturedTracks(featured, viewModel, sharedViewModel, navController)
                             }
                         }
                         if (quickPicks != null && quickPicks.contents.isNotEmpty()) {
