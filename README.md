@@ -8,6 +8,7 @@
 Built with Kotlin Multiplatform, Compose, and Material 3 Expressive.</p>
 
 <p>
+  <a href="https://beyondbday69.github.io/Melophile/"><b>Interactive preview</b></a> ·
   <a href="#android"><b>Android launch status</b></a> ·
   <a href="#features">Features</a> ·
   <a href="#screenshots">Screenshots</a> ·
@@ -19,7 +20,7 @@ Built with Kotlin Multiplatform, Compose, and Material 3 Expressive.</p>
 
 Melophile is a free, ad-free fork of [SimpMusic](https://github.com/maxrave-dev/SimpMusic). It uses unofficial YouTube Music and YouTube endpoints, so changes to those services can temporarily interrupt search or playback.
 
-## Download
+## Launch status
 
 ### Android
 
@@ -36,7 +37,7 @@ The [Android workflow](.github/workflows/build-apk.yml) builds unsigned release 
 
 ### In-app updates
 
-Go to **Settings → About us → Check for update**. Enable **Automatic check for update** to check on launch. The app matches your installed variant, downloads the APK after you confirm, and checks its size, SHA-256 digest, package name, and version before opening the Android installer.
+Go to **Settings → About us → Check for update**. Enable **Automatic check for update** to check on launch. The app matches your installed variant, downloads the APK after you confirm, and checks its size, SHA-256 digest, package name, signing certificate, and version before opening the Android installer.
 
 If Android asks for install permission, return to Melophile after granting it and tap **Install Now**. You still confirm each installation.
 
@@ -48,7 +49,7 @@ For Windows, macOS, or Linux, see the [desktop build instructions](#desktop-buil
 
 | Area | What you can do |
 | --- | --- |
-| Home | Jump into recent shortcuts, browse **Made for you**, and explore **Quick picks** and **Moods & moments**. The transparent header keeps notifications, history, Listen Together, and settings within reach. |
+| Home | Jump into recent shortcuts, browse **Made for you**, and explore **Quick picks** and **Moods & moments**. |
 | Now Playing | Expand the mini player into a full-screen player with artwork-based color, playback controls, and a queue. On portrait tablets, the cover scales to leave room for the controls. |
 | Lyrics | Open the lyrics card for animated full-screen lyrics. Line and word highlighting depend on the timing data available for each song. |
 | Library | Organize playlists, albums, and artists, play local tracks, and access downloaded music. |
