@@ -1,4 +1,4 @@
-name: Build & Preview SimpMusic
+name: Build & Preview Melophile
 
 on:
   workflow_dispatch:
@@ -7,8 +7,7 @@ on:
       - main
 
 permissions:
-  contents: write
-  actions: write
+  contents: read
 
 jobs:
   build-and-preview:
@@ -55,98 +54,29 @@ jobs:
       - name: Export Library Definitions
         run: ./gradlew exportLibraryDefinitions
 
-      - name: Configure Build Version
-        run: |
-          BUILD_NUM="${{ github.run_number }}"
-          TIMESTAMP="$(date +'%Y%m%d%H%M')"
-          BASE_VERSION="2.2.0"
-          APP_VERSION_CODE=$((59000 + BUILD_NUM))
-          APP_VERSION_NAME="${BASE_VERSION}-b${BUILD_NUM}-${TIMESTAMP}"
-          RELEASE_TAG="v${APP_VERSION_NAME}"
-          echo "APP_VERSION_CODE=$APP_VERSION_CODE" >> $GITHUB_ENV
-          echo "APP_VERSION_NAME=$APP_VERSION_NAME" >> $GITHUB_ENV
-          echo "RELEASE_TAG=$RELEASE_TAG" >> $GITHUB_ENV
-          echo "Configured build version: $APP_VERSION_NAME (code: $APP_VERSION_CODE, tag: $RELEASE_TAG)"
+      - name: Build isolated debug preview
+        run: ./gradlew :androidApp:assembleDebug -PisFullBuild=true
 
-      - name: Build Android App (APK)
-        run: |
-          ./gradlew :androidApp:assembleRelease -PversionCode=${{ env.APP_VERSION_CODE }} -PversionName=${{ env.APP_VERSION_NAME }} -x lint -x test -x lintVitalRelease -x lintVitalAnalyzeRelease
-
-      - name: Locate & Name Output APKs
-        run: |
-          mkdir -p release_apk_named
-          if ls androidApp/build/outputs/apk/release/*.apk 1> /dev/null 2>&1; then
-            SRC_APK=$(ls androidApp/build/outputs/apk/release/*.apk | head -n 1)
-            BUILD_FLAVOR="release"
-          else
-            SRC_APK=$(ls androidApp/build/outputs/apk/debug/*.apk | head -n 1)
-            BUILD_FLAVOR="debug"
-          fi
-
-          NAMED_APK="release_apk_named/SimpMusic-${APP_VERSION_NAME}-arm64-v8a.apk"
-          cp "$SRC_APK" "$NAMED_APK"
-
-          echo "PRIMARY_APK=$NAMED_APK" >> $GITHUB_ENV
-          echo "BUILD_FLAVOR=$BUILD_FLAVOR" >> $GITHUB_ENV
-
-      - name: Upload Android APK Artifact
-        continue-on-error: true
+      - name: Upload preview artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SimpMusic-arm64-apk
-          path: ${{ env.PRIMARY_APK }}
-          compression-level: 9
-          if-no-files-found: warn
+          name: Melophile-debug-arm64
+          path: androidApp/build/outputs/apk/debug/*arm64-v8a*.apk
+          if-no-files-found: error
 
-      - name: Create GitHub Release with APK
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="${{ env.RELEASE_TAG }}"
-          RELEASE_NOTES="### 📦 Download APK
-          **SimpMusic ${APP_VERSION_NAME}** (Version Code: \`${APP_VERSION_CODE}\`)
-          Built from commit \`${{ github.sha }}\` on branch \`${{ github.ref_name }}\`."
-          gh release create "$TAG" "${{ env.PRIMARY_APK }}" \
-            --title "SimpMusic ${APP_VERSION_NAME}" \
-            --notes "$RELEASE_NOTES" \
-            --prerelease || true
-
-      - name: Deploy Live In-Browser Preview (Appetize.io)
-        continue-on-error: true
+      - name: Deploy requested browser preview
+        if: github.event_name == 'workflow_dispatch'
         env:
           APPETIZE_TOKEN: ${{ secrets.APPETIZE_API_TOKEN }}
-          APPETIZE_PUBLIC_KEY: "xlbp5fcq67yo5d2amk2rqqcasi"
+          PREVIEW_KEY: ${{ vars.APPETIZE_PUBLIC_KEY }}
         run: |
-          TOKEN="${APPETIZE_TOKEN:-tok_jrrw4lldoe3njadrnkrvjtjj7e}"
-          APK_FILE="${{ env.PRIMARY_APK }}"
-          echo "Deploying $APK_FILE to Appetize.io..."
-          RESP=$(curl -s -u "$TOKEN:" \
-            "https://api.appetize.io/v1/apps/$APPETIZE_PUBLIC_KEY" \
-            -F "file=@$APK_FILE" \
-            -F "platform=android")
-          echo "Appetize response: $RESP"
-          PREVIEW_URL="https://appetize.io/app/$APPETIZE_PUBLIC_KEY?device=pixel7"
-          echo "APPETIZE_PREVIEW_URL=$PREVIEW_URL" >> $GITHUB_ENV
-          echo "### 📱 Live In-Browser Interactive Preview" >> $GITHUB_STEP_SUMMARY
-          echo "Test and interact with this build live in your browser without installing:" >> $GITHUB_STEP_SUMMARY
-          echo "👉 **[Launch SimpMusic on Appetize.io]($PREVIEW_URL)**" >> $GITHUB_STEP_SUMMARY
-
-      - name: Upload to Firebase App Distribution
-        if: env.BUILD_FLAVOR == 'release'
-        continue-on-error: true
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
-            pip install cryptography
-            APK_FILE="${{ env.PRIMARY_APK }}"
-            python scripts/upload_to_firebase.py \
-              --apk "$APK_FILE" \
-              --app-id "1:160945537270:android:0a1116bfe83ad9e169ecd7" \
-              --release-notes "SimpMusic ${APP_VERSION_NAME} (Build ${APP_VERSION_CODE}) - Direct in-app GitHub updater, Material 3 Expressive motion, and dynamic colors."
-          else
-            echo "ℹ️ FIREBASE_SERVICE_ACCOUNT secret not provided, skipping Firebase upload."
-          fi
+          set -euo pipefail
+          if [[ -z "$APPETIZE_TOKEN" || -z "$PREVIEW_KEY" ]]; then exit 0; fi
+          files=(androidApp/build/outputs/apk/debug/*arm64-v8a*.apk)
+          curl --fail --silent --show-error -o /dev/null -u "$APPETIZE_TOKEN:" \
+            "https://api.appetize.io/v1/apps/$PREVIEW_KEY" \
+            -F "file=@${files[0]}" -F "platform=android"
+          echo "[Open preview](https://appetize.io/app/$PREVIEW_KEY)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Clean Gradle Locks Before Caching
         if: always()

@@ -8,7 +8,7 @@
 Built with Kotlin Multiplatform, Compose, and Material 3 Expressive.</p>
 
 <p>
-  <a href="https://github.com/beyondbday69/Melophile/releases"><b>Download for Android</b></a> ·
+  <a href="#android"><b>Android launch status</b></a> ·
   <a href="#features">Features</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#privacy">Privacy</a> ·
@@ -23,20 +23,22 @@ Melophile is a free, ad-free fork of [SimpMusic](https://github.com/maxrave-dev/
 
 ### Android
 
-The [Android workflow](.github/workflows/build-apk.yml) publishes **ARM64 APKs for Android 8.0 and newer** as GitHub prereleases.
+**Pre-launch preview for Android 8.0+ (ARM64).** Please wait for the new signing key and installation announcement. The previous signing key was included in the public source. Builds signed with it should be treated as untrusted. A replacement key may require a fresh installation. Back up your library before removing an existing installation.
 
-1. Open [Melophile Releases](https://github.com/beyondbday69/Melophile/releases) and expand **Assets**. Choose the highest build number with a compatible APK. For example, `b52` is newer than `b9`, even if GitHub lists `b9` first.
-2. For the standard build, download the file ending in `-full-release-arm64-v8a.apk`. If you already use the FOSS build, look for `-foss-release-arm64-v8a.apk`.
-3. Open the APK and follow the Android installation prompts.
+The [Android workflow](.github/workflows/build-apk.yml) builds unsigned release artifacts on push. These are for inspection only. For an installable local preview, use the debug build instructions below.
+
+#### Maintainer release checklist
+
+1. Generate a new private Android signing key outside the repository and back it up securely. Revoke the old Appetize token. Check that the selected branch contains the updated signing workflow.
+2. Store the base64-encoded keystore and its credentials in GitHub Actions secrets named `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. Never reuse the exposed key.
+3. After testing on a device, manually run **Build Android APK** with **release** and **Publish as GitHub Release** selected. Verify the certificate fingerprint against your offline copy before announcing the prerelease.
+4. Publish migration instructions and the new certificate fingerprint before enabling a download link on the site.
 
 ### In-app updates
 
 Go to **Settings → About us → Check for update**. Enable **Automatic check for update** to check on launch. The app matches your installed variant, downloads the APK after you confirm, and checks its size, SHA-256 digest, package name, and version before opening the Android installer.
 
 If Android asks for install permission, return to Melophile after granting it and tap **Install Now**. You still confirm each installation.
-
-> [!TIP]
-> Older builds checked a different project's releases. If your copy misses an update, install the newest matching Melophile APK manually once, then use the in-app checker for future builds.
 
 ### Desktop
 
