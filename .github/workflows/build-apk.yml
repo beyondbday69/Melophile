@@ -123,37 +123,57 @@ jobs:
             -x lintVitalAnalyzeRelease \
             -x check
 
+      - name: Select ARM64 APK
+        id: select
+        env:
+          BUILD_TYPE: ${{ steps.versioning.outputs.build_type }}
+          BUILD_VARIANT: ${{ steps.versioning.outputs.build_variant }}
+          VERSION_NAME: ${{ steps.versioning.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(androidApp/build/outputs/apk/"$BUILD_TYPE"/*arm64-v8a*.apk)
+          [[ ${#files[@]} == 1 ]] || { echo "Expected one ARM64 APK"; exit 1; }
+          mkdir -p output_apk
+          NAME="Melophile-$VERSION_NAME-$BUILD_VARIANT-$BUILD_TYPE-arm64-v8a.apk"
+          if [[ "$BUILD_TYPE" == release ]]; then NAME="${NAME%.apk}-unsigned.apk"; fi
+          cp "${files[0]}" "output_apk/$NAME"
+          echo "apk=output_apk/$NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Sign and verify requested release
+        if: github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.build_type == 'release'
+        id: sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          APK: ${{ steps.select.outputs.apk }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_BASE64:?Missing private release keystore}" "${STORE_PASSWORD:?}" "${KEY_ALIAS:?}" "${KEY_PASSWORD:?}"
+          keystore=$(mktemp)
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          signed="${APK%-unsigned.apk}.apk"
+          "$signer" sign --ks "$keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$signed" "$APK"
+          "$signer" verify --verbose --print-certs "$signed"
+          echo "apk=$signed" >> "$GITHUB_OUTPUT"
+
       - name: Package & Inspect APK
         id: inspect_apk
+        env:
+          FINAL_PATH: ${{ steps.sign.outputs.apk || steps.select.outputs.apk }}
+          BUILD_TYPE: ${{ steps.versioning.outputs.build_type }}
+          BUILD_VARIANT: ${{ steps.versioning.outputs.build_variant }}
+          VERSION_NAME: ${{ steps.versioning.outputs.version_name }}
         run: |
-          mkdir -p output_apk
-          BUILD_TYPE="${{ steps.versioning.outputs.build_type }}"
-          BUILD_VARIANT="${{ steps.versioning.outputs.build_variant }}"
-          VERSION_NAME="${{ steps.versioning.outputs.version_name }}"
-
-          RAW_APK=""
-          if ls androidApp/build/outputs/apk/release/*.apk 1> /dev/null 2>&1; then
-            RAW_APK=$(ls androidApp/build/outputs/apk/release/*.apk | head -n 1)
-          elif ls androidApp/build/outputs/apk/debug/*.apk 1> /dev/null 2>&1; then
-            RAW_APK=$(ls androidApp/build/outputs/apk/debug/*.apk | head -n 1)
-          else
-            RAW_APK=$(find . -name "*.apk" ! -name "*unaligned*" ! -name "*unsigned*" -type f | head -n 1)
-          fi
-
-          if [ -z "$RAW_APK" ] || [ ! -f "$RAW_APK" ]; then
-            RAW_APK=$(find . -name "*.apk" -type f | head -n 1)
-          fi
-
-          if [ -z "$RAW_APK" ] || [ ! -f "$RAW_APK" ]; then
-            echo "Error: No APK file generated! Listing build tree:"
-            find androidApp/build -maxdepth 4 || true
-            exit 1
-          fi
-
-          FINAL_APK_NAME="Melophile-${VERSION_NAME}-${BUILD_VARIANT}-${BUILD_TYPE}-arm64-v8a.apk"
-          FINAL_PATH="output_apk/${FINAL_APK_NAME}"
-          cp "$RAW_APK" "$FINAL_PATH"
-
+          FINAL_APK_NAME=$(basename "$FINAL_PATH")
+          unzip -tq "$FINAL_PATH"
+          unzip -Z1 "$FINAL_PATH" | grep -E '(^lib/|[.]ttf$)' > "$RUNNER_TEMP/apk-files"
+          grep -q '^lib/arm64-v8a/' "$RUNNER_TEMP/apk-files"
+          if grep -q '/roboto_flex.ttf$' "$RUNNER_TEMP/apk-files"; then exit 1; fi
           HUMAN_SIZE=$(du -h "$FINAL_PATH" | cut -f1)
           BYTE_SIZE=$(wc -c < "$FINAL_PATH")
 
@@ -179,16 +199,15 @@ jobs:
           echo "| **Version** | \`$VERSION_NAME\` (\`${{ steps.versioning.outputs.version_code }}\`) |" >> $GITHUB_STEP_SUMMARY
 
       - name: Upload APK Artifact
-        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.inspect_apk.outputs.apk_name }}
           path: ${{ steps.inspect_apk.outputs.apk_path }}
           compression-level: 9
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: Publish GitHub Release
-        if: ${{ github.event_name == 'push' || inputs.create_release != false }}
+        if: steps.sign.outcome == 'success' && steps.sign.outputs.apk != ''
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

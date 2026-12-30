@@ -91,20 +91,7 @@ android {
         }
     }
 
-    signingConfigs {
-        create("release") {
-            val keystoreFile = file("mp3ify.keystore")
-            if (keystoreFile.exists()) {
-                storeFile = keystoreFile
-                storePassword = "mp3ifypassword"
-                keyAlias = "mp3ify"
-                keyPassword = "mp3ifypassword"
-            } else {
-                initWith(signingConfigs.getByName("debug"))
-            }
-        }
-    }
-
+    // Release APKs are signed after assembly, outside Gradle. Debug uses the SDK debug key.
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -113,13 +100,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = signingConfigs.getByName("release")
         }
         debug {
             isMinifyEnabled = false
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
-            signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {

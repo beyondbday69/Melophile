@@ -1,6 +1,7 @@
 package com.maxrave.simpmusic.expect
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -32,10 +33,15 @@ actual object PlatformAppUpdater {
             try {
                 downloadVerified(update, apk, onProgress)
                 val manager = context.packageManager
-                val archive = manager.getPackageArchiveInfo(apk.absolutePath, 0) ?: error("Invalid APK")
+                val archive = manager.getPackageArchiveInfo(apk.absolutePath, PackageManager.GET_SIGNATURES) ?: error("Invalid APK")
                 check(archive.packageName == context.packageName) { "APK is for a different app" }
+                val installed = manager.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
+                val signatures = installed.signatures
+                check(!signatures.isNullOrEmpty() && signatures.toSet() == archive.signatures?.toSet()) {
+                    "This update uses a different signing key. Check the release notes before upgrading."
+                }
                 check(archive.versionCode == update.versionCode &&
-                    archive.versionCode > manager.getPackageInfo(context.packageName, 0).versionCode
+                    archive.versionCode > installed.versionCode
                 ) { "Unexpected APK version" }
                 currentCoroutineContext().ensureActive()
                 directory.listFiles()?.filter { it != apk && it.extension == "apk" }?.forEach { it.delete() }

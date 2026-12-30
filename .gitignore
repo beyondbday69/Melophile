@@ -53,3 +53,8 @@ cookie-editor-kiwi*
 nagiseishiro98_all_repos_backup.zip
 m3_material_design.zip
 antigravity_skills*
+
+# Never commit Android signing material.
+*.keystore
+*.jks
+keystore.properties

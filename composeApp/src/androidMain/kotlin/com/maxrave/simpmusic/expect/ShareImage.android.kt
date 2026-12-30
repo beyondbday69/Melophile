@@ -71,7 +71,7 @@ actual suspend fun shareImage(
         runCatching {
             val context: AppCompatActivity = getKoin().get()
 
-            // cacheDir, which provider_paths.xml already exposes as `cache`. The gallery copy is a
+            // the shared_images cache directory exposed by provider_paths.xml. The gallery copy is a
             // separate, explicit action — sharing must not silently write to the user's photos.
             val dir = File(context.cacheDir, "shared_images").apply { mkdirs() }
             val file = File(dir, fileName)
