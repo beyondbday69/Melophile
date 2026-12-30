@@ -93,6 +93,8 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.five_seconds
+import simpmusic.composeapp.generated.resources.player_pause
+import simpmusic.composeapp.generated.resources.player_play
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -443,7 +445,7 @@ fun FullscreenPlayer(
                                         Icon(
                                             imageVector = SimpIcons.Pause,
                                             tint = MaterialTheme.colorScheme.onPrimary,
-                                            contentDescription = "Pause",
+                                            contentDescription = stringResource(Res.string.player_pause),
                                             modifier =
                                                 Modifier
                                                     .size(48.dp),
@@ -452,7 +454,7 @@ fun FullscreenPlayer(
                                         Icon(
                                             imageVector = SimpIcons.PlayArrow,
                                             tint = MaterialTheme.colorScheme.onPrimary,
-                                            contentDescription = "Play",
+                                            contentDescription = stringResource(Res.string.player_play),
                                             modifier =
                                                 Modifier
                                                     .size(48.dp),
@@ -577,9 +579,9 @@ fun FullscreenPlayer(
                                     activeColor = Color.White,
                                     trackColor = Color.Transparent,
                                     thumbColor = Color.White,
-                                    onSliderChange = { fraction ->
+                                    onSliderChange = { percent ->
                                         isSliding = true
-                                        sliderValue = fraction * 100f
+                                        sliderValue = percent.coerceIn(0f, 100f)
                                     },
                                     onSliderChangeFinished = {
                                         isSliding = false

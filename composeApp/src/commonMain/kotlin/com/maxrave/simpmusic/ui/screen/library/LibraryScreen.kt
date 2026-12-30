@@ -762,9 +762,7 @@ fun LibraryScreen(
                         value = newTitle,
                         onValueChange = { s -> newTitle = s },
                         label = { Text(text = stringResource(Res.string.playlist_name)) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 0.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(

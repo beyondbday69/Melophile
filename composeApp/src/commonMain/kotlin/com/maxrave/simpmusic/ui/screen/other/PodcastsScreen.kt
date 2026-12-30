@@ -10,6 +10,7 @@ import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -82,12 +83,11 @@ import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.HeartCheckBox
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.PodcastEpisodeFullWidthItem
-import com.maxrave.simpmusic.ui.component.RippleIconButton
+import com.maxrave.simpmusic.ui.component.expressive.CollectionBackButton
 import com.maxrave.simpmusic.ui.component.expressive.CollectionState
 import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderActions
 import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderIconButton
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
-import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.Share
 import com.maxrave.simpmusic.ui.icon.Shuffle
 import com.maxrave.simpmusic.ui.icon.SimpIcons
@@ -220,11 +220,7 @@ fun PodcastScreen(
                                             .padding(16.dp)
                                             .windowInsetsPadding(WindowInsets.statusBars),
                                 ) {
-                                    RippleIconButton(
-                                        imageVector = SimpIcons.ArrowBackIosNew,
-                                    ) {
-                                        navController.navigateUp()
-                                    }
+                                    CollectionBackButton { navController.navigateUp() }
                                 }
                                 Column(
                                     horizontalAlignment = Alignment.Start,
@@ -385,6 +381,8 @@ fun PodcastScreen(
                         }
                     }
 
+                    if (data.listEpisode.isEmpty()) item { CollectionState() }
+
                     // Podcast episodes
                     items(
                         count = data.listEpisode.size,
@@ -438,15 +436,7 @@ fun PodcastScreen(
                             )
                         },
                         navigationIcon = {
-                            Box(Modifier.padding(horizontal = 5.dp)) {
-                                RippleIconButton(
-                                    SimpIcons.ArrowBackIosNew,
-                                    Modifier.size(32.dp),
-                                    true,
-                                ) {
-                                    navController.navigateUp()
-                                }
-                            }
+                            CollectionBackButton { navController.navigateUp() }
                         },
                         colors =
                             TopAppBarDefaults.topAppBarColors(

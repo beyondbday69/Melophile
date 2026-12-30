@@ -66,6 +66,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -181,7 +182,6 @@ import com.maxrave.simpmusic.ui.icon.Tune
 import com.maxrave.simpmusic.ui.icon.Update
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
-import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetUIEvent
 import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetViewModel
@@ -203,6 +203,7 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.add_to_a_playlist
 import simpmusic.composeapp.generated.resources.add_to_queue
 import simpmusic.composeapp.generated.resources.album
+import simpmusic.composeapp.generated.resources.artist_back
 import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.baseline_favorite_24
 import simpmusic.composeapp.generated.resources.better_lyrics
@@ -1071,12 +1072,12 @@ fun QueueBottomSheet(
                         ) {
                             Text(
                                 text = stringResource(Res.string.now_playing_upper),
-                                style = typo().bodyMedium,
-                                color = rememberSurfaceDarkColors().content,
+                                style = typo().bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                             Text(
                                 text = screenDataState.playlistName,
-                                style = typo().labelMedium,
+                                style = typo().titleMedium,
                                 color = rememberSurfaceDarkColors().content,
                                 textAlign = TextAlign.Center,
                                 maxLines = 1,
@@ -1100,7 +1101,7 @@ fun QueueBottomSheet(
                         }) {
                             Icon(
                                 imageVector = SimpIcons.KeyboardArrowDown,
-                                contentDescription = "",
+                                contentDescription = stringResource(Res.string.artist_back),
                                 tint = rememberSurfaceDarkColors().content,
                             )
                         }
@@ -1125,7 +1126,9 @@ fun QueueBottomSheet(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(10.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -2270,7 +2273,10 @@ fun PlaybackSpeedPitchBottomSheet(
                 ExpressiveDragHandle(color = rememberSurfaceDarkColors().handle)
                 // Playback Speed row
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Image(
@@ -2280,7 +2286,8 @@ fun PlaybackSpeedPitchBottomSheet(
                         colorFilter = ColorFilter.tint(rememberSurfaceDarkColors().subtitle),
                     )
                     Spacer(modifier = Modifier.weight(1f))
-                    IconButton(
+                    FilledTonalIconButton(
+                        enabled = playbackSpeed > 0.2f,
                         onClick = {
                             val newSpeed = (kotlin.math.floor((playbackSpeed - 0.1f) * 10f) / 10f).coerceIn(0.2f, 2f)
                             onSet(
@@ -2292,17 +2299,18 @@ fun PlaybackSpeedPitchBottomSheet(
                         Icon(
                             SimpIcons.Remove,
                             contentDescription = "Decrease speed",
-                            tint = rememberSurfaceDarkColors().subtitle,
+
                         )
                     }
                     Text(
                         text = "x${String.format("%.1f", playbackSpeed)}",
                         style = typo().titleMedium,
-                        color = rememberSurfaceDarkColors().subtitle,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.widthIn(min = 60.dp),
                         textAlign = TextAlign.Center,
                     )
-                    IconButton(
+                    FilledTonalIconButton(
+                        enabled = playbackSpeed < 2f,
                         onClick = {
                             val newSpeed = (kotlin.math.floor((playbackSpeed + 0.1f) * 10f) / 10f).coerceIn(0.2f, 2f)
                             onSet(
@@ -2314,7 +2322,7 @@ fun PlaybackSpeedPitchBottomSheet(
                         Icon(
                             SimpIcons.Add,
                             contentDescription = "Increase speed",
-                            tint = rememberSurfaceDarkColors().subtitle,
+
                         )
                     }
                 }
@@ -2326,7 +2334,10 @@ fun PlaybackSpeedPitchBottomSheet(
                 run {
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
@@ -2336,7 +2347,8 @@ fun PlaybackSpeedPitchBottomSheet(
                             tint = rememberSurfaceDarkColors().subtitle,
                         )
                         Spacer(modifier = Modifier.weight(1f))
-                        IconButton(
+                        FilledTonalIconButton(
+                            enabled = pitch > -12,
                             onClick = {
                                 val newPitch = (pitch - 1).coerceIn(-12, 12)
                                 onSet(playbackSpeed, newPitch)
@@ -2345,17 +2357,18 @@ fun PlaybackSpeedPitchBottomSheet(
                             Icon(
                                 SimpIcons.Remove,
                                 contentDescription = "Decrease pitch",
-                                tint = rememberSurfaceDarkColors().subtitle,
+
                             )
                         }
                         Text(
                             text = "$pitch",
                             style = typo().titleMedium,
-                            color = rememberSurfaceDarkColors().subtitle,
+                            color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.widthIn(min = 60.dp),
                             textAlign = TextAlign.Center,
                         )
-                        IconButton(
+                        FilledTonalIconButton(
+                            enabled = pitch < 12,
                             onClick = {
                                 val newPitch = (pitch + 1).coerceIn(-12, 12)
                                 onSet(playbackSpeed, newPitch)
@@ -2364,7 +2377,7 @@ fun PlaybackSpeedPitchBottomSheet(
                             Icon(
                                 SimpIcons.Add,
                                 contentDescription = "Increase pitch",
-                                tint = rememberSurfaceDarkColors().subtitle,
+
                             )
                         }
                     }
@@ -2447,7 +2460,7 @@ fun SleepTimerBottomSheet(
                     Image(
                         imageVector = SimpIcons.AccessAlarm,
                         contentDescription = null,
-                        colorFilter = ColorFilter.tint(seed),
+                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary),
                         modifier = Modifier.size(20.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -2479,19 +2492,19 @@ fun SleepTimerBottomSheet(
                                 shape = RoundedCornerShape(12.dp),
                                 colors =
                                     ButtonDefaults.outlinedButtonColors(
-                                        containerColor = if (isSelected) seed.copy(alpha = 0.15f) else Color.Transparent,
+                                        containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                                     ),
                                 border =
                                     BorderStroke(
                                         width = if (isSelected) 1.5.dp else 1.dp,
-                                        color = if (isSelected) seed else rememberSurfaceDarkColors().disabled,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else rememberSurfaceDarkColors().disabled,
                                     ),
                                 contentPadding = PaddingValues(vertical = 10.dp, horizontal = 4.dp),
                             ) {
                                 Text(
                                     text = preset.label,
                                     style = typo().bodySmall,
-                                    color = if (isSelected) seed else rememberSurfaceDarkColors().subtitle,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else rememberSurfaceDarkColors().subtitle,
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                                 )
                             }
@@ -2517,19 +2530,19 @@ fun SleepTimerBottomSheet(
                         shape = RoundedCornerShape(12.dp),
                         colors =
                             ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (isEndSelected) seed.copy(alpha = 0.15f) else Color.Transparent,
+                                containerColor = if (isEndSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                             ),
                         border =
                             BorderStroke(
                                 width = if (isEndSelected) 1.5.dp else 1.dp,
-                                color = if (isEndSelected) seed else rememberSurfaceDarkColors().disabled,
+                                color = if (isEndSelected) MaterialTheme.colorScheme.primary else rememberSurfaceDarkColors().disabled,
                             ),
                         contentPadding = PaddingValues(vertical = 10.dp, horizontal = 4.dp),
                     ) {
                         Text(
                             text = "End of song",
                             style = typo().bodySmall,
-                            color = if (isEndSelected) seed else rememberSurfaceDarkColors().subtitle,
+                            color = if (isEndSelected) MaterialTheme.colorScheme.onPrimaryContainer else rememberSurfaceDarkColors().subtitle,
                             fontWeight = if (isEndSelected) FontWeight.SemiBold else FontWeight.Normal,
                         )
                     }
@@ -2545,19 +2558,19 @@ fun SleepTimerBottomSheet(
                         shape = RoundedCornerShape(12.dp),
                         colors =
                             ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (isCustomSelected) seed.copy(alpha = 0.15f) else Color.Transparent,
+                                containerColor = if (isCustomSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                             ),
                         border =
                             BorderStroke(
                                 width = if (isCustomSelected) 1.5.dp else 1.dp,
-                                color = if (isCustomSelected) seed else rememberSurfaceDarkColors().disabled,
+                                color = if (isCustomSelected) MaterialTheme.colorScheme.primary else rememberSurfaceDarkColors().disabled,
                             ),
                         contentPadding = PaddingValues(vertical = 10.dp, horizontal = 4.dp),
                     ) {
                         Text(
                             text = "Custom",
                             style = typo().bodySmall,
-                            color = if (isCustomSelected) seed else rememberSurfaceDarkColors().subtitle,
+                            color = if (isCustomSelected) MaterialTheme.colorScheme.onPrimaryContainer else rememberSurfaceDarkColors().subtitle,
                             fontWeight = if (isCustomSelected) FontWeight.SemiBold else FontWeight.Normal,
                         )
                     }
@@ -2640,17 +2653,12 @@ fun SleepTimerBottomSheet(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = seed,
-                            disabledContainerColor = seed.copy(alpha = 0.3f),
-                        ),
+
                     enabled = isSetEnabled,
                 ) {
                     Text(
                         text = stringResource(Res.string.set),
-                        style = typo().labelSmall,
-                        color = rememberSurfaceDarkColors().content,
+                        style = typo().titleSmall,
                         modifier = Modifier.padding(vertical = 4.dp),
                     )
                 }

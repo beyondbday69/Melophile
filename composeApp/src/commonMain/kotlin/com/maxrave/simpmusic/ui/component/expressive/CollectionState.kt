@@ -14,7 +14,7 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.artist_back
-import simpmusic.composeapp.generated.resources.error
+import simpmusic.composeapp.generated.resources.error_occurred
 import simpmusic.composeapp.generated.resources.no_results_found
 import simpmusic.composeapp.generated.resources.retry
 
@@ -41,7 +41,7 @@ internal fun CollectionState(
             iconSize = 30.dp,
         )
         Text(
-            message ?: stringResource(if (onRetry == null) Res.string.no_results_found else Res.string.error),
+            message ?: stringResource(if (onRetry == null) Res.string.no_results_found else Res.string.error_occurred),
             style = MaterialTheme.typography.titleMedium,
             color = colors.onSurface,
             textAlign = TextAlign.Center,

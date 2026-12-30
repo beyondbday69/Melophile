@@ -214,6 +214,9 @@ fun BrowseScreen(
                                 contentPadding = PaddingValues(top = innerPadding.calculateTopPadding() + 64.dp),
                                 verticalArrangement = Arrangement.spacedBy(RowGap),
                             ) {
+                                if (moodRows.isEmpty() && cardRows.isEmpty()) {
+                                    item { CollectionState() }
+                                }
                                 items(moodRows) { row ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),

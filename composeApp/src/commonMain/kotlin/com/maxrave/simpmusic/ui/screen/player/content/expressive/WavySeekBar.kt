@@ -25,6 +25,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 
@@ -81,6 +85,7 @@ fun WavySeekBar(
             )
         }
 
+    // Drawing uses a fraction. The playback API receives a percentage for every input mode.
     fun fractionAt(x: Float): Float = if (widthPx <= 0) 0f else (x / widthPx).coerceIn(0f, 1f)
 
     Box(
@@ -91,6 +96,17 @@ fun WavySeekBar(
                 // ~40dp hit area — comfortably taller than the wave itself for easy finger targeting.
                 .height(40.dp)
                 .onSizeChanged { widthPx = it.width }
+                .semantics(mergeDescendants = true) {
+                    val fraction = if (isInteracting) dragFraction else progressFraction()
+                    progressBarRangeInfo = ProgressBarRangeInfo(fraction.coerceIn(0f, 1f), 0f..1f)
+                    setProgress { requested ->
+                        val next = requested.coerceIn(0f, 1f)
+                        if (next == fraction) return@setProgress false
+                        currentOnSliderChange(next * 100f)
+                        currentOnSliderChangeFinished()
+                        true
+                    }
+                }
                 .pointerInput(Unit) {
                     detectTapGestures { offset ->
                         val fraction = fractionAt(offset.x)

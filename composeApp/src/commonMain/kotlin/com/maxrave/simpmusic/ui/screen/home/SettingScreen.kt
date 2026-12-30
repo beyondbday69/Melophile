@@ -2823,7 +2823,7 @@ fun SettingScreen(
     }
     if (showYouTubeAccountDialog) {
         BasicAlertDialog(
-            onDismissRequest = { },
+            onDismissRequest = { showYouTubeAccountDialog = false },
             modifier = Modifier.wrapContentSize(),
         ) {
             Surface(
@@ -2865,7 +2865,7 @@ fun SettingScreen(
                                         .align(Alignment.CenterStart)
                                         .fillMaxHeight(),
                             ) {
-                                Icon(SimpIcons.Close, null, tint = MaterialTheme.colorScheme.onSurface)
+                                Icon(SimpIcons.Close, stringResource(Res.string.cancel), tint = MaterialTheme.colorScheme.onSurface)
                             }
                             Text(
                                 stringResource(Res.string.youtube_account),
@@ -2897,10 +2897,14 @@ fun SettingScreen(
                                 Row(
                                     modifier =
                                         Modifier
-                                            .padding(vertical = 8.dp)
-                                            .clickable {
+                                            .fillMaxWidth()
+                                            .padding(vertical = 2.dp)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(if (it.isUsed) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer)
+                                            .selectable(selected = it.isUsed, role = Role.RadioButton) {
                                                 viewModel.setUsedAccount(it)
-                                            },
+                                            }
+                                            .padding(vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Spacer(Modifier.width(24.dp))
@@ -2921,8 +2925,8 @@ fun SettingScreen(
                                     )
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text(it.name, style = typo().labelMedium, color = MaterialTheme.colorScheme.onBackground)
-                                        Text(it.email, style = typo().bodySmall)
+                                        Text(it.name, style = typo().titleMedium, color = if (it.isUsed) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface)
+                                        Text(it.email, style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     Spacer(Modifier.width(12.dp))
                                     AnimatedVisibility(it.isUsed) {
