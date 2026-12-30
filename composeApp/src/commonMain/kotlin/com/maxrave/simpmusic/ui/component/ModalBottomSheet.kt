@@ -20,11 +20,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -39,7 +39,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -51,6 +50,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -66,6 +66,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -79,11 +80,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -99,17 +97,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -139,7 +133,6 @@ import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.utils.FilterState
 import com.maxrave.domain.utils.connectArtists
 import com.maxrave.domain.utils.toListName
-import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.expect.copyToClipboard
 import com.maxrave.simpmusic.expect.shareUrl
 import com.maxrave.simpmusic.expect.ui.persistPickedImage
@@ -163,11 +156,13 @@ import com.maxrave.simpmusic.ui.icon.DownloadForOfflineOutlined
 import com.maxrave.simpmusic.ui.icon.Downloading
 import com.maxrave.simpmusic.ui.icon.Edit
 import com.maxrave.simpmusic.ui.icon.FavoriteBorder
-import com.maxrave.simpmusic.ui.icon.KeyboardArrowDown
+import com.maxrave.simpmusic.ui.icon.Info
 import com.maxrave.simpmusic.ui.icon.KeyboardDoubleArrowDown
 import com.maxrave.simpmusic.ui.icon.KeyboardDoubleArrowUp
 import com.maxrave.simpmusic.ui.icon.Lyrics
+import com.maxrave.simpmusic.ui.icon.Pause
 import com.maxrave.simpmusic.ui.icon.PeopleAlt
+import com.maxrave.simpmusic.ui.icon.PlayArrow
 import com.maxrave.simpmusic.ui.icon.PlayCircle
 import com.maxrave.simpmusic.ui.icon.PlaylistAdd
 import com.maxrave.simpmusic.ui.icon.QueueMusic
@@ -182,10 +177,12 @@ import com.maxrave.simpmusic.ui.icon.Tune
 import com.maxrave.simpmusic.ui.icon.Update
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
+import com.maxrave.simpmusic.ui.screen.player.deriveOrderIndex
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetUIEvent
 import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
+import com.maxrave.simpmusic.viewModel.UIEvent
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.map
@@ -203,7 +200,6 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.add_to_a_playlist
 import simpmusic.composeapp.generated.resources.add_to_queue
 import simpmusic.composeapp.generated.resources.album
-import simpmusic.composeapp.generated.resources.artist_back
 import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.baseline_favorite_24
 import simpmusic.composeapp.generated.resources.better_lyrics
@@ -215,6 +211,7 @@ import simpmusic.composeapp.generated.resources.codec
 import simpmusic.composeapp.generated.resources.copied_to_clipboard
 import simpmusic.composeapp.generated.resources.crop_cover
 import simpmusic.composeapp.generated.resources.delete
+import simpmusic.composeapp.generated.resources.delete_from_queue
 import simpmusic.composeapp.generated.resources.delete_playlist
 import simpmusic.composeapp.generated.resources.delete_song_from_playlist
 import simpmusic.composeapp.generated.resources.description
@@ -246,13 +243,14 @@ import simpmusic.composeapp.generated.resources.no_album
 import simpmusic.composeapp.generated.resources.no_description
 import simpmusic.composeapp.generated.resources.no_playlist_found
 import simpmusic.composeapp.generated.resources.now_playing
-import simpmusic.composeapp.generated.resources.now_playing_upper
 import simpmusic.composeapp.generated.resources.ok
 import simpmusic.composeapp.generated.resources.pitch
 import simpmusic.composeapp.generated.resources.play_next
 import simpmusic.composeapp.generated.resources.playback_speed
 import simpmusic.composeapp.generated.resources.playback_speed_pitch
 import simpmusic.composeapp.generated.resources.playback_speed_pitch_disabled
+import simpmusic.composeapp.generated.resources.player_pause
+import simpmusic.composeapp.generated.resources.player_play
 import simpmusic.composeapp.generated.resources.playlist_name_cannot_be_empty
 import simpmusic.composeapp.generated.resources.plays
 import simpmusic.composeapp.generated.resources.processing
@@ -284,10 +282,8 @@ import simpmusic.composeapp.generated.resources.update_playlist
 import simpmusic.composeapp.generated.resources.warning
 import simpmusic.composeapp.generated.resources.yes
 import simpmusic.composeapp.generated.resources.your_discord_token
-import simpmusic.composeapp.generated.resources.your_playlists
 import simpmusic.composeapp.generated.resources.your_sp_dc_param_of_spotify_cookie
 import simpmusic.composeapp.generated.resources.your_youtube_cookie
-import simpmusic.composeapp.generated.resources.your_youtube_playlists
 import simpmusic.composeapp.generated.resources.youtube_transcript
 import simpmusic.composeapp.generated.resources.youtube_url
 
@@ -305,8 +301,6 @@ fun InfoPlayerBottomSheet(
     sharedViewModel: SharedViewModel = koinInject(),
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val localDensity = LocalDensity.current
-    val windowInsets = WindowInsets.systemBars
     val scrollState = rememberScrollState()
     val sheetState =
         rememberModalBottomSheetState(
@@ -320,17 +314,11 @@ fun InfoPlayerBottomSheet(
     val downloadProgress by sharedViewModel.downloadFileProgress.collectAsStateWithLifecycle()
 
     ExpressiveModalBottomSheet(
-        onDismissRequest = {
-            onDismiss()
-        },
-        containerColor = rememberSurfaceDarkColors().container,
-        contentColor = rememberSurfaceDarkColors().content,
-        dragHandle = {},
-        scrimColor = ExpressiveSheetTokens.ScrimColor,
+        onDismissRequest = onDismiss,
         sheetState = sheetState,
-        modifier = Modifier.fillMaxHeight(),
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        shape = RectangleShape,
+        dragHandle = { ExpressiveDragHandle(touchTargetHeight = 28.dp) },
+        modifier = Modifier.fillMaxHeight(0.92f),
+        contentWindowInsets = { WindowInsets.systemBars },
     ) {
         // This dialog MUST stay inside the sheet's content lambda. A Dialog is its own window
         // (Android ComponentDialog) / scene layer (skiko), so nothing in the layout tree orders
@@ -458,490 +446,72 @@ fun InfoPlayerBottomSheet(
             }
         }
 
-        Card(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(),
-            shape = RectangleShape,
-            colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
+        val colors = MaterialTheme.colorScheme
+        PlayerSheetHeader(stringResource(Res.string.now_playing), SimpIcons.Info, close = {
+            coroutineScope.launch {
+                sheetState.hide()
+                onDismiss()
+            }
+        })
+        Column(
+            Modifier.weight(1f).verticalScroll(scrollState).padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(
-                modifier =
-                    Modifier
-                        .verticalScroll(scrollState)
-                        .padding(
-                            top =
-                                with(localDensity) {
-                                    windowInsets.getTop(localDensity).toDp()
-                                },
-                        ),
+            PlayerTrackCard(
+                screenDataState,
+                Modifier.background(colors.primaryContainer, RoundedCornerShape(26.dp)),
+            )
+            SongDetails(
+                Res.string.album to songEntity?.albumName,
+                Res.string.bpm to format?.bpm?.toString(),
+                Res.string.key to format?.musicKey,
+                Res.string.scale to format?.keyScale,
+            )
+            SongDetails(
+                Res.string.codec to format?.codecs,
+                Res.string.bitrate to format?.bitrate?.toString(),
+                Res.string.mime_type to format?.mimeType,
+                Res.string.itag to format?.itag?.toString(),
+                Res.string.extract_source to extractSource,
+            )
+            Button(
+                enabled = screenDataState.bitmap != null,
+                onClick = { screenDataState.bitmap?.let { sharedViewModel.downloadFile(bitmap = it) } },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             ) {
-                TopAppBar(
-                    windowInsets = WindowInsets(0, 0, 0, 0),
-                    colors =
-                        TopAppBarDefaults.topAppBarColors().copy(
-                            containerColor = Color.Transparent,
-                        ),
-                    title = {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.now_playing_upper),
-                                style = typo().bodyMedium,
-                                color = rememberSurfaceDarkColors().content,
-                            )
-                            Text(
-                                text = screenDataState.nowPlayingTitle,
-                                style = typo().labelMedium,
-                                color = rememberSurfaceDarkColors().content,
-                                textAlign = TextAlign.Center,
-                                maxLines = 1,
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .wrapContentHeight(align = Alignment.CenterVertically)
-                                        .basicMarquee(
-                                            iterations = Int.MAX_VALUE,
-                                            animationMode = MarqueeAnimationMode.Immediately,
-                                        ).focusable(),
-                            )
-                        }
+                Text(stringResource(Res.string.download_this_song_video_file_to_your_device), textAlign = TextAlign.Center)
+            }
+            SongDetails(
+                Res.string.plays to screenDataState.songInfoData?.viewCount?.toString(),
+                Res.string.like to stringResource(
+                    Res.string.like_and_dislike,
+                    screenDataState.songInfoData?.like ?: 0,
+                    screenDataState.songInfoData?.dislike ?: 0,
+                ),
+            )
+            Text(stringResource(Res.string.description), style = typo().titleMedium, color = colors.onSurface)
+            Text(
+                screenDataState.songInfoData?.description ?: stringResource(Res.string.no_description),
+                style = typo().bodyMedium,
+                color = colors.onSurfaceVariant,
+            )
+            songEntity?.videoId?.let { id ->
+                val url = "https://music.youtube.com/watch?v=$id"
+                Text(stringResource(Res.string.youtube_url), style = typo().titleMedium, color = colors.onSurface)
+                Text(
+                    buildAnnotatedString {
+                        withLink(LinkAnnotation.Url(url)) { append(url) }
                     },
-                    navigationIcon = {
-                        IconButton(onClick = {
-                            coroutineScope.launch {
-                                sheetState.hide()
-                                onDismiss()
-                            }
-                        }) {
-                            Icon(
-                                imageVector = SimpIcons.KeyboardArrowDown,
-                                contentDescription = "",
-                                tint = rememberSurfaceDarkColors().content,
-                            )
-                        }
-                    },
-                    actions = {
-                        Box(
-                            modifier = Modifier.size(48.dp),
-                        )
-                    },
+                    color = colors.primary,
+                    textDecoration = TextDecoration.Underline,
+                    modifier = Modifier.padding(bottom = 16.dp),
                 )
-
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = stringResource(Res.string.title),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = screenDataState.nowPlayingTitle,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .padding(horizontal = 10.dp)
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(Res.string.artists),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = screenDataState.artistName,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(Res.string.album),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = songEntity?.albumName ?: stringResource(Res.string.unknown),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(Res.string.itag),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = format?.itag?.toString() ?: stringResource(Res.string.unknown),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(Res.string.mime_type),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = format?.mimeType ?: stringResource(Res.string.unknown),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(Res.string.codec),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = format?.codecs ?: stringResource(Res.string.unknown),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(Res.string.bitrate),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = format?.bitrate?.toString() ?: stringResource(Res.string.unknown),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(Res.string.bpm),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = format?.bpm?.toString() ?: stringResource(Res.string.unknown),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(Res.string.key),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = format?.musicKey ?: stringResource(Res.string.unknown),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(Res.string.scale),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = format?.keyScale ?: stringResource(Res.string.unknown),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                )
-
-                Text(
-                    text = stringResource(Res.string.extract_source),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = extractSource ?: stringResource(Res.string.unknown),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                )
-
-                Text(
-                    text = stringResource(Res.string.plays),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = screenDataState.songInfoData?.viewCount?.toString() ?: stringResource(Res.string.unknown),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(Res.string.like),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text =
-                        stringResource(
-                            Res.string.like_and_dislike,
-                            screenDataState.songInfoData?.like ?: 0,
-                            screenDataState.songInfoData?.dislike ?: 0,
-                        ),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable()
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(Res.string.description),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text = screenDataState.songInfoData?.description ?: stringResource(Res.string.no_description),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .padding(horizontal = 10.dp),
-                    style = typo().bodyMedium,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(Res.string.youtube_url),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                    textAlign = TextAlign.Center,
-                    style = typo().labelMedium,
-                    color = rememberSurfaceDarkColors().content,
-                )
-                Text(
-                    text =
-                        buildAnnotatedString {
-                            withLink(
-                                LinkAnnotation.Url(
-                                    "https://music.youtube.com/watch?v=${songEntity?.videoId}",
-                                    TextLinkStyles(style = SpanStyle(textDecoration = TextDecoration.Underline)),
-                                ),
-                            ) {
-                                append("https://music.youtube.com/watch?v=${songEntity?.videoId}")
-                            }
-                        },
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                animationMode = MarqueeAnimationMode.Immediately,
-                            ).focusable(),
-                    style = typo().bodyMedium,
-                    textAlign = TextAlign.Center,
-                )
-                OutlinedButton(
-                    enabled = screenDataState.bitmap != null,
-                    onClick = {
-                        sharedViewModel.downloadFile(
-                            bitmap = screenDataState.bitmap ?: return@OutlinedButton,
-                        )
-                    },
-                    modifier =
-                        Modifier
-                            .wrapContentSize()
-                            .align(Alignment.CenterHorizontally)
-                            .padding(vertical = 10.dp),
-                ) {
-                    Text(text = stringResource(Res.string.download_this_song_video_file_to_your_device))
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-
-                EndOfModalBottomSheet()
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalCoroutinesApi::class, ExperimentalCoroutinesApi::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalCoroutinesApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun QueueBottomSheet(
     onDismiss: () -> Unit,
@@ -950,8 +520,6 @@ fun QueueBottomSheet(
     dataStoreManager: DataStoreManager = koinInject(),
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val localDensity = LocalDensity.current
-    val windowInsets = WindowInsets.systemBars
     val sheetState =
         rememberModalBottomSheetState(
             skipPartiallyExpanded = true,
@@ -967,7 +535,6 @@ fun QueueBottomSheet(
     var shouldShowQueueItemBottomSheet by rememberSaveable { mutableStateOf(false) }
     var clickMoreIndex by rememberSaveable { mutableIntStateOf(0) }
     val screenDataState by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
-    val songEntity by sharedViewModel.nowPlayingState.map { it?.songEntity }.collectAsStateWithLifecycle(null)
     val queueData by musicServiceHandler.queueData.collectAsStateWithLifecycle()
     val queue by remember {
         derivedStateOf {
@@ -1002,264 +569,158 @@ fun QueueBottomSheet(
             }
     }
 
-    LaunchedEffect(queue) {
-        Logger.w("QueueBottomSheet", "queue: $queue")
-    }
-
-    DisposableEffect(Unit) {
-        val currentSongIndex = musicServiceHandler.currentOrderIndex().takeIf { i -> i > -1 } ?: 0
-        Logger.d("QueueBottomSheet", "currentSongIndex: $currentSongIndex")
-        coroutineScope.launch {
-            lazyListState.requestScrollToItem(currentSongIndex)
+    val playback by sharedViewModel.nowPlayingState.collectAsStateWithLifecycle()
+    val controls by sharedViewModel.controllerState.collectAsStateWithLifecycle()
+    val playingId = playback?.track?.videoId
+    val currentIndex = deriveOrderIndex(queue, playingId, musicServiceHandler.currentOrderIndex())
+        .takeIf { queue.getOrNull(it)?.videoId == playingId && playingId != null }
+    val keys = remember(queue) {
+        val occurrences = mutableMapOf<String, Int>()
+        queue.map { track ->
+            val id = track.videoId
+            val occurrence = occurrences[id] ?: 0
+            occurrences[id] = occurrence + 1
+            "$id:$occurrence"
         }
-        onDispose { }
     }
-
-    val showQueueItemBottomSheet: (Int) -> Unit = { index ->
-        clickMoreIndex = index
-        shouldShowQueueItemBottomSheet = true
+    LaunchedEffect(queue.isNotEmpty()) {
+        if (queue.isNotEmpty()) lazyListState.scrollToItem(currentIndex ?: 0)
     }
-
-    if (shouldShowQueueItemBottomSheet) {
-        QueueItemBottomSheet(
-            onDismiss = { shouldShowQueueItemBottomSheet = false },
-            index = clickMoreIndex,
-            musicServiceHandler = musicServiceHandler,
-        )
-    }
-
-    ExpressiveModalBottomSheet(
-        onDismissRequest = {
+    val close: () -> Unit = {
+        coroutineScope.launch {
+            sheetState.hide()
             onDismiss()
-        },
-        containerColor = rememberSurfaceDarkColors().container,
-        contentColor = rememberSurfaceDarkColors().content,
-        dragHandle = {},
-        scrimColor = ExpressiveSheetTokens.ScrimColor,
+        }
+    }
+    ExpressiveModalBottomSheet(
+        onDismissRequest = onDismiss,
         sheetState = sheetState,
-        modifier = Modifier.fillMaxHeight(),
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        shape = RectangleShape,
+        dragHandle = { ExpressiveDragHandle(touchTargetHeight = 28.dp) },
+        modifier = Modifier.fillMaxHeight(0.92f),
+        contentWindowInsets = { WindowInsets.systemBars },
     ) {
-        Card(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(),
-            shape = RectangleShape,
-            colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
-        ) {
-            Column(
-                modifier =
-                    Modifier.padding(
-                        top =
-                            with(localDensity) {
-                                windowInsets.getTop(localDensity).toDp()
+        val colors = MaterialTheme.colorScheme
+        PlayerSheetHeader(stringResource(Res.string.queue), SimpIcons.QueueMusic, close, queue.size)
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+            Column(Modifier.fillMaxSize()) {
+                if (this@BoxWithConstraints.maxHeight >= 340.dp) {
+                    PlayerTrackCard(
+                        data = screenDataState,
+                        compact = true,
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                            .clip(RoundedCornerShape(24.dp)).background(colors.primaryContainer)
+                            .clickable(enabled = currentIndex != null) {
+                                currentIndex?.let { index -> coroutineScope.launch { lazyListState.animateScrollToItem(index) } }
                             },
-                    ),
-            ) {
-                TopAppBar(
-                    windowInsets = WindowInsets(0, 0, 0, 0),
-                    colors =
-                        TopAppBarDefaults.topAppBarColors().copy(
-                            containerColor = Color.Transparent,
-                        ),
-                    title = {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.now_playing_upper),
-                                style = typo().bodySmall,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                            Text(
-                                text = screenDataState.playlistName,
-                                style = typo().titleMedium,
-                                color = rememberSurfaceDarkColors().content,
-                                textAlign = TextAlign.Center,
-                                maxLines = 1,
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .wrapContentHeight(align = Alignment.CenterVertically)
-                                        .basicMarquee(
-                                            iterations = Int.MAX_VALUE,
-                                            animationMode = MarqueeAnimationMode.Immediately,
-                                        ).focusable(),
-                            )
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = {
-                            coroutineScope.launch {
-                                sheetState.hide()
-                                onDismiss()
-                            }
-                        }) {
+                    ) {
+                        FilledIconButton(onClick = { sharedViewModel.onUIEvent(UIEvent.PlayPause) }) {
                             Icon(
-                                imageVector = SimpIcons.KeyboardArrowDown,
-                                contentDescription = stringResource(Res.string.artist_back),
-                                tint = rememberSurfaceDarkColors().content,
+                                if (controls.isPlaying) SimpIcons.Pause else SimpIcons.PlayArrow,
+                                stringResource(if (controls.isPlaying) Res.string.player_pause else Res.string.player_play),
                             )
                         }
-                    },
-                    actions = {
-                        Box(
-                            modifier = Modifier.size(32.dp),
-                        )
-                    },
-                )
-
-                Spacer(modifier = Modifier.height(20.dp))
-                Text(
-                    text = stringResource(Res.string.now_playing),
-                    style = typo().titleMedium,
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                )
-                SongFullWidthItems(
-                    songEntity = songEntity,
-                    isPlaying = false,
-                    onAddToQueue = null,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(Res.string.queue),
-                        style = typo().titleMedium,
-                        modifier =
-                            Modifier
-                                .padding(horizontal = 20.dp)
-                                .weight(1f),
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = stringResource(Res.string.endless_queue),
-                            style = typo().bodySmall,
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                        )
-                        Switch(
-                            checked = endlessQueueEnable,
-                            onCheckedChange = {
-                                coroutineScope.launch {
-                                    dataStoreManager.setEndlessQueue(it)
-                                }
-                            },
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
                     }
                 }
-                Spacer(modifier = Modifier.height(10.dp))
-                LazyColumn(
-                    horizontalAlignment = Alignment.Start,
-                    state = lazyListState,
-                    modifier =
-                        Modifier
-                            .pointerInput(Unit) {
-                                detectDragGesturesAfterLongPress(
-                                    onDrag = { change, offset ->
-                                        Logger.d("QueueBottomSheet", "onDrag $offset")
-                                        change.consume()
-                                        dragDropState.onDrag(offset = offset)
-
-                                        if (overscrollJob?.isActive == true) {
-                                            return@detectDragGesturesAfterLongPress
-                                        }
-
-                                        dragDropState
-                                            .checkForOverScroll()
-                                            .takeIf { it != 0f }
-                                            ?.let {
-                                                overscrollJob =
-                                                    coroutineScope.launch {
-                                                        dragDropState.state.animateScrollBy(
-                                                            it * 1.3f,
-                                                            tween(easing = FastOutLinearInEasing),
-                                                        )
-                                                    }
-                                            }
-                                            ?: run { overscrollJob?.cancel() }
-                                    },
-                                    onDragStart = { offset ->
-                                        Logger.d("QueueBottomSheet", "onDragStart $offset")
-                                        dragDropState.onDragStart(offset)
-                                    },
-                                    onDragEnd = {
-                                        Logger.d("QueueBottomSheet", "onDragEnd")
-                                        dragDropState.onDragInterrupted(true)
-                                        overscrollJob?.cancel()
-                                    },
-                                    onDragCancel = {
-                                        Logger.d("QueueBottomSheet", "onDragCancel")
-                                        dragDropState.onDragInterrupted()
-                                        overscrollJob?.cancel()
-                                    },
-                                )
-                            },
+                Row(
+                    Modifier.fillMaxWidth().toggleable(
+                        value = endlessQueueEnable,
+                        role = Role.Switch,
+                        onValueChange = { enabled -> coroutineScope.launch { dataStoreManager.setEndlessQueue(enabled) } },
+                    ).padding(horizontal = 20.dp).heightIn(min = 52.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    itemsIndexed(
-                        queue,
-                        key = { i, t -> i.toString() + t.videoId },
-                    ) { index, track ->
-                        if (index != -1) {
-                            DraggableItem(
-                                dragDropState = dragDropState,
-                                index = index,
-                                modifier = Modifier,
-                            ) { _ ->
-                                SongFullWidthItems(
-                                    track = track,
-                                    isPlaying = track.videoId == songEntity?.videoId,
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth(),
-                                    onClickListener = { videoId ->
-                                        if (videoId == track.videoId) {
-                                            musicServiceHandler.playMediaItemInMediaSource(index)
-                                        }
-                                    },
-                                    onMoreClickListener = {
-                                        showQueueItemBottomSheet(index)
-                                    },
-                                    onAddToQueue = {
-                                        sharedViewModel.addListToQueue(
-                                            arrayListOf(track),
-                                        )
-                                    },
-                                )
-                            }
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(stringResource(Res.string.endless_queue), color = colors.onSurface, style = typo().titleSmall)
+                        if (screenDataState.playlistName.isNotBlank()) {
+                            Text(screenDataState.playlistName, color = colors.onSurfaceVariant, style = typo().bodySmall,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    item {
-                        if (loadMoreState == QueueData.StateSource.STATE_INITIALIZING) {
-                            CenterLoadingBox(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .height(80.dp),
+                    Switch(checked = endlessQueueEnable, onCheckedChange = null)
+                }
+                LazyColumn(
+                    state = lazyListState,
+                    contentPadding = PaddingValues(bottom = 16.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f)
+                        .pointerInput(dragDropState) {
+                            detectDragGesturesAfterLongPress(
+                                onDrag = { change, offset ->
+                                    change.consume()
+                                    dragDropState.onDrag(offset = offset)
+
+                                    if (overscrollJob?.isActive == true) {
+                                        return@detectDragGesturesAfterLongPress
+                                    }
+
+                                    dragDropState
+                                        .checkForOverScroll()
+                                        .takeIf { it != 0f }
+                                        ?.let {
+                                            overscrollJob =
+                                                coroutineScope.launch {
+                                                    dragDropState.state.animateScrollBy(
+                                                        it * 1.3f,
+                                                        tween(easing = FastOutLinearInEasing),
+                                                    )
+                                                }
+                                        }
+                                        ?: run { overscrollJob?.cancel() }
+                                },
+                                onDragStart = { offset ->
+                                    dragDropState.onDragStart(offset)
+                                },
+                                onDragEnd = {
+                                    dragDropState.onDragInterrupted(true)
+                                    overscrollJob?.cancel()
+                                },
+                                onDragCancel = {
+                                    dragDropState.onDragInterrupted()
+                                    overscrollJob?.cancel()
+                                },
+                            )
+                        }
+                ) {
+                    itemsIndexed(queue, key = { index, _ -> keys[index] }) { index, track ->
+                        DraggableItem(dragDropState, index, Modifier) { dragging ->
+                            val playing = index == currentIndex
+                            val fill by animateColorAsState(
+                                when {
+                                    dragging -> colors.secondaryContainer
+                                    playing -> colors.primaryContainer.copy(alpha = 0.54f)
+                                    else -> colors.surfaceContainer
+                                },
+                                label = "Queue row",
+                            )
+                            val radius by animateDpAsState(if (dragging || playing) 24.dp else 10.dp)
+                            SongFullWidthItems(
+                                track = track,
+                                isPlaying = playing,
+                                shouldShowDragHandle = true,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp)
+                                    .clip(RoundedCornerShape(radius)).background(fill),
+                                onClickListener = { musicServiceHandler.playMediaItemInMediaSource(index) },
+                                onMoreClickListener = {
+                                    clickMoreIndex = index
+                                    shouldShowQueueItemBottomSheet = true
+                                },
+                                onAddToQueue = { sharedViewModel.addListToQueue(arrayListOf(track)) },
                             )
                         }
                     }
-                    item {
-                        EndOfPage()
-                    }
+                }
+                if (loadMoreState == QueueData.StateSource.STATE_INITIALIZING) {
+                    CenterLoadingBox(modifier = Modifier.fillMaxWidth().height(48.dp))
                 }
             }
         }
+        if (shouldShowQueueItemBottomSheet) {
+            QueueItemBottomSheet(
+                onDismiss = { shouldShowQueueItemBottomSheet = false },
+                index = clickMoreIndex,
+                musicServiceHandler = musicServiceHandler,
+            )
+        }
     }
-}
-
-private enum class QueueItemAction {
-    UP,
-    DOWN,
-    DELETE,
 }
 
 @Composable
@@ -1269,146 +730,49 @@ fun QueueItemBottomSheet(
     index: Int,
     musicServiceHandler: MediaPlayerHandler = koinInject<MediaPlayerHandler>(),
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val modelBottomSheetState =
-        rememberModalBottomSheetState(
-            skipPartiallyExpanded = true,
-        )
-    val hideModalBottomSheet: () -> Unit =
-        {
-            coroutineScope.launch {
-                modelBottomSheetState.hide()
-                onDismiss()
-            }
+    val scope = rememberCoroutineScope()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val queueData by musicServiceHandler.queueData.collectAsStateWithLifecycle()
+    val tracks = queueData?.data?.listTracks.orEmpty()
+    val track = remember(index) { tracks.getOrNull(index) }
+    val close: () -> Unit = {
+        scope.launch {
+            sheetState.hide()
+            onDismiss()
         }
-    val listAction =
-        listOf(
-            QueueItemAction.UP,
-            QueueItemAction.DOWN,
-            QueueItemAction.DELETE,
-        )
+    }
+    if (track == null || tracks.getOrNull(index)?.videoId != track.videoId) {
+        LaunchedEffect(Unit) { onDismiss() }
+        return
+    }
     ExpressiveModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = modelBottomSheetState,
-        containerColor = Color.Transparent,
-        contentColor = rememberSurfaceDarkColors().content,
-        dragHandle = null,
-        scrimColor = ExpressiveSheetTokens.ScrimColor,
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+        sheetState = sheetState,
+        dragHandle = { ExpressiveDragHandle(touchTargetHeight = 28.dp) },
+        contentWindowInsets = { WindowInsets.systemBars },
     ) {
-        Card(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .wrapContentHeight(),
-            shape = ExpressiveSheetTokens.Shape,
-            colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                ExpressiveDragHandle(color = rememberSurfaceDarkColors().handle)
-                LazyColumn {
-                    val canMoveUp =
-                        index > 0 &&
-                            index < (
-                                musicServiceHandler.queueData.value
-                                    ?.data
-                                    ?.listTracks
-                                    ?.size ?: 0
-                            )
-                    val canMoveDown =
-                        index >= 0 &&
-                            index < (
-                                musicServiceHandler.queueData.value
-                                    ?.data
-                                    ?.listTracks
-                                    ?.size ?: 0
-                            ) - 1
-                    items(listAction) { action ->
-                        val disable =
-                            when (action) {
-                                QueueItemAction.UP -> !canMoveUp
-                                QueueItemAction.DOWN -> !canMoveDown
-                                QueueItemAction.DELETE -> false
-                            }
-                        if (disable) return@items
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        hideModalBottomSheet()
-                                        when (action) {
-                                            QueueItemAction.UP -> {
-                                                coroutineScope.launch {
-                                                    musicServiceHandler.moveItemUp(index)
-                                                }
-                                            }
-
-                                            QueueItemAction.DOWN -> {
-                                                coroutineScope.launch {
-                                                    musicServiceHandler.moveItemDown(index)
-                                                }
-                                            }
-
-                                            QueueItemAction.DELETE -> {
-                                                musicServiceHandler.removeMediaItem(index)
-                                            }
-                                        }
-                                    },
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier =
-                                    Modifier
-                                        .padding(20.dp)
-                                        .align(Alignment.CenterStart),
-                            ) {
-                                when (action) {
-                                    QueueItemAction.UP -> {
-                                        Image(
-                                            imageVector = SimpIcons.KeyboardDoubleArrowUp,
-                                            contentDescription = "Move up",
-                                            colorFilter = ColorFilter.tint(rememberSurfaceDarkColors().content),
-                                        )
-                                    }
-
-                                    QueueItemAction.DOWN -> {
-                                        Image(
-                                            imageVector = SimpIcons.KeyboardDoubleArrowDown,
-                                            contentDescription = "Move down",
-                                            colorFilter = ColorFilter.tint(rememberSurfaceDarkColors().content),
-                                        )
-                                    }
-
-                                    QueueItemAction.DELETE -> {
-                                        Image(
-                                            imageVector = SimpIcons.Delete,
-                                            contentDescription = "Delete",
-                                            colorFilter = ColorFilter.tint(rememberSurfaceDarkColors().content),
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text =
-                                        stringResource(
-                                            when (action) {
-                                                QueueItemAction.UP -> Res.string.move_up
-                                                QueueItemAction.DOWN -> Res.string.move_down
-                                                QueueItemAction.DELETE -> Res.string.delete
-                                            },
-                                        ),
-                                    style = typo().labelSmall,
-                                )
-                            }
-                        }
-                    }
-                    item {
-                        EndOfModalBottomSheet()
-                    }
+        PlayerSheetHeader(track.title, SimpIcons.QueueMusic, close)
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
+            if (index > 0) {
+                ActionButton(SimpIcons.KeyboardDoubleArrowUp, Res.string.move_up) {
+                    scope.launch { musicServiceHandler.moveItemUp(index) }
+                    close()
                 }
+            }
+            if (index < tracks.lastIndex) {
+                ActionButton(SimpIcons.KeyboardDoubleArrowDown, Res.string.move_down) {
+                    scope.launch { musicServiceHandler.moveItemDown(index) }
+                    close()
+                }
+            }
+            ActionButton(
+                SimpIcons.Delete,
+                Res.string.delete_from_queue,
+                iconColor = MaterialTheme.colorScheme.error,
+                textColor = MaterialTheme.colorScheme.error,
+            ) {
+                musicServiceHandler.removeMediaItem(index)
+                close()
             }
         }
     }
@@ -2681,168 +2045,69 @@ fun AddToPlaylistModalBottomSheet(
     onYTPlaylistClick: (PlaylistsResult) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val modelBottomSheetState =
-        rememberModalBottomSheetState(skipPartiallyExpanded = false)
-    val hideModalBottomSheet: () -> Unit =
-        {
-            coroutineScope.launch {
-                modelBottomSheetState.hide()
-                onDismiss()
-            }
+    if (!isBottomSheetVisible) return
+    val scope = rememberCoroutineScope()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var youtube by rememberSaveable { mutableStateOf(false) }
+    var closing by remember { mutableStateOf(false) }
+    fun close() {
+        if (closing) return
+        closing = true
+        scope.launch {
+            sheetState.hide()
+            onDismiss()
         }
-    if (isBottomSheetVisible) {
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = modelBottomSheetState,
-            modifier = Modifier.widthIn(max = ExpressiveSheetTokens.MaxWidth),
-            containerColor = Color.Transparent,
-            contentColor = rememberSurfaceDarkColors().content,
-            dragHandle = null,
-            scrimColor = ExpressiveSheetTokens.ScrimColor,
-            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        ) {
-            Card(
-                modifier =
-                    Modifier
-                        .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
-                        .fillMaxWidth()
-                        .wrapContentHeight(),
-                shape = ExpressiveSheetTokens.Shape,
-                colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(horizontal = 10.dp),
+    }
+    ExpressiveModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = { ExpressiveDragHandle(touchTargetHeight = 28.dp) },
+        contentWindowInsets = { WindowInsets.systemBars },
+    ) {
+        PlayerSheetHeader(stringResource(Res.string.add_to_a_playlist), SimpIcons.PlaylistAdd, { close() })
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            if (listYouTubePlaylist.isNotEmpty()) {
+                PlaylistSourceSelector(youtube) { youtube = it }
+                Spacer(Modifier.height(12.dp))
+            }
+            Crossfade(youtube && listYouTubePlaylist.isNotEmpty(), label = "Playlist source") { remote ->
+                LazyColumn(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)),
+                    contentPadding = PaddingValues(bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    ExpressiveDragHandle(color = rememberSurfaceDarkColors().handle)
-
-                    val chipRowState = rememberScrollState()
-                    var isYouTubePlaylistClicked by remember { mutableStateOf(false) }
-                    if (listYouTubePlaylist.isNotEmpty()) {
-                        Row(
-                            modifier =
-                                Modifier
-                                    .horizontalScroll(chipRowState)
-                                    .padding(horizontal = 15.dp)
-                                    .padding(vertical = 8.dp)
-                                    .background(Color.Transparent),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Chip(
-                                isAnimated = false,
-                                isSelected = !isYouTubePlaylistClicked,
-                                text = stringResource(Res.string.your_playlists),
-                                onClick = { isYouTubePlaylistClicked = false },
-                            )
-                            Chip(
-                                isAnimated = false,
-                                isSelected = isYouTubePlaylistClicked,
-                                text = stringResource(Res.string.your_youtube_playlists),
-                                onClick = { isYouTubePlaylistClicked = true },
+                    if (remote) {
+                        items(listYouTubePlaylist) { playlist ->
+                            PlaylistDestination(playlist.title, added = false) {
+                                if (!closing) {
+                                    onYTPlaylistClick(playlist)
+                                    close()
+                                }
+                            }
+                        }
+                    } else if (listLocalPlaylist.isEmpty()) {
+                        item {
+                            Text(
+                                stringResource(Res.string.no_playlist_found),
+                                Modifier.fillMaxWidth().padding(vertical = 36.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
                             )
                         }
-                    }
-
-                    if ((listLocalPlaylist.isEmpty() && !isYouTubePlaylistClicked) ||
-                        (listYouTubePlaylist.isEmpty() && isYouTubePlaylistClicked)
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.no_playlist_found),
-                            style = typo().labelSmall,
-                            modifier = Modifier.padding(20.dp),
-                            color = rememberSurfaceDarkColors().disabled,
-                        )
                     } else {
-                        Crossfade(isYouTubePlaylistClicked) { clicked ->
-                            if (clicked) {
-                                LazyColumn {
-                                    items(listYouTubePlaylist) { playlist ->
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(vertical = 3.dp)
-                                                    .clickable(onClick = {
-                                                        onYTPlaylistClick(playlist)
-                                                        hideModalBottomSheet()
-                                                    }),
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.padding(12.dp).align(Alignment.CenterStart),
-                                            ) {
-                                                Image(
-                                                    imageVector = SimpIcons.PlaylistAdd,
-                                                    contentDescription = "",
-                                                    colorFilter = ColorFilter.tint(rememberSurfaceDarkColors().content),
-                                                )
-                                                Spacer(modifier = Modifier.width(10.dp))
-                                                Text(
-                                                    text = playlist.title,
-                                                    style = typo().labelSmall,
-                                                    color = rememberSurfaceDarkColors().content,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            } else {
-                                LazyColumn {
-                                    items(listLocalPlaylist) { playlist ->
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(vertical = 3.dp)
-                                                    .clickable(
-                                                        enabled = playlist.tracks?.contains(videoId) != true,
-                                                        onClick = {
-                                                            onClick(playlist)
-                                                            hideModalBottomSheet()
-                                                        },
-                                                    ),
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.padding(12.dp).align(Alignment.CenterStart),
-                                            ) {
-                                                Crossfade(targetState = playlist.tracks?.contains(videoId) == true) {
-                                                    if (it) {
-                                                        Image(
-                                                            imageVector = SimpIcons.Done,
-                                                            contentDescription = "",
-                                                            colorFilter = ColorFilter.tint(rememberSurfaceDarkColors().content),
-                                                        )
-                                                    } else {
-                                                        Image(
-                                                            imageVector = SimpIcons.PlaylistAdd,
-                                                            contentDescription = "",
-                                                            colorFilter = ColorFilter.tint(rememberSurfaceDarkColors().content),
-                                                        )
-                                                    }
-                                                }
-                                                Spacer(modifier = Modifier.width(10.dp))
-                                                Text(
-                                                    text = playlist.title,
-                                                    style = typo().labelSmall,
-                                                    color =
-                                                        if (playlist.tracks?.contains(videoId) ==
-                                                            true
-                                                        ) {
-                                                            rememberSurfaceDarkColors().disabled
-                                                        } else {
-                                                            rememberSurfaceDarkColors().content
-                                                        },
-                                                )
-                                            }
-                                        }
-                                    }
+                        items(listLocalPlaylist, key = { it.id }) { playlist ->
+                            PlaylistDestination(
+                                playlist.title,
+                                added = playlist.tracks?.contains(videoId) == true,
+                                count = playlist.tracks?.size,
+                            ) {
+                                if (!closing) {
+                                    onClick(playlist)
+                                    close()
                                 }
                             }
                         }
                     }
-                    EndOfModalBottomSheet()
                 }
             }
         }

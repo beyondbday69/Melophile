@@ -1,17 +1,18 @@
 package com.maxrave.simpmusic.ui.screen.player.content.expressive
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -29,16 +30,23 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.maxrave.domain.mediaservice.handler.RepeatState
+import com.maxrave.simpmusic.expect.ui.PlatformCastButton
 import com.maxrave.simpmusic.expect.ui.isPlatformCastAvailable
-import com.maxrave.simpmusic.ui.component.CastSlot
 import com.maxrave.simpmusic.ui.icon.Info
 import com.maxrave.simpmusic.ui.icon.PlaylistAdd
 import com.maxrave.simpmusic.ui.icon.QueueMusic
@@ -49,355 +57,180 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentActions
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentState
 import com.maxrave.simpmusic.viewModel.UIEvent
-import kotlinx.coroutines.launch
+import kotlin.time.TimeSource
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterIsInstance
+import org.jetbrains.compose.resources.stringResource
+import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.add_to_a_playlist
+import simpmusic.composeapp.generated.resources.queue
+import simpmusic.composeapp.generated.resources.repeat_all
+import simpmusic.composeapp.generated.resources.repeat_off
+import simpmusic.composeapp.generated.resources.repeat_one
+import simpmusic.composeapp.generated.resources.shuffle
 
-// Base weight for inactive slots
-private const val BASE_SLOT_WEIGHT = 1.0f
-// Active toggles (Shuffle / Repeat ON) gain prominent resting width
-private const val ACTIVE_SLOT_WEIGHT = 1.20f
-// Pressed slot expands dynamically, causing adjacent buttons to squish with spring overshoot
-private const val PRESSED_SLOT_WEIGHT = 1.40f
-
-/**
- * Material 3 Expressive Standard Button Group:
- * Features fluid interactions between adjacent buttons.
- *
- * When a button is pressed or active:
- * 1. Its width/weight expands with an expressive overshoot spring.
- * 2. Surrounding/adjacent buttons react by compressing and bouncing back.
- * 3. Its shape morphs into a full pill (24dp) with dynamic color transitions.
- * 4. Shuffle, Loop (Repeat), and Add to Playlist buttons feature dedicated animated icons and states.
- */
 @Composable
 fun ExpressiveFunctionButtonGroup(
     state: NowPlayingContentState,
     actions: NowPlayingContentActions,
     modifier: Modifier = Modifier,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val isCastAvailable = isPlatformCastAvailable()
-
-    // Interaction sources to detect press states
-    val infoInteraction = remember { MutableInteractionSource() }
-    val castInteraction = remember { MutableInteractionSource() }
-    val shuffleInteraction = remember { MutableInteractionSource() }
-    val repeatInteraction = remember { MutableInteractionSource() }
-    val playlistInteraction = remember { MutableInteractionSource() }
-    val queueInteraction = remember { MutableInteractionSource() }
-
-    val isInfoPressed by infoInteraction.collectIsPressedAsState()
-    val isCastPressed by castInteraction.collectIsPressedAsState()
-    val isShufflePressed by shuffleInteraction.collectIsPressedAsState()
-    val isRepeatPressed by repeatInteraction.collectIsPressedAsState()
-    val isPlaylistPressed by playlistInteraction.collectIsPressedAsState()
-    val isQueuePressed by queueInteraction.collectIsPressedAsState()
-
-    val isShuffleActive = state.controllerState.isShuffle
-    val isRepeatActive = state.controllerState.repeatState !is RepeatState.None
-
-    // Target weights calculation: pressed slot expands, active slot expands
-    val targetInfoWeight = if (isInfoPressed) PRESSED_SLOT_WEIGHT else BASE_SLOT_WEIGHT
-    val targetCastWeight = if (isCastPressed) PRESSED_SLOT_WEIGHT else BASE_SLOT_WEIGHT
-    val targetShuffleWeight = when {
-        isShufflePressed -> PRESSED_SLOT_WEIGHT
-        isShuffleActive -> ACTIVE_SLOT_WEIGHT
-        else -> BASE_SLOT_WEIGHT
-    }
-    val targetRepeatWeight = when {
-        isRepeatPressed -> PRESSED_SLOT_WEIGHT
-        isRepeatActive -> ACTIVE_SLOT_WEIGHT
-        else -> BASE_SLOT_WEIGHT
-    }
-    val targetPlaylistWeight = if (isPlaylistPressed) PRESSED_SLOT_WEIGHT else BASE_SLOT_WEIGHT
-    val targetQueueWeight = if (isQueuePressed) PRESSED_SLOT_WEIGHT else BASE_SLOT_WEIGHT
-
-    // Material 3 Expressive spring physics with overshoot for fluid adjacent reaction
-    val weightSpring = spring<Float>(
-        dampingRatio = 0.65f,
-        stiffness = Spring.StiffnessMediumLow,
-    )
-
-    val infoWeight by animateFloatAsState(targetValue = targetInfoWeight, animationSpec = weightSpring, label = "infoWeight")
-    val castWeight by animateFloatAsState(targetValue = targetCastWeight, animationSpec = weightSpring, label = "castWeight")
-    val shuffleWeight by animateFloatAsState(targetValue = targetShuffleWeight, animationSpec = weightSpring, label = "shuffleWeight")
-    val repeatWeight by animateFloatAsState(targetValue = targetRepeatWeight, animationSpec = weightSpring, label = "repeatWeight")
-    val playlistWeight by animateFloatAsState(targetValue = targetPlaylistWeight, animationSpec = weightSpring, label = "playlistWeight")
-    val queueWeight by animateFloatAsState(targetValue = targetQueueWeight, animationSpec = weightSpring, label = "queueWeight")
-
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .height(48.dp),
-    ) {
-        // 1. Info Button (Start cap morphs to pill)
-        ExpressiveReactiveSlot(
-            weight = infoWeight,
-            isPressed = isInfoPressed,
-            isActive = false,
-            defaultShape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 8.dp, bottomEnd = 8.dp),
-            interactionSource = infoInteraction,
-            onClick = { actions.onShowInfo() },
-        ) {
-            Icon(
-                imageVector = SimpIcons.Info,
-                contentDescription = "Song Info",
-                tint = colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
-            )
-        }
-
-        // 2. Cast Button
-        if (isCastAvailable) {
-            val castCorner by animateDpAsState(
-                targetValue = if (isCastPressed || state.castState.isRemote) 24.dp else 8.dp,
-                animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
-                label = "castCorner",
-            )
-            CastSlot(
-                tint = if (state.castState.isRemote) colorScheme.primary else colorScheme.onSurfaceVariant,
-                shape = RoundedCornerShape(castCorner),
-                color = if (state.castState.isRemote) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-                iconSize = 22.dp,
-                modifier = Modifier.weight(castWeight).fillMaxHeight(),
-            )
-        }
-
-        // 3. Shuffle Button (with M3 animated icon & state indicator)
-        ExpressiveReactiveSlot(
-            weight = shuffleWeight,
-            isPressed = isShufflePressed,
-            isActive = isShuffleActive,
-            defaultShape = RoundedCornerShape(8.dp),
-            interactionSource = shuffleInteraction,
-            onClick = { actions.onUIEvent(UIEvent.Shuffle) },
-        ) {
-            ExpressiveShuffleIcon(
-                active = isShuffleActive,
-                color = if (isShuffleActive) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
-            )
-        }
-
-        // 4. Repeat / Loop Button (with M3 animated icon & single/all indicator)
-        ExpressiveReactiveSlot(
-            weight = repeatWeight,
-            isPressed = isRepeatPressed,
-            isActive = isRepeatActive,
-            defaultShape = RoundedCornerShape(8.dp),
-            interactionSource = repeatInteraction,
-            onClick = { actions.onUIEvent(UIEvent.Repeat) },
-        ) {
-            ExpressiveRepeatIcon(
-                repeatState = state.controllerState.repeatState,
-                color = if (isRepeatActive) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
-            )
-        }
-
-        // 5. Add to Playlist Button (with tactile spring punch)
-        ExpressiveReactiveSlot(
-            weight = playlistWeight,
-            isPressed = isPlaylistPressed,
-            isActive = false,
-            defaultShape = RoundedCornerShape(8.dp),
-            interactionSource = playlistInteraction,
-            onClick = { actions.onShowAddToPlaylist() },
-        ) {
-            ExpressivePlaylistAddIcon(
-                isPressed = isPlaylistPressed,
-                color = colorScheme.onSurfaceVariant,
-            )
-        }
-
-        // 6. Queue Button (End cap morphs to pill)
-        ExpressiveReactiveSlot(
-            weight = queueWeight,
-            isPressed = isQueuePressed,
-            isActive = false,
-            defaultShape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 24.dp, bottomEnd = 24.dp),
-            interactionSource = queueInteraction,
-            onClick = { actions.onShowQueue() },
-        ) {
-            Icon(
-                imageVector = SimpIcons.QueueMusic,
-                contentDescription = "Queue",
-                tint = colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
-            )
-        }
-    }
-}
-
-/**
- * Individual reactive slot that morphs shape, expands width, and smoothly tints
- * based on press and active selection states.
- */
-@Composable
-private fun RowScope.ExpressiveReactiveSlot(
-    weight: Float,
-    isPressed: Boolean,
-    isActive: Boolean,
-    defaultShape: Shape,
-    interactionSource: MutableInteractionSource,
-    onClick: () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    val colorScheme = MaterialTheme.colorScheme
-
-    // Morph corner radius to full pill (24dp) on press or when active
-    val cornerRadius by animateDpAsState(
-        targetValue = if (isPressed || isActive) 24.dp else 8.dp,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
-        label = "slotCorner",
-    )
-    val slotShape = if (isPressed || isActive) RoundedCornerShape(cornerRadius) else defaultShape
-
-    // Dynamic M3 tonal container colors
-    val containerColor by animateColorAsState(
-        targetValue = when {
-            isActive -> colorScheme.primaryContainer
-            isPressed -> colorScheme.surfaceContainerHighest
-            else -> colorScheme.surfaceContainerHigh
+    val cast = isPlatformCastAvailable()
+    val repeat = state.controllerState.repeatState
+    val shuffle = state.controllerState.isShuffle
+    val repeatLabel = stringResource(
+        when (repeat) {
+            is RepeatState.None -> Res.string.repeat_off
+            is RepeatState.One -> Res.string.repeat_one
+            else -> Res.string.repeat_all
         },
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "slotContainerColor",
     )
-
-    Surface(
-        onClick = onClick,
-        shape = slotShape,
-        color = containerColor,
-        interactionSource = interactionSource,
-        modifier =
-            Modifier
-                .weight(weight)
-                .fillMaxHeight(),
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.fillMaxSize(),
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val count = if (cast) 6 else 5
+        val gap = if (maxWidth < 340.dp) 2.dp else 4.dp
+        val spare = maxWidth - 48.dp * count - gap * (count - 1)
+        val inset = (spare / 4).coerceIn(4.dp, 20.dp)
+        // Reserve room for the other touch targets before expanding a pressed control.
+        val travel = ((spare - inset * 2) / 32.dp).coerceIn(0f, 1f)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = inset).height(48.dp),
         ) {
-            content()
+            FunctionSlot(travel, "Song info", first = true, onClick = actions.onShowInfo) { color ->
+                Icon(SimpIcons.Info, null, Modifier.size(22.dp), tint = color)
+            }
+            if (cast) {
+                FunctionSlot(travel, "Cast", active = state.castState.isRemote, onClick = null) { color ->
+                    PlatformCastButton(modifier = Modifier.fillMaxSize(), tint = color)
+                }
+            }
+            FunctionSlot(
+                travel, stringResource(Res.string.shuffle), active = shuffle,
+                onClick = { actions.onUIEvent(UIEvent.Shuffle) },
+            ) { color ->
+                ToggleGlyph(shuffle, -14f) {
+                    Icon(SimpIcons.Shuffle, null, Modifier.size(22.dp), tint = color)
+                }
+            }
+            FunctionSlot(
+                travel, repeatLabel, active = repeat !is RepeatState.None,
+                onClick = { actions.onUIEvent(UIEvent.Repeat) },
+            ) { color ->
+                ToggleGlyph(repeat, 26f) {
+                    Crossfade(repeat is RepeatState.One, tween(150), label = "Repeat mode") { one ->
+                        Icon(if (one) SimpIcons.RepeatOne else SimpIcons.Repeat, null, Modifier.size(22.dp), tint = color)
+                    }
+                }
+            }
+            FunctionSlot(travel, stringResource(Res.string.add_to_a_playlist), onClick = actions.onShowAddToPlaylist) { color ->
+                Icon(SimpIcons.PlaylistAdd, null, Modifier.size(22.dp), tint = color)
+            }
+            FunctionSlot(travel, stringResource(Res.string.queue), last = true, onClick = actions.onShowQueue) { color ->
+                Icon(SimpIcons.QueueMusic, null, Modifier.size(22.dp), tint = color)
+            }
         }
     }
 }
 
-/**
- * Animated Material 3 Expressive Shuffle Icon.
- * Features a playful rotational spring twist and active state dot indicator.
- */
 @Composable
-private fun ExpressiveShuffleIcon(
-    active: Boolean,
-    color: Color,
+private fun RowScope.FunctionSlot(
+    travel: Float,
+    label: String,
+    first: Boolean = false,
+    last: Boolean = false,
+    active: Boolean? = null,
+    onClick: (() -> Unit)?,
+    content: @Composable (Color) -> Unit,
 ) {
-    val rotation = remember { Animatable(0f) }
-    val scale = remember { Animatable(1f) }
-    var isFirstComposition by remember { mutableStateOf(true) }
-
-    LaunchedEffect(active) {
-        if (isFirstComposition) {
-            isFirstComposition = false
-            return@LaunchedEffect
-        }
-        // Playful shuffle crossing twist animation on toggle
-        launch {
-            rotation.animateTo(if (active) -18f else 18f, tween(90, easing = FastOutSlowInEasing))
-            rotation.animateTo(0f, spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow))
-        }
-        launch {
-            scale.animateTo(1.22f, tween(90, easing = FastOutSlowInEasing))
-            scale.animateTo(1f, spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow))
+    val source = remember { MutableInteractionSource() }
+    val pressure = remember { Animatable(0f) }
+    LaunchedEffect(source) {
+        var start = TimeSource.Monotonic.markNow()
+        source.interactions.filterIsInstance<PressInteraction>().collectLatest { event ->
+            when (event) {
+                is PressInteraction.Press -> {
+                    start = TimeSource.Monotonic.markNow()
+                    pressure.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 750f))
+                }
+                is PressInteraction.Release, is PressInteraction.Cancel -> {
+                    if (event is PressInteraction.Release) {
+                        // A fast tap still gets a visible squeeze. Never delay the actual action.
+                        val remaining = 90L - start.elapsedNow().inWholeMilliseconds
+                        if (remaining > 0L) pressure.animateTo(1f, tween(remaining.toInt()))
+                    }
+                    pressure.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 420f))
+                }
+            }
         }
     }
-
-    Icon(
-        imageVector = SimpIcons.Shuffle,
-        contentDescription = "Shuffle",
-        tint = color,
-        modifier =
-            Modifier
-                .size(22.dp)
-                .graphicsLayer {
-                    rotationZ = rotation.value
-                    scaleX = scale.value
-                    scaleY = scale.value
-                },
+    val selection by animateFloatAsState(
+        if (active == true) 1f else 0f, spring(dampingRatio = 1f, stiffness = 400f), label = "Tool selection",
     )
-}
-
-/**
- * Animated Material 3 Expressive Loop/Repeat Icon.
- * Features fluid 180° rotation on state changes and distinct RepeatOne badge.
- */
-@Composable
-private fun ExpressiveRepeatIcon(
-    repeatState: RepeatState,
-    color: Color,
-) {
-    val rotation = remember { Animatable(0f) }
-    val scale = remember { Animatable(1f) }
-    var isFirstComposition by remember { mutableStateOf(true) }
-
-    LaunchedEffect(repeatState) {
-        if (isFirstComposition) {
-            isFirstComposition = false
-            return@LaunchedEffect
-        }
-        // Spin on state change
-        launch {
-            rotation.snapTo(-60f)
-            rotation.animateTo(0f, spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow))
-        }
-        launch {
-            scale.animateTo(1.20f, tween(90, easing = FastOutSlowInEasing))
-            scale.animateTo(1f, spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow))
+    val press = pressure.value.coerceIn(0f, 1f)
+    val roundness = selection + (1f - 1.48f * selection) * press
+    val inner = (8f + 16f * roundness).dp
+    val start = if (first) 24.dp else inner
+    val end = if (last) 24.dp else inner
+    val shape = RoundedCornerShape(start, end, end, start)
+    val colors = MaterialTheme.colorScheme
+    val base = lerp(colors.surfaceContainerHigh, colors.primaryContainer, selection)
+    val background = lerp(base, colors.primary, press * 0.14f)
+    val foreground = lerp(colors.onSurfaceVariant, colors.onPrimaryContainer, selection)
+    val expansion = 0.09f * selection + (0.28f - 0.09f * selection) * press
+    val bounds = Modifier.weight(1f + travel * expansion).fillMaxHeight()
+    if (onClick == null) {
+        // Observe the native route button without consuming its down, move or up events.
+        Box(bounds.clip(shape).background(background).pointerInput(source) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val interaction = PressInteraction.Press(down.position)
+                source.tryEmit(interaction)
+                try {
+                    while (awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }) Unit
+                } finally {
+                    source.tryEmit(PressInteraction.Release(interaction))
+                }
+            }
+        }) { content(foreground) }
+    } else {
+        Surface(
+            onClick = onClick,
+            interactionSource = source,
+            shape = shape,
+            color = background,
+            contentColor = foreground,
+            modifier = bounds.semantics {
+                role = Role.Button
+                contentDescription = label
+                if (active != null) selected = active
+            },
+        ) {
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = 1f - 0.105f * pressure.value
+                    scaleY = scaleX
+                },
+                contentAlignment = Alignment.Center,
+            ) { content(foreground) }
         }
     }
-
-    val icon = if (repeatState is RepeatState.One) SimpIcons.RepeatOne else SimpIcons.Repeat
-    Icon(
-        imageVector = icon,
-        contentDescription = "Repeat",
-        tint = color,
-        modifier =
-            Modifier
-                .size(22.dp)
-                .graphicsLayer {
-                    rotationZ = rotation.value
-                    scaleX = scale.value
-                    scaleY = scale.value
-                },
-    )
 }
 
-/**
- * Animated Material 3 Expressive Add to Playlist Icon.
- * Features tactile spring scaling and punch feedback on press.
- */
 @Composable
-private fun ExpressivePlaylistAddIcon(
-    isPressed: Boolean,
-    color: Color,
-) {
-    val iconScale by animateFloatAsState(
-        targetValue = if (isPressed) 1.15f else 1.0f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
-        label = "playlistIconScale",
-    )
-
-    Icon(
-        imageVector = SimpIcons.PlaylistAdd,
-        contentDescription = "Add to Playlist",
-        tint = color,
-        modifier =
-            Modifier
-                .size(22.dp)
-                .graphicsLayer {
-                    scaleX = iconScale
-                    scaleY = iconScale
-                },
-    )
+private fun ToggleGlyph(mode: Any, angle: Float, content: @Composable () -> Unit) {
+    val pulse = remember { Animatable(0f) }
+    val previous = remember { mutableStateOf(mode) }
+    LaunchedEffect(mode) {
+        if (previous.value != mode) {
+            previous.value = mode
+            pulse.animateTo(1f, tween(105))
+            pulse.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 420f))
+        }
+    }
+    Box(Modifier.graphicsLayer {
+        rotationZ = pulse.value * angle
+        scaleX = 1f + 0.12f * pulse.value
+        scaleY = scaleX
+    }) { content() }
 }
