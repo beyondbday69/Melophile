@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -46,16 +47,20 @@ import com.maxrave.simpmusic.extension.rgbFactor
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.AmbientGlowHeight
 import com.maxrave.simpmusic.ui.component.GridLibraryPlaylist
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderIconButton
+import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.icon.Sync
 import com.maxrave.simpmusic.ui.theme.desktopPanelDark
 import com.maxrave.simpmusic.ui.theme.typo
-import com.maxrave.simpmusic.viewModel.LibraryViewModel
 import com.maxrave.simpmusic.utils.rememberPaletteNetworkLoader
+import com.maxrave.simpmusic.viewModel.LibraryViewModel
 import io.ktor.http.Url
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.mix_for_you
 import simpmusic.composeapp.generated.resources.no_mixes_found
+import simpmusic.composeapp.generated.resources.reload
 
 /**
  * The YouTube "Mix for you" playlists, promoted out of the Library chip row into a tab of its own.
@@ -191,8 +196,16 @@ fun MixForYouScreen(
                 title = {
                     Text(
                         text = stringResource(Res.string.mix_for_you),
-                        style = typo().titleMedium,
+                        style = if (atTop) typo().titleLarge else typo().titleMedium,
                         color = MaterialTheme.colorScheme.onBackground,
+                    )
+                },
+                actions = {
+                    PlaylistHeaderIconButton(
+                        imageVector = SimpIcons.Sync,
+                        contentDescription = stringResource(Res.string.reload),
+                        onClick = { viewModel.getYouTubeMixedForYou() },
+                        modifier = Modifier.padding(end = 12.dp),
                     )
                 },
                 colors =

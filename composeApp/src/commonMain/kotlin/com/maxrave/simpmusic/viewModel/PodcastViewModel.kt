@@ -79,10 +79,13 @@ class PodcastViewModel(
         _podcastEntity.value = null
     }
 
+    private var browseJob: kotlinx.coroutines.Job? = null
+
     fun getPodcastBrowse(id: String) {
         _isFavorite.value = false
         _uiState.value = PodcastUIState.Loading
-        viewModelScope.launch {
+        browseJob?.cancel()
+        browseJob = viewModelScope.launch {
             // Kiểm tra xem có PodcastEntity trong database không
             podcastRepository.getPodcast(id).collectLatest { entity ->
                 _podcastEntity.value = entity

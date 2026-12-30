@@ -5,7 +5,6 @@ import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -44,9 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.maxrave.domain.extension.now
 import com.maxrave.simpmusic.expect.openUrl
-import com.maxrave.simpmusic.ui.component.RippleIconButton
-import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
-import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.component.expressive.CollectionBackButton
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.utils.VersionManager
 import com.mikepenz.markdown.m3.Markdown
@@ -89,13 +86,14 @@ fun CreditScreen(
         Text(
             text = stringResource(Res.string.app_name),
             style = typo().titleLarge,
-            fontSize = 22.sp,
+            fontSize = 28.sp,
         )
 
         // Version
         Text(
             text = stringResource(Res.string.version_format, VersionManager.getVersionName()),
             style = typo().bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 13.sp,
         )
 
@@ -187,17 +185,7 @@ fun CreditScreen(
             )
         },
         navigationIcon = {
-            Box(Modifier.padding(horizontal = 5.dp)) {
-                RippleIconButton(
-                    SimpIcons.ArrowBackIosNew,
-                    Modifier
-                        .size(32.dp),
-                    true,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                ) {
-                    navController.navigateUp()
-                }
-            }
+            CollectionBackButton { navController.navigateUp() }
         },
         colors =
             TopAppBarDefaults.topAppBarColors(

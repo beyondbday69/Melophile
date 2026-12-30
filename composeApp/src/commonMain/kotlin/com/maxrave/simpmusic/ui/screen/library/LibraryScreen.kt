@@ -15,22 +15,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,20 +64,20 @@ import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.ArtistFullWidthItems
+import com.maxrave.simpmusic.ui.component.ExpressiveLibraryButtonGroup
+import com.maxrave.simpmusic.ui.component.ListenTogetherIconButton
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.PlaylistFullWidthItems
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
-import com.maxrave.simpmusic.ui.component.ListenTogetherIconButton
-import com.maxrave.simpmusic.ui.component.ExpressiveLibraryButtonGroup
 import com.maxrave.simpmusic.ui.component.expressive.ExpressiveCarousel
 import com.maxrave.simpmusic.ui.component.expressive.ExpressiveCarouselItem
 import com.maxrave.simpmusic.ui.component.expressive.ExpressiveCoverColors
 import com.maxrave.simpmusic.ui.component.expressive.ExpressiveCreatePlaylistCard
+import com.maxrave.simpmusic.ui.component.expressive.ExpressiveModalBottomSheet
 import com.maxrave.simpmusic.ui.component.expressive.ExpressivePlaylistCard
 import com.maxrave.simpmusic.ui.component.expressive.MaterialShapePreset
 import com.maxrave.simpmusic.ui.component.expressive.PlaylistCoverCustomizerSheet
 import com.maxrave.simpmusic.ui.component.expressive.QuickAccessGrid
-import kotlin.math.absoluteValue
 import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
 import com.maxrave.simpmusic.ui.component.selection.rememberSongSelectionState
@@ -101,6 +97,7 @@ import com.maxrave.simpmusic.viewModel.LibraryViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.SongSelectionViewModel
 import com.maxrave.simpmusic.viewModel.UIEvent
+import kotlin.math.absoluteValue
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -752,61 +749,43 @@ fun LibraryScreen(
                     showAddSheet = false
                 }
             }
-            ModalBottomSheet(
+            ExpressiveModalBottomSheet(
                 onDismissRequest = { showAddSheet = false },
                 sheetState = showAddSheetState,
-                containerColor = Color.Transparent,
-                contentColor = Color.Transparent,
-                dragHandle = null,
-                scrimColor = Color.Black.copy(alpha = .5f),
+                contentWindowInsets = { androidx.compose.material3.BottomSheetDefaults.windowInsets },
             ) {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .wrapContentHeight(),
-                    shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
-                    colors = CardDefaults.cardColors().copy(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Spacer(modifier = Modifier.height(5.dp))
-                        Card(
-                            modifier = Modifier
-                                .width(60.dp)
-                                .height(4.dp),
-                            colors = CardDefaults.cardColors().copy(
-                                containerColor = MaterialTheme.colorScheme.outline,
-                            ),
-                            shape = RoundedCornerShape(50),
-                        ) {}
-                        Spacer(modifier = Modifier.height(5.dp))
-                        OutlinedTextField(
-                            value = newTitle,
-                            onValueChange = { s -> newTitle = s },
-                            label = { Text(text = stringResource(Res.string.playlist_name)) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp),
-                        )
-                        Spacer(modifier = Modifier.height(5.dp))
-                        TextButton(
-                            onClick = {
-                                if (newTitle.isBlank()) {
-                                    viewModel.makeToast(runBlocking { getString(Res.string.playlist_name_cannot_be_empty) })
-                                } else {
-                                    viewModel.createPlaylist(newTitle)
-                                    hideEditTitleBottomSheet()
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .align(Alignment.CenterHorizontally),
-                        ) {
-                            Text(text = stringResource(Res.string.create))
-                        }
+                    OutlinedTextField(
+                        value = newTitle,
+                        onValueChange = { s -> newTitle = s },
+                        label = { Text(text = stringResource(Res.string.playlist_name)) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 0.dp),
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Button(
+                        onClick = {
+                            if (newTitle.isBlank()) {
+                                viewModel.makeToast(runBlocking { getString(Res.string.playlist_name_cannot_be_empty) })
+                            } else {
+                                viewModel.createPlaylist(newTitle)
+                                hideEditTitleBottomSheet()
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.CenterHorizontally),
+                    ) {
+                        Text(text = stringResource(Res.string.create))
                     }
                 }
             }
         }
+
 
         // Selection Bottom Sheet
         if (showSelectionSheet) {

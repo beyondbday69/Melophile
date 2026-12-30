@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -47,7 +48,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -98,9 +99,9 @@ import com.maxrave.common.SUPPORTED_LANGUAGE
 import com.maxrave.common.SUPPORTED_LOCATION
 import com.maxrave.common.SponsorBlockType
 import com.maxrave.common.VIDEO_QUALITY
-import com.maxrave.domain.extension.now
 import com.maxrave.domain.data.model.lyrics.RomanizationDictionaryState
 import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
+import com.maxrave.domain.extension.now
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.repository.ImportProgress
@@ -125,14 +126,20 @@ import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.LoadingDialog
 import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.component.SettingItem
+import com.maxrave.simpmusic.ui.component.expressive.CollectionBackButton
+import com.maxrave.simpmusic.ui.component.expressive.ExpressiveModalBottomSheet
+import com.maxrave.simpmusic.ui.component.expressive.ExpressiveSheetTokens
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderIconButton
 import com.maxrave.simpmusic.ui.component.rememberNowPlayingGlowTint
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.Error
+import com.maxrave.simpmusic.ui.icon.Notifications
 import com.maxrave.simpmusic.ui.icon.PeopleAlt
 import com.maxrave.simpmusic.ui.icon.PlaylistAdd
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.CreditDestination
+import com.maxrave.simpmusic.ui.navigation.destination.home.NotificationDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.DiscordLoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.LastfmLoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
@@ -157,6 +164,9 @@ import com.mohamedrejeb.calf.io.getPath
 import com.mohamedrejeb.calf.picker.FilePickerFileType
 import com.mohamedrejeb.calf.picker.FilePickerSelectionMode
 import com.mohamedrejeb.calf.picker.rememberFilePickerLauncher
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -175,6 +185,7 @@ import simpmusic.composeapp.generated.resources.add_an_account
 import simpmusic.composeapp.generated.resources.ai
 import simpmusic.composeapp.generated.resources.ai_api_key
 import simpmusic.composeapp.generated.resources.ai_provider
+import simpmusic.composeapp.generated.resources.animated_artwork_info
 import simpmusic.composeapp.generated.resources.anonymous
 import simpmusic.composeapp.generated.resources.app_name
 import simpmusic.composeapp.generated.resources.audio
@@ -195,7 +206,6 @@ import simpmusic.composeapp.generated.resources.backup_frequency
 import simpmusic.composeapp.generated.resources.balance_media_loudness
 import simpmusic.composeapp.generated.resources.better_lyrics
 import simpmusic.composeapp.generated.resources.cancel
-import simpmusic.composeapp.generated.resources.animated_artwork_info
 import simpmusic.composeapp.generated.resources.canvas_info
 import simpmusic.composeapp.generated.resources.categories_sponsor_block
 import simpmusic.composeapp.generated.resources.change
@@ -304,34 +314,17 @@ import simpmusic.composeapp.generated.resources.lyrics_offset_message
 import simpmusic.composeapp.generated.resources.lyrics_offset_value
 import simpmusic.composeapp.generated.resources.lyrics_romanization
 import simpmusic.composeapp.generated.resources.lyrics_romanization_description
-import simpmusic.composeapp.generated.resources.romanization_belarusian
-import simpmusic.composeapp.generated.resources.romanization_bulgarian
-import simpmusic.composeapp.generated.resources.romanization_chinese
-import simpmusic.composeapp.generated.resources.romanization_hindi
-import simpmusic.composeapp.generated.resources.romanization_japanese
-import simpmusic.composeapp.generated.resources.romanization_japanese_dict_downloading
-import simpmusic.composeapp.generated.resources.romanization_japanese_dict_failed
-import simpmusic.composeapp.generated.resources.romanization_korean
-import simpmusic.composeapp.generated.resources.romanization_kyrgyz
-import simpmusic.composeapp.generated.resources.romanization_macedonian
-import simpmusic.composeapp.generated.resources.romanization_punjabi
-import simpmusic.composeapp.generated.resources.romanization_russian
-import simpmusic.composeapp.generated.resources.romanization_serbian
-import simpmusic.composeapp.generated.resources.romanization_ukrainian
 import simpmusic.composeapp.generated.resources.main_lyrics_provider
 import simpmusic.composeapp.generated.resources.manage_your_youtube_accounts
+import simpmusic.composeapp.generated.resources.material_dynamic_color_subtitle
+import simpmusic.composeapp.generated.resources.material_dynamic_color_title
 import simpmusic.composeapp.generated.resources.maxrave_dev
 import simpmusic.composeapp.generated.resources.monthly
 import simpmusic.composeapp.generated.resources.never
 import simpmusic.composeapp.generated.resources.no_account
 import simpmusic.composeapp.generated.resources.normalize_volume
 import simpmusic.composeapp.generated.resources.not_available_while_casting
-import simpmusic.composeapp.generated.resources.material_dynamic_color_title
-import simpmusic.composeapp.generated.resources.material_dynamic_color_subtitle
-import simpmusic.composeapp.generated.resources.wave_style
-import simpmusic.composeapp.generated.resources.wave_style_expressive
-import simpmusic.composeapp.generated.resources.wave_style_gentle
-import simpmusic.composeapp.generated.resources.wave_style_flat
+import simpmusic.composeapp.generated.resources.notification
 import simpmusic.composeapp.generated.resources.ok
 import simpmusic.composeapp.generated.resources.open_system_equalizer
 import simpmusic.composeapp.generated.resources.openai
@@ -362,6 +355,20 @@ import simpmusic.composeapp.generated.resources.radio_audio_only_description
 import simpmusic.composeapp.generated.resources.restore_your_data
 import simpmusic.composeapp.generated.resources.restore_your_saved_data
 import simpmusic.composeapp.generated.resources.rich_presence_info
+import simpmusic.composeapp.generated.resources.romanization_belarusian
+import simpmusic.composeapp.generated.resources.romanization_bulgarian
+import simpmusic.composeapp.generated.resources.romanization_chinese
+import simpmusic.composeapp.generated.resources.romanization_hindi
+import simpmusic.composeapp.generated.resources.romanization_japanese
+import simpmusic.composeapp.generated.resources.romanization_japanese_dict_downloading
+import simpmusic.composeapp.generated.resources.romanization_japanese_dict_failed
+import simpmusic.composeapp.generated.resources.romanization_korean
+import simpmusic.composeapp.generated.resources.romanization_kyrgyz
+import simpmusic.composeapp.generated.resources.romanization_macedonian
+import simpmusic.composeapp.generated.resources.romanization_punjabi
+import simpmusic.composeapp.generated.resources.romanization_russian
+import simpmusic.composeapp.generated.resources.romanization_serbian
+import simpmusic.composeapp.generated.resources.romanization_ukrainian
 import simpmusic.composeapp.generated.resources.save
 import simpmusic.composeapp.generated.resources.save_all_your_playlist_data
 import simpmusic.composeapp.generated.resources.save_playback_state
@@ -410,15 +417,16 @@ import simpmusic.composeapp.generated.resources.version_format
 import simpmusic.composeapp.generated.resources.video_download_quality
 import simpmusic.composeapp.generated.resources.video_quality
 import simpmusic.composeapp.generated.resources.warning
+import simpmusic.composeapp.generated.resources.wave_style
+import simpmusic.composeapp.generated.resources.wave_style_expressive
+import simpmusic.composeapp.generated.resources.wave_style_flat
+import simpmusic.composeapp.generated.resources.wave_style_gentle
 import simpmusic.composeapp.generated.resources.weekly
 import simpmusic.composeapp.generated.resources.what_segments_will_be_skipped
 import simpmusic.composeapp.generated.resources.youtube_account
 import simpmusic.composeapp.generated.resources.youtube_subtitle_language
 import simpmusic.composeapp.generated.resources.youtube_subtitle_language_message
 import simpmusic.composeapp.generated.resources.youtube_transcript
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -650,7 +658,7 @@ fun SettingScreen(
                 Spacer(Modifier.height(16.dp))
                 // Above every section, and inside item 0 rather than an item of its own, for the
                 // glow reason above.
-                Text(text = stringResource(Res.string.login_sync_section), style = typo().labelMedium, color = MaterialTheme.colorScheme.onBackground)
+                Text(text = stringResource(Res.string.login_sync_section), style = typo().titleMedium, color = MaterialTheme.colorScheme.primary)
                 SettingItem(
                     title =
                         stringResource(
@@ -667,7 +675,7 @@ fun SettingScreen(
                     onClick = { showLoginSyncDialog = true },
                 )
                 Spacer(Modifier.height(8.dp))
-                Text(text = stringResource(Res.string.user_interface), style = typo().labelMedium, color = MaterialTheme.colorScheme.onBackground)
+                Text(text = stringResource(Res.string.user_interface), style = typo().titleMedium, color = MaterialTheme.colorScheme.primary)
                 val themeModeLabels =
                     listOf(
                         DataStoreManager.THEME_MODE_SYSTEM to stringResource(Res.string.theme_mode_system),
@@ -863,8 +871,8 @@ fun SettingScreen(
             Column {
                 Text(
                     text = stringResource(Res.string.content),
-                    style = typo().labelMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    style = typo().titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
                 SettingItem(
@@ -1288,8 +1296,8 @@ fun SettingScreen(
                 Column {
                     Text(
                         text = stringResource(Res.string.audio),
-                        style = typo().labelMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
+                        style = typo().titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
                     SettingItem(
@@ -1354,8 +1362,8 @@ fun SettingScreen(
             Column {
                 Text(
                     text = stringResource(Res.string.playback),
-                    style = typo().labelMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    style = typo().titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
                 OriginIslandSetting()
@@ -1534,8 +1542,8 @@ fun SettingScreen(
             Column {
                 Text(
                     text = stringResource(Res.string.listening_history),
-                    style = typo().labelMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    style = typo().titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
                 SettingItem(
@@ -1566,8 +1574,8 @@ fun SettingScreen(
             Column {
                 Text(
                     text = stringResource(Res.string.lyrics),
-                    style = typo().labelMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    style = typo().titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
                 SettingItem(
@@ -1772,8 +1780,8 @@ fun SettingScreen(
             Column {
                 Text(
                     text = stringResource(Res.string.ai),
-                    style = typo().labelMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    style = typo().titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
                 SettingItem(
@@ -1948,8 +1956,8 @@ fun SettingScreen(
             Column {
                 Text(
                     text = stringResource(Res.string.spotify),
-                    style = typo().labelMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    style = typo().titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
                 SettingItem(
@@ -2003,8 +2011,8 @@ fun SettingScreen(
             Column {
                 Text(
                     text = stringResource(Res.string.discord_integration),
-                    style = typo().labelMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    style = typo().titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
                 SettingItem(
@@ -2045,8 +2053,8 @@ fun SettingScreen(
                 Column {
                     Text(
                         text = stringResource(Res.string.lastfm_integration),
-                        style = typo().labelMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
+                        style = typo().titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
                     SettingItem(
@@ -2085,8 +2093,8 @@ fun SettingScreen(
             Column {
                 Text(
                     text = stringResource(Res.string.sponsorBlock),
-                    style = typo().labelMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    style = typo().titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
                 SettingItem(
@@ -2163,8 +2171,8 @@ fun SettingScreen(
                 Column {
                     Text(
                         text = stringResource(Res.string.storage),
-                        style = typo().labelMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
+                        style = typo().titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
                     SettingItem(
@@ -2474,8 +2482,8 @@ fun SettingScreen(
             Column {
                 Text(
                     text = stringResource(Res.string.backup),
-                    style = typo().labelMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    style = typo().titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
                 SettingItem(
@@ -2641,8 +2649,8 @@ fun SettingScreen(
             Column {
                 Text(
                     text = stringResource(Res.string.about_us),
-                    style = typo().labelMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    style = typo().titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
                 SettingItem(
@@ -2987,7 +2995,7 @@ fun SettingScreen(
             title = {
                 Text(
                     text = alertState.title,
-                    style = typo().titleSmall,
+                    style = typo().titleLarge,
                 )
             },
             text = {
@@ -3062,17 +3070,18 @@ fun SettingScreen(
                             }
                             Row(
                                 Modifier
-                                    .padding(vertical = 4.dp)
-                                    .clickable {
-                                        onSelect.invoke()
-                                    }.fillMaxWidth(),
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(if (item.first) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer)
+                                    .selectable(selected = item.first, role = Role.RadioButton, onClick = { onSelect() })
+                                    .heightIn(min = 52.dp)
+                                    .padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 RadioButton(
                                     selected = item.first,
-                                    onClick = {
-                                        onSelect.invoke()
-                                    },
+                                    onClick = null,
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
@@ -3183,7 +3192,7 @@ fun SettingScreen(
                 },
             )
         val coroutineScope = rememberCoroutineScope()
-        ModalBottomSheet(
+        ExpressiveModalBottomSheet(
             modifier =
                 Modifier
                     .fillMaxHeight(),
@@ -3192,7 +3201,7 @@ fun SettingScreen(
             },
             containerColor = MaterialTheme.colorScheme.surface,
             dragHandle = {},
-            scrimColor = Color.Black.copy(alpha = .5f),
+            scrimColor = ExpressiveSheetTokens.ScrimColor,
             sheetState = sheetState,
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
             shape = RectangleShape,
@@ -3280,18 +3289,16 @@ fun SettingScreen(
                     style = typo().titleMedium,
                 )
             },
+            actions = {
+                PlaylistHeaderIconButton(
+                    imageVector = SimpIcons.Notifications,
+                    contentDescription = stringResource(Res.string.notification),
+                    onClick = { navController.navigate(NotificationDestination) },
+                    modifier = Modifier.padding(end = 12.dp),
+                )
+            },
             navigationIcon = {
-                Box(Modifier.padding(horizontal = 5.dp)) {
-                    RippleIconButton(
-                        SimpIcons.ArrowBackIosNew,
-                        Modifier
-                            .size(32.dp),
-                        true,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    ) {
-                        navController.navigateUp()
-                    }
-                }
+                CollectionBackButton { navController.navigateUp() }
             },
             modifier =
                 Modifier

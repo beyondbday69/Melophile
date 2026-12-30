@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,9 +35,8 @@ import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.HomeItemContentPlaylist
-import com.maxrave.simpmusic.ui.component.RippleIconButton
-import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
-import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.component.expressive.CollectionBackButton
+import com.maxrave.simpmusic.ui.component.expressive.CollectionState
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.MoreAlbumsDestination
 import com.maxrave.simpmusic.ui.theme.typo
@@ -57,7 +55,7 @@ fun MoreAlbumsScreen(
     viewModel: MoreAlbumsViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(id, type) {
+    fun reload() {
         Logger.w("MoreAlbumsScreen", "id: $id, type: $type")
         if (id != null) {
             if (type != null) {
@@ -74,16 +72,14 @@ fun MoreAlbumsScreen(
         }
     }
 
+    LaunchedEffect(id, type) { reload() }
+
     Crossfade(targetState = uiState) { state ->
         when (state) {
             is MoreAlbumsUIState.Success -> {
                 val data = state.albumItems
                 LazyVerticalGrid(
-                    // As many columns as fit, not a fixed two: HomeItemContentPlaylist is a fixed
-                    // 180dp wide, so two columns on a wide window left each tile alone in a huge cell.
-                    // 170dp rather than 180 keeps two columns on a 360dp phone (2 × 170 + the 10dp
-                    // gap fits), where the cells come out exactly as wide as Fixed(2) made them.
-                    columns = GridCells.Adaptive(minSize = 170.dp),
+                    columns = GridCells.Adaptive(minSize = 148.dp),
                     modifier =
                         Modifier
                             .fillMaxSize()
@@ -104,6 +100,7 @@ fun MoreAlbumsScreen(
                     items(data) { album ->
                         val data = album
                         HomeItemContentPlaylist(
+                            fillMaxWidth = true,
                             data = data,
                             onClick = {
                                 navController.navigate(
@@ -141,16 +138,7 @@ fun MoreAlbumsScreen(
                         )
                     },
                     navigationIcon = {
-                        Box(Modifier.padding(horizontal = 5.dp)) {
-                            RippleIconButton(
-                                SimpIcons.ArrowBackIosNew,
-                                Modifier
-                                    .size(32.dp),
-                                true,
-                            ) {
-                                navController.navigateUp()
-                            }
-                        }
+                        CollectionBackButton { navController.navigateUp() }
                     },
                     colors =
                         TopAppBarDefaults.topAppBarColors(
@@ -164,7 +152,11 @@ fun MoreAlbumsScreen(
             }
 
             is MoreAlbumsUIState.Error -> {
-                viewModel.makeToast(state.message)
+                CollectionState(
+                    modifier = Modifier.fillMaxSize(),
+                    onRetry = { reload() },
+                    onBack = { navController.navigateUp() },
+                )
             }
 
             MoreAlbumsUIState.Loading -> {

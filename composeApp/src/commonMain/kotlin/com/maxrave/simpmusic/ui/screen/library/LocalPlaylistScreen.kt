@@ -1,10 +1,8 @@
 package com.maxrave.simpmusic.ui.screen.library
 
-import com.maxrave.simpmusic.ui.component.expressive.jakarta
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -12,18 +10,18 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.basicMarquee
-import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -51,37 +49,18 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import com.maxrave.simpmusic.ui.component.expressive.ExpressiveCoverColors
-import com.maxrave.simpmusic.ui.component.expressive.ExpressivePlaylistCover
-import com.maxrave.simpmusic.ui.component.expressive.MaterialShapePreset
-import com.maxrave.simpmusic.ui.component.expressive.PlaylistCoverCustomizerSheet
-import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderActions
-import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderDownloadButton
-import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderGroupButton
-import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderIconButton
-import com.maxrave.simpmusic.ui.component.expressive.PlaylistSearchBar
-import com.maxrave.simpmusic.ui.component.expressive.SearchSkeleton
-import com.maxrave.simpmusic.ui.component.expressive.searchEntrance
-import com.maxrave.simpmusic.ui.component.expressive.searchFontFamily
-import com.maxrave.simpmusic.ui.component.expressive.rememberPlaylistBackgroundColor
-import com.maxrave.simpmusic.ui.icon.Album
-import com.maxrave.simpmusic.ui.icon.Check
-import com.maxrave.simpmusic.ui.icon.Close
-import com.maxrave.simpmusic.ui.icon.DragHandle
-import com.maxrave.simpmusic.ui.icon.Search
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -117,6 +96,7 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -148,23 +128,44 @@ import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
-import com.maxrave.simpmusic.ui.component.rememberSurfaceDarkColors
 import com.maxrave.simpmusic.ui.component.DraggableItem
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.LoadingDialog
 import com.maxrave.simpmusic.ui.component.LocalPlaylistBottomSheet
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
+import com.maxrave.simpmusic.ui.component.SortPlaylistBottomSheet
+import com.maxrave.simpmusic.ui.component.SuggestItems
+import com.maxrave.simpmusic.ui.component.expressive.CollectionState
+import com.maxrave.simpmusic.ui.component.expressive.ExpressiveCoverColors
+import com.maxrave.simpmusic.ui.component.expressive.ExpressivePlaylistCover
+import com.maxrave.simpmusic.ui.component.expressive.MaterialShapePreset
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistCoverCustomizerSheet
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderActions
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderDownloadButton
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderGroupButton
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderIconButton
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistSearchBar
+import com.maxrave.simpmusic.ui.component.expressive.SearchSkeleton
+import com.maxrave.simpmusic.ui.component.expressive.jakarta
+import com.maxrave.simpmusic.ui.component.expressive.rememberPlaylistBackgroundColor
+import com.maxrave.simpmusic.ui.component.expressive.searchEntrance
+import com.maxrave.simpmusic.ui.component.expressive.searchFontFamily
+import com.maxrave.simpmusic.ui.component.rememberDragDropState
+import com.maxrave.simpmusic.ui.component.rememberHolderPainter
+import com.maxrave.simpmusic.ui.component.rememberSurfaceDarkColors
 import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionAction
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
 import com.maxrave.simpmusic.ui.component.selection.rememberSongSelectionState
-import com.maxrave.simpmusic.ui.component.SortPlaylistBottomSheet
-import com.maxrave.simpmusic.ui.component.SuggestItems
-import com.maxrave.simpmusic.ui.component.rememberDragDropState
+import com.maxrave.simpmusic.ui.icon.Album
 import com.maxrave.simpmusic.ui.icon.ArrowBack
+import com.maxrave.simpmusic.ui.icon.Check
+import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.Delete
+import com.maxrave.simpmusic.ui.icon.DragHandle
 import com.maxrave.simpmusic.ui.icon.MoreVert
+import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.Sort
 import com.maxrave.simpmusic.ui.icon.TipsAndUpdates
@@ -193,20 +194,21 @@ import simpmusic.composeapp.generated.resources.cancel
 import simpmusic.composeapp.generated.resources.downloaded
 import simpmusic.composeapp.generated.resources.downloading
 import simpmusic.composeapp.generated.resources.no_results_found
-import simpmusic.composeapp.generated.resources.reload
+import simpmusic.composeapp.generated.resources.no_songs_match_search
 import simpmusic.composeapp.generated.resources.playlist
+import simpmusic.composeapp.generated.resources.playlist_is_empty
+import simpmusic.composeapp.generated.resources.reload
 import simpmusic.composeapp.generated.resources.remove_from_playlist
+import simpmusic.composeapp.generated.resources.search
+import simpmusic.composeapp.generated.resources.search_min_characters
+import simpmusic.composeapp.generated.resources.search_songs_in_playlist
+import simpmusic.composeapp.generated.resources.songs
 import simpmusic.composeapp.generated.resources.sort_by
 import simpmusic.composeapp.generated.resources.suggest
 import simpmusic.composeapp.generated.resources.sync_playlist_warning
 import simpmusic.composeapp.generated.resources.unsync_playlist_warning
 import simpmusic.composeapp.generated.resources.warning
 import simpmusic.composeapp.generated.resources.yes
-import simpmusic.composeapp.generated.resources.search
-import simpmusic.composeapp.generated.resources.search_min_characters
-import simpmusic.composeapp.generated.resources.search_songs_in_playlist
-import simpmusic.composeapp.generated.resources.no_songs_match_search
-import simpmusic.composeapp.generated.resources.songs
 
 private const val TAG = "LocalPlaylistScreen"
 
@@ -1132,7 +1134,9 @@ fun LocalPlaylistScreen(
                 }
             }
         }
-        if (trackPagingItems.itemCount == 0 && trackPagingItems.loadState.refresh !is LoadState.Loading) {
+        if (trackPagingItems.loadState.refresh is LoadState.Error || trackPagingItems.loadState.append is LoadState.Error) {
+            item { CollectionState(onRetry = { trackPagingItems.retry() }) }
+        } else if (trackPagingItems.itemCount == 0 && trackPagingItems.loadState.refresh !is LoadState.Loading) {
             item {
                 Surface(
                     modifier = Modifier
@@ -1164,7 +1168,7 @@ fun LocalPlaylistScreen(
                         }
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = "This playlist is empty",
+                            text = stringResource(Res.string.playlist_is_empty),
                             style = MaterialTheme.typography.jakarta().titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
                         )

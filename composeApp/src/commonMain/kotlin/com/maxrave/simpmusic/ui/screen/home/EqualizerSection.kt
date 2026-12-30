@@ -12,17 +12,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,12 +40,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.maxrave.simpmusic.ui.component.ExpressiveSlider
 import com.maxrave.simpmusic.ui.icon.Check
 import com.maxrave.simpmusic.ui.icon.KeyboardArrowDown
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.EQUALIZER_BAND_LABELS
 import com.maxrave.simpmusic.viewModel.SettingsViewModel
+import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
@@ -55,7 +56,6 @@ import simpmusic.composeapp.generated.resources.equalizer_preamp
 import simpmusic.composeapp.generated.resources.equalizer_preset_custom
 import simpmusic.composeapp.generated.resources.equalizer_presets
 import simpmusic.composeapp.generated.resources.equalizer_reset
-import kotlin.math.roundToInt
 
 /** Gain limits, in dB. Past this it stops being tone shaping and starts being distortion. */
 private const val BAND_RANGE_DB = 12f
@@ -209,7 +209,8 @@ fun EqualizerSection(viewModel: SettingsViewModel = koinViewModel()) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-            Slider(
+            ExpressiveSlider(
+                trackHeight = 24.dp,
                 value = draftPreamp ?: preamp,
                 onValueChange = { draftPreamp = it },
                 // Applied on release rather than per frame. Every write lands in storage and from

@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.simpmusic.ui.component.DownloadingIndicator
+import com.maxrave.simpmusic.ui.icon.ArrowBack
 import com.maxrave.simpmusic.ui.icon.DownloadForOffline
 import com.maxrave.simpmusic.ui.icon.Pause
 import com.maxrave.simpmusic.ui.icon.PlayArrow
@@ -55,7 +56,9 @@ import com.maxrave.simpmusic.ui.icon.Shuffle
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.artist_back
 import simpmusic.composeapp.generated.resources.baseline_downloaded
 
 /** Tonal squircle shared by playlist headers; feedback never overshoots. */
@@ -355,4 +358,15 @@ private fun PlaylistActionSegment(
             content = content,
         )
     }
+}
+
+
+@Composable
+internal fun CollectionBackButton(onBack: () -> Unit) {
+    PlaylistHeaderIconButton(
+        imageVector = SimpIcons.ArrowBack,
+        contentDescription = stringResource(Res.string.artist_back),
+        onClick = onBack,
+        modifier = Modifier.padding(horizontal = 8.dp).size(48.dp),
+    )
 }

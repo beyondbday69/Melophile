@@ -14,7 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,12 +39,13 @@ import com.maxrave.simpmusic.ui.component.ArtistFullWidthItems
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.PlaylistFullWidthItems
-import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
+import com.maxrave.simpmusic.ui.component.expressive.CollectionBackButton
+import com.maxrave.simpmusic.ui.component.expressive.CollectionState
 import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
 import com.maxrave.simpmusic.ui.component.selection.rememberSongSelectionState
-import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
+import com.maxrave.simpmusic.ui.icon.History
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
@@ -59,7 +59,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
-import simpmusic.composeapp.generated.resources.error
 import simpmusic.composeapp.generated.resources.recently_added
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -204,16 +203,9 @@ fun RecentlySongsScreen(
                     }
 
                     loadState.refresh is LoadState.Error || loadState.append is LoadState.Error -> {
-                        item {
-                            val error =
-                                (loadState.refresh as? LoadState.Error)?.error?.message
-                                    ?: (loadState.append as? LoadState.Error)?.error?.message
-                                    ?: stringResource(Res.string.error)
-                            LaunchedEffect(error) {
-                                viewModel.makeToast(error)
-                            }
-                        }
+                        item { CollectionState(onRetry = { recentlyItems.retry() }) }
                     }
+                    recentlyItems.itemCount == 0 -> item { CollectionState(icon = SimpIcons.History) }
                 }
             }
 
@@ -235,16 +227,7 @@ fun RecentlySongsScreen(
                 )
             },
             navigationIcon = {
-                Box(Modifier.padding(horizontal = 5.dp)) {
-                    RippleIconButton(
-                        SimpIcons.ArrowBackIosNew,
-                        Modifier.size(32.dp),
-                        true,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    ) {
-                        navController.navigateUp()
-                    }
-                }
+                CollectionBackButton { navController.navigateUp() }
             },
             actions = {},
             colors =
@@ -264,7 +247,7 @@ fun RecentlySongsScreen(
                 },
                 onOpenActions = { showSelectionSheet = true },
                 modifier = Modifier.align(Alignment.TopCenter),
-                containerColor = Color.Black,
+                containerColor = MaterialTheme.colorScheme.surface,
             )
         }
     }

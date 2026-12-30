@@ -45,9 +45,12 @@ class AlbumViewModel(
     private var job: Job? = null
     private var collectDownloadStateJob: Job? = null
 
+    private var browseJob: kotlinx.coroutines.Job? = null
+
     fun updateBrowseId(browseId: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(browseId = browseId) }
+        browseJob?.cancel()
+        browseJob = viewModelScope.launch {
+            _uiState.update { it.copy(browseId = browseId, loadState = LocalPlaylistState.PlaylistLoadState.Loading) }
             albumRepository.getAlbumData(browseId).collectLatest { res ->
                 when (res) {
                     is Resource.Success -> {

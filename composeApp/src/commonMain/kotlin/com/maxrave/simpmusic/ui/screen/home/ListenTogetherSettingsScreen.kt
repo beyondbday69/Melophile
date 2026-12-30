@@ -1,6 +1,5 @@
 package com.maxrave.simpmusic.ui.screen.home
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,19 +14,22 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -330,7 +333,7 @@ private fun ServerOption(
                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.20f)
                     },
                     RoundedCornerShape(16.dp),
-                ).clickable { onClick() }
+                ).selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
                 .padding(15.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(13.dp),
@@ -373,7 +376,7 @@ private fun ToggleRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable { onCheckedChange(!checked) },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(18.dp),
     ) {
@@ -382,38 +385,7 @@ private fun ToggleRow(
             Spacer(Modifier.height(3.dp))
             Text(subtitle, style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        LtSwitch(checked = checked)
-    }
-}
-
-/** The artboard's own switch: a 44×26 track with a 20dp thumb sliding between two insets. */
-@Composable
-private fun LtSwitch(checked: Boolean) {
-    val thumbOffset by animateDpAsState(if (checked) 21.dp else 3.dp, label = "ltSwitchThumb")
-    Box(
-        modifier =
-            Modifier
-                .size(width = 44.dp, height = 26.dp)
-                .clip(RoundedCornerShape(13.dp))
-                .background(if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.26f)),
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .padding(top = 3.dp)
-                    .offset(x = thumbOffset)
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    // onPrimary over the filled track, surface over the grey one — a fixed white
-                    // thumb disappears into the light theme's track.
-                    .background(
-                        if (checked) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.surface
-                        },
-                    ),
-        )
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

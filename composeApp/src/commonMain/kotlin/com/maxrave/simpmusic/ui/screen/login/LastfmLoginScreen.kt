@@ -41,9 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import com.maxrave.simpmusic.ui.component.RippleIconButton
-import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
-import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.component.expressive.CollectionBackButton
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.LastfmLoginState
 import com.maxrave.simpmusic.viewModel.LogInViewModel
@@ -239,15 +237,7 @@ fun LastfmLoginScreen(
                 )
             },
             navigationIcon = {
-                Box(Modifier.padding(horizontal = 5.dp)) {
-                    RippleIconButton(
-                        SimpIcons.ArrowBackIosNew,
-                        Modifier.size(32.dp),
-                        true,
-                    ) {
-                        navController.navigateUp()
-                    }
-                }
+                CollectionBackButton { navController.navigateUp() }
             },
         )
     }

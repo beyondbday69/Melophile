@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,11 +31,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maxrave.domain.data.player.DelayEffect
 import com.maxrave.domain.data.player.ReverbPreset
 import com.maxrave.simpmusic.ui.component.Chip
+import com.maxrave.simpmusic.ui.component.ExpressiveSlider
 import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.icon.Help
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.SettingsViewModel
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -65,8 +67,6 @@ import simpmusic.composeapp.generated.resources.reverb_preset_cathedral
 import simpmusic.composeapp.generated.resources.reverb_preset_hall
 import simpmusic.composeapp.generated.resources.reverb_preset_plate
 import simpmusic.composeapp.generated.resources.reverb_preset_room
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /**
  * Width of the number beside each slider.
@@ -419,7 +419,8 @@ private fun EffectSlider(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Slider(
+            ExpressiveSlider(
+                trackHeight = 24.dp,
                 value = shown,
                 onValueChange = { draft = snap(it).coerceIn(valueRange.start, valueRange.endInclusive) },
                 onValueChangeFinished = { draft?.let(onCommit) },

@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,8 +16,8 @@ import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.MoodAndGenresContentItem
 import com.maxrave.simpmusic.ui.component.NormalAppBar
-import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
-import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.component.expressive.CollectionBackButton
+import com.maxrave.simpmusic.ui.component.expressive.CollectionState
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.MoodViewModel
 import org.jetbrains.compose.resources.painterResource
@@ -46,20 +44,20 @@ fun MoodScreen(
             title = {
                 Text(
                     text = moodData?.header ?: "",
-                    style = typo().labelMedium,
+                    style = typo().titleMedium,
                 )
             },
             leftIcon = {
-                IconButton(onClick = { navController.navigateUp() }) {
-                    Icon(
-                        SimpIcons.ArrowBackIosNew,
-                        contentDescription = "Back",
-                    )
-                }
+                CollectionBackButton { navController.navigateUp() }
             },
         )
         AnimatedVisibility(visible = !loading) {
-            LazyColumn(
+            if (moodData?.items.isNullOrEmpty()) {
+                CollectionState(
+                    modifier = Modifier.fillMaxSize(),
+                    onRetry = if (moodData == null && params != null) ({ viewModel.getMood(params) }) else null,
+                )
+            } else LazyColumn(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(moodData?.items ?: emptyList()) { item ->

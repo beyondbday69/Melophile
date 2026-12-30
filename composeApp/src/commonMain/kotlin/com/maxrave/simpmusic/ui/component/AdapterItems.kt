@@ -36,8 +36,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -544,7 +544,7 @@ fun HomeItemContentPlaylist(
                     (if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier.size(thumbSize))
                         .aspectRatio(1f)
                         .clip(
-                            RoundedCornerShape(if (fillMaxWidth) 12.dp else 16.dp),
+                            RoundedCornerShape(if (fillMaxWidth) 20.dp else 16.dp),
                         ),
             )
             Text(
@@ -793,7 +793,7 @@ fun HomeItemSong(
                         .align(Alignment.CenterHorizontally)
                         .then(if (fillMaxWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(160.dp))
                         .clip(
-                            RoundedCornerShape(if (fillMaxWidth) 12.dp else 16.dp),
+                            RoundedCornerShape(if (fillMaxWidth) 20.dp else 16.dp),
                         ),
             )
             Text(
@@ -887,7 +887,7 @@ fun HomeItemVideo(
                         .then(if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier.height(160.dp))
                         .aspectRatio(16f / 9f)
                         .clip(
-                            RoundedCornerShape(if (fillMaxWidth) 12.dp else 16.dp),
+                            RoundedCornerShape(if (fillMaxWidth) 20.dp else 16.dp),
                         ),
             )
             Text(
@@ -1375,11 +1375,11 @@ fun MoodAndGenresContentItem(
                     is Item -> (data).header
                     else -> ""
                 },
-            style = typo().titleMedium,
+            style = typo().titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
             modifier =
                 Modifier
-                    .padding(top = 8.dp)
+                    .padding(top = 16.dp)
                     .padding(
                         horizontal = 15.dp,
                     ).fillMaxWidth(),

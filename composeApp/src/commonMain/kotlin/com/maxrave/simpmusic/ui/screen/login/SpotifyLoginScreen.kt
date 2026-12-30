@@ -37,8 +37,7 @@ import com.maxrave.simpmusic.extension.getStringBlocking
 import com.maxrave.simpmusic.ui.component.DevCookieLogInBottomSheet
 import com.maxrave.simpmusic.ui.component.DevLogInBottomSheet
 import com.maxrave.simpmusic.ui.component.DevLogInType
-import com.maxrave.simpmusic.ui.component.RippleIconButton
-import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
+import com.maxrave.simpmusic.ui.component.expressive.CollectionBackButton
 import com.maxrave.simpmusic.ui.icon.Cookie
 import com.maxrave.simpmusic.ui.icon.LogoDev
 import com.maxrave.simpmusic.ui.icon.SimpIcons
@@ -198,15 +197,7 @@ fun SpotifyLoginScreen(
                 )
             },
             navigationIcon = {
-                Box(Modifier.padding(horizontal = 5.dp)) {
-                    RippleIconButton(
-                        SimpIcons.ArrowBackIosNew,
-                        Modifier.size(32.dp),
-                        true,
-                    ) {
-                        navController.navigateUp()
-                    }
-                }
+                CollectionBackButton { navController.navigateUp() }
             },
             actions = {
                 IconButton(

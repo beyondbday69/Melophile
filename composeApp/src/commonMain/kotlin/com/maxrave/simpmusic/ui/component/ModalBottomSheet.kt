@@ -18,11 +18,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,6 +50,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -103,6 +105,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -116,8 +119,6 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import com.maxrave.simpmusic.ui.component.expressive.ExpressiveDragHandle
-import com.maxrave.simpmusic.ui.component.expressive.ExpressiveSheetTokens
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
@@ -144,6 +145,9 @@ import com.maxrave.simpmusic.expect.ui.persistPickedImage
 import com.maxrave.simpmusic.expect.ui.photoPickerResult
 import com.maxrave.simpmusic.extension.displayNameRes
 import com.maxrave.simpmusic.extension.greyScale
+import com.maxrave.simpmusic.ui.component.expressive.ExpressiveDragHandle
+import com.maxrave.simpmusic.ui.component.expressive.ExpressiveModalBottomSheet
+import com.maxrave.simpmusic.ui.component.expressive.ExpressiveSheetTokens
 import com.maxrave.simpmusic.ui.icon.AccessAlarm
 import com.maxrave.simpmusic.ui.icon.Add
 import com.maxrave.simpmusic.ui.icon.AddCircleOutline
@@ -206,9 +210,9 @@ import simpmusic.composeapp.generated.resources.bitrate
 import simpmusic.composeapp.generated.resources.bpm
 import simpmusic.composeapp.generated.resources.can_not_be_empty
 import simpmusic.composeapp.generated.resources.cancel
-import simpmusic.composeapp.generated.resources.crop_cover
 import simpmusic.composeapp.generated.resources.codec
 import simpmusic.composeapp.generated.resources.copied_to_clipboard
+import simpmusic.composeapp.generated.resources.crop_cover
 import simpmusic.composeapp.generated.resources.delete
 import simpmusic.composeapp.generated.resources.delete_playlist
 import simpmusic.composeapp.generated.resources.delete_song_from_playlist
@@ -314,14 +318,14 @@ fun InfoPlayerBottomSheet(
     val extractSource by sharedViewModel.extractSource.collectAsStateWithLifecycle()
     val downloadProgress by sharedViewModel.downloadFileProgress.collectAsStateWithLifecycle()
 
-    ModalBottomSheet(
+    ExpressiveModalBottomSheet(
         onDismissRequest = {
             onDismiss()
         },
         containerColor = rememberSurfaceDarkColors().container,
-        contentColor = Color.Transparent,
+        contentColor = rememberSurfaceDarkColors().content,
         dragHandle = {},
-        scrimColor = Color.Black.copy(alpha = .5f),
+        scrimColor = ExpressiveSheetTokens.ScrimColor,
         sheetState = sheetState,
         modifier = Modifier.fillMaxHeight(),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
@@ -1023,14 +1027,14 @@ fun QueueBottomSheet(
         )
     }
 
-    ModalBottomSheet(
+    ExpressiveModalBottomSheet(
         onDismissRequest = {
             onDismiss()
         },
         containerColor = rememberSurfaceDarkColors().container,
-        contentColor = Color.Transparent,
+        contentColor = rememberSurfaceDarkColors().content,
         dragHandle = {},
-        scrimColor = Color.Black.copy(alpha = .5f),
+        scrimColor = ExpressiveSheetTokens.ScrimColor,
         sheetState = sheetState,
         modifier = Modifier.fillMaxHeight(),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
@@ -1280,13 +1284,13 @@ fun QueueItemBottomSheet(
             QueueItemAction.DOWN,
             QueueItemAction.DELETE,
         )
-    ModalBottomSheet(
+    ExpressiveModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = modelBottomSheetState,
         containerColor = Color.Transparent,
-        contentColor = Color.Transparent,
+        contentColor = rememberSurfaceDarkColors().content,
         dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = .5f),
+        scrimColor = ExpressiveSheetTokens.ScrimColor,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
         Card(
@@ -1294,25 +1298,13 @@ fun QueueItemBottomSheet(
                 Modifier
                     .fillMaxWidth()
                     .wrapContentHeight(),
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            shape = ExpressiveSheetTokens.Shape,
             colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(modifier = Modifier.height(5.dp))
-                Card(
-                    modifier =
-                        Modifier
-                            .width(60.dp)
-                            .height(4.dp),
-                    colors =
-                        CardDefaults.cardColors().copy(
-                            containerColor = rememberSurfaceDarkColors().handle,
-                        ),
-                    shape = RoundedCornerShape(50),
-                ) {}
-                Spacer(modifier = Modifier.height(5.dp))
+                ExpressiveDragHandle(color = rememberSurfaceDarkColors().handle)
                 LazyColumn {
                     val canMoveUp =
                         index > 0 &&
@@ -1654,13 +1646,13 @@ fun NowPlayingBottomSheet(
     }
 
     if (isBottomSheetVisible) {
-        ModalBottomSheet(
+        ExpressiveModalBottomSheet(
             onDismissRequest = onDismiss,
             sheetState = modelBottomSheetState,
             containerColor = Color.Transparent,
-            contentColor = Color.Transparent,
+            contentColor = rememberSurfaceDarkColors().content,
             dragHandle = null,
-            scrimColor = Color.Black.copy(alpha = .5f),
+            scrimColor = ExpressiveSheetTokens.ScrimColor,
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
             val colors = rememberSurfaceDarkColors()
@@ -1669,21 +1661,14 @@ fun NowPlayingBottomSheet(
                     Modifier
                         .fillMaxWidth()
                         .wrapContentHeight(),
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                shape = ExpressiveSheetTokens.Shape,
                 colors = CardDefaults.cardColors().copy(containerColor = colors.container),
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                 ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .padding(top = 14.dp, bottom = 10.dp)
-                                .size(width = 36.dp, height = 4.dp)
-                                .clip(CircleShape)
-                                .background(colors.handle),
-                    )
+                    ExpressiveDragHandle(color = rememberSurfaceDarkColors().handle)
                     Surface(
                         modifier =
                             Modifier
@@ -2264,30 +2249,25 @@ fun PlaybackSpeedPitchBottomSheet(
 ) {
     val modelBottomSheetState =
         rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
+    ExpressiveModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = modelBottomSheetState,
         containerColor = Color.Transparent,
-        contentColor = Color.Transparent,
+        contentColor = rememberSurfaceDarkColors().content,
         dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = .5f),
+        scrimColor = ExpressiveSheetTokens.ScrimColor,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
         Card(
             modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            shape = ExpressiveSheetTokens.Shape,
             colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             ) {
-                Card(
-                    modifier = Modifier.width(40.dp).height(4.dp),
-                    colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
-                    shape = RoundedCornerShape(50),
-                ) {}
-                Spacer(modifier = Modifier.height(16.dp))
+                ExpressiveDragHandle(color = rememberSurfaceDarkColors().handle)
                 // Playback Speed row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2439,34 +2419,25 @@ fun SleepTimerBottomSheet(
             else -> false
         }
 
-    ModalBottomSheet(
+    ExpressiveModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = modelBottomSheetState,
         containerColor = Color.Transparent,
-        contentColor = Color.Transparent,
+        contentColor = rememberSurfaceDarkColors().content,
         dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = .5f),
+        scrimColor = ExpressiveSheetTokens.ScrimColor,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
         Card(
             modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+            shape = ExpressiveSheetTokens.Shape,
             colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(horizontal = 16.dp),
             ) {
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Drag handle
-                Card(
-                    modifier = Modifier.width(40.dp).height(4.dp),
-                    colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().disabled),
-                    shape = RoundedCornerShape(50),
-                ) {}
-
-                Spacer(modifier = Modifier.height(16.dp))
+                ExpressiveDragHandle(color = rememberSurfaceDarkColors().handle)
 
                 // Title row with alarm icon
                 Row(
@@ -2718,7 +2689,7 @@ fun AddToPlaylistModalBottomSheet(
             sheetState = modelBottomSheetState,
             modifier = Modifier.widthIn(max = ExpressiveSheetTokens.MaxWidth),
             containerColor = Color.Transparent,
-            contentColor = Color.Transparent,
+            contentColor = rememberSurfaceDarkColors().content,
             dragHandle = null,
             scrimColor = ExpressiveSheetTokens.ScrimColor,
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
@@ -2895,7 +2866,7 @@ fun ArtistModalBottomSheet(
             sheetState = modelBottomSheetState,
             modifier = Modifier.widthIn(max = ExpressiveSheetTokens.MaxWidth),
             containerColor = Color.Transparent,
-            contentColor = Color.Transparent,
+            contentColor = rememberSurfaceDarkColors().content,
             dragHandle = null,
             scrimColor = ExpressiveSheetTokens.ScrimColor,
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
@@ -2978,28 +2949,22 @@ fun PlaylistBottomSheet(
                     onDismiss()
                 }
             }
-        ModalBottomSheet(
+        ExpressiveModalBottomSheet(
             onDismissRequest = { showEditTitle = false },
             sheetState = showEditTitleSheetState,
             containerColor = Color.Transparent,
-            contentColor = Color.Transparent,
+            contentColor = rememberSurfaceDarkColors().content,
             dragHandle = null,
-            scrimColor = Color.Black.copy(alpha = .5f),
+            scrimColor = ExpressiveSheetTokens.ScrimColor,
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
             Card(
                 modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                shape = ExpressiveSheetTokens.Shape,
                 colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Card(
-                        modifier = Modifier.width(60.dp).height(4.dp),
-                        colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
-                        shape = RoundedCornerShape(50),
-                    ) {}
-                    Spacer(modifier = Modifier.height(5.dp))
+                    ExpressiveDragHandle(color = rememberSurfaceDarkColors().handle)
                     OutlinedTextField(
                         value = newTitle,
                         onValueChange = { s -> newTitle = s },
@@ -3034,28 +2999,22 @@ fun PlaylistBottomSheet(
         }
     }
 
-    ModalBottomSheet(
+    ExpressiveModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = modelBottomSheetState,
         containerColor = Color.Transparent,
-        contentColor = Color.Transparent,
+        contentColor = rememberSurfaceDarkColors().content,
         dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = .5f),
+        scrimColor = ExpressiveSheetTokens.ScrimColor,
         contentWindowInsets = { WindowInsets(0) },
     ) {
         Card(
             modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            shape = ExpressiveSheetTokens.Shape,
             colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(modifier = Modifier.height(5.dp))
-                Card(
-                    modifier = Modifier.width(60.dp).height(4.dp),
-                    colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
-                    shape = RoundedCornerShape(50),
-                ) {}
-                Spacer(modifier = Modifier.height(5.dp))
+                ExpressiveDragHandle(color = rememberSurfaceDarkColors().handle)
                 if (onAddToQueue != null) {
                     ActionButton(
                         icon = SimpIcons.QueueMusic,
@@ -3168,28 +3127,22 @@ fun LocalPlaylistBottomSheet(
                     onDismiss()
                 }
             }
-        ModalBottomSheet(
+        ExpressiveModalBottomSheet(
             onDismissRequest = { showEditTitle = false },
             sheetState = showEditTitleSheetState,
             containerColor = Color.Transparent,
-            contentColor = Color.Transparent,
+            contentColor = rememberSurfaceDarkColors().content,
             dragHandle = null,
-            scrimColor = Color.Black.copy(alpha = .5f),
+            scrimColor = ExpressiveSheetTokens.ScrimColor,
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
             Card(
                 modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                shape = ExpressiveSheetTokens.Shape,
                 colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Card(
-                        modifier = Modifier.width(60.dp).height(4.dp),
-                        colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
-                        shape = RoundedCornerShape(50),
-                    ) {}
-                    Spacer(modifier = Modifier.height(5.dp))
+                    ExpressiveDragHandle(color = rememberSurfaceDarkColors().handle)
                     OutlinedTextField(
                         value = newTitle,
                         onValueChange = { s -> newTitle = s },
@@ -3223,7 +3176,7 @@ fun LocalPlaylistBottomSheet(
             sheetState = modelBottomSheetState,
             modifier = Modifier.widthIn(max = ExpressiveSheetTokens.MaxWidth),
             containerColor = Color.Transparent,
-            contentColor = Color.Transparent,
+            contentColor = rememberSurfaceDarkColors().content,
             dragHandle = null,
             scrimColor = ExpressiveSheetTokens.ScrimColor,
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
@@ -3306,27 +3259,22 @@ fun SortPlaylistBottomSheet(
             )
         }
 
-    ModalBottomSheet(
+    ExpressiveModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = modelBottomSheetState,
         containerColor = Color.Transparent,
-        contentColor = Color.Transparent,
+        contentColor = rememberSurfaceDarkColors().content,
         dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = .5f),
+        scrimColor = ExpressiveSheetTokens.ScrimColor,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
         Card(
             modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            shape = ExpressiveSheetTokens.Shape,
             colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(modifier = Modifier.height(5.dp))
-                Card(
-                    modifier = Modifier.width(60.dp).height(4.dp),
-                    colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
-                    shape = RoundedCornerShape(50),
-                ) {}
+                ExpressiveDragHandle(color = rememberSurfaceDarkColors().handle)
                 Text(
                     stringResource(Res.string.sort_by),
                     style = typo().labelSmall,
@@ -3341,25 +3289,31 @@ fun SortPlaylistBottomSheet(
                         val isSelected = filterOption == selectedState
                         Row(
                             Modifier
-                                .padding(vertical = 4.dp)
-                                .clickable {
+                                .fillMaxWidth()
+                                .padding(vertical = 2.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
+                                .selectable(selected = isSelected, role = Role.RadioButton) {
                                     onSortChanged(filterOption)
                                     onDismiss()
-                                }.fillMaxWidth(),
+                                }
+                                .heightIn(min = 52.dp)
+                                .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 text = stringResource(filterOption.displayNameRes()),
                                 style = typo().labelMedium,
                                 fontWeight = FontWeight.Medium,
-                                color = if (isSelected) seed else rememberSurfaceDarkColors().content,
+                                color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else rememberSurfaceDarkColors().content,
+                                modifier = Modifier.weight(1f),
                             )
-                            Spacer(modifier = Modifier.weight(1f))
+                            Spacer(modifier = Modifier.width(8.dp))
                             if (isSelected) {
                                 Image(
                                     imageVector = SimpIcons.Done,
                                     contentDescription = "Selected",
-                                    colorFilter = ColorFilter.tint(seed),
+                                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSecondaryContainer),
                                     modifier = Modifier.size(32.dp),
                                 )
                             } else {
@@ -3387,28 +3341,22 @@ fun DevLogInBottomSheet(
 
     var value by rememberSaveable { mutableStateOf("") }
 
-    ModalBottomSheet(
+    ExpressiveModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = modelBottomSheetState,
         containerColor = Color.Transparent,
-        contentColor = Color.Transparent,
+        contentColor = rememberSurfaceDarkColors().content,
         dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = .5f),
+        scrimColor = ExpressiveSheetTokens.ScrimColor,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
         Card(
             modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            shape = ExpressiveSheetTokens.Shape,
             colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(modifier = Modifier.height(5.dp))
-                Card(
-                    modifier = Modifier.width(60.dp).height(4.dp),
-                    colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
-                    shape = RoundedCornerShape(50),
-                ) {}
-                Spacer(modifier = Modifier.height(10.dp))
+                ExpressiveDragHandle(color = rememberSurfaceDarkColors().handle)
                 Text(text = runBlocking { type.getTitle() }, style = typo().labelSmall)
                 Spacer(modifier = Modifier.height(5.dp))
                 OutlinedTextField(
@@ -3451,28 +3399,22 @@ fun DevCookieLogInBottomSheet(
     val modelBottomSheetState =
         rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
+    ExpressiveModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = modelBottomSheetState,
         containerColor = Color.Transparent,
-        contentColor = Color.Transparent,
+        contentColor = rememberSurfaceDarkColors().content,
         dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = .5f),
+        scrimColor = ExpressiveSheetTokens.ScrimColor,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
         Card(
             modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            shape = ExpressiveSheetTokens.Shape,
             colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(modifier = Modifier.height(5.dp))
-                Card(
-                    modifier = Modifier.width(60.dp).height(4.dp),
-                    colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
-                    shape = RoundedCornerShape(50),
-                ) {}
-                Spacer(modifier = Modifier.height(10.dp))
+                ExpressiveDragHandle(color = rememberSurfaceDarkColors().handle)
                 Text(
                     text = stringResource(Res.string.list_all_cookies_of_this_page),
                     style = typo().labelSmall,

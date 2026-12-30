@@ -12,10 +12,12 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -32,6 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -52,8 +56,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import com.maxrave.simpmusic.ui.component.rememberHolderPainter
-import com.maxrave.simpmusic.expect.ui.toImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.Dp
@@ -70,6 +72,7 @@ import com.kmpalette.rememberPaletteState
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.toTrack
+import com.maxrave.simpmusic.expect.ui.toImageBitmap
 import com.maxrave.simpmusic.extension.angledGradientBackground
 import com.maxrave.simpmusic.extension.artworkScrimBrush
 import com.maxrave.simpmusic.extension.getColorFromPalette
@@ -80,8 +83,11 @@ import com.maxrave.simpmusic.ui.component.HeartCheckBox
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.PodcastEpisodeFullWidthItem
 import com.maxrave.simpmusic.ui.component.RippleIconButton
+import com.maxrave.simpmusic.ui.component.expressive.CollectionState
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderActions
+import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderIconButton
+import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
-import com.maxrave.simpmusic.ui.icon.PlayCircle
 import com.maxrave.simpmusic.ui.icon.Share
 import com.maxrave.simpmusic.ui.icon.Shuffle
 import com.maxrave.simpmusic.ui.icon.SimpIcons
@@ -90,23 +96,30 @@ import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.PodcastUIEvent
 import com.maxrave.simpmusic.viewModel.PodcastUIState
 import com.maxrave.simpmusic.viewModel.PodcastViewModel
+import com.maxrave.simpmusic.viewModel.SharedViewModel
+import com.maxrave.simpmusic.viewModel.UIEvent
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.album_length
 import simpmusic.composeapp.generated.resources.no_description
 import simpmusic.composeapp.generated.resources.podcasts
+import simpmusic.composeapp.generated.resources.share
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun PodcastScreen(
     viewModel: PodcastViewModel = koinViewModel(),
     podcastId: String,
     navController: NavController,
 ) {
+    val sharedViewModel: SharedViewModel = koinInject()
+    val queue by sharedViewModel.getQueueDataState().collectAsStateWithLifecycle()
+    val controls by sharedViewModel.controllerState.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isFavorite by viewModel.isFavorite.collectAsStateWithLifecycle()
 
@@ -127,8 +140,8 @@ fun PodcastScreen(
         shouldHideTopBar = !firstItemVisible
     }
 
-    // Theo dõi gradient cho background
-    var gradientColors by remember { mutableStateOf(listOf(Color.Black, Color.Black)) }
+    val pageColor = MaterialTheme.colorScheme.surface
+    var gradientColors by remember { mutableStateOf(listOf(pageColor, pageColor)) }
 
     val paletteState = rememberPaletteState()
     var bitmap by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -140,11 +153,11 @@ fun PodcastScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(pageColor) {
         snapshotFlow { paletteState.palette }
             .distinctUntilChanged()
             .collectLatest {
-                gradientColors = listOf(it.getColorFromPalette(), Color.Black)
+                gradientColors = listOf(it.getColorFromPalette(), pageColor)
             }
     }
 
@@ -164,7 +177,7 @@ fun PodcastScreen(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .background(Color.Black),
+                            .background(MaterialTheme.colorScheme.surface),
                     state = lazyState,
                 ) {
                     item(contentType = "header") {
@@ -185,7 +198,7 @@ fun PodcastScreen(
                                         Modifier
                                             .fillMaxWidth()
                                             .height(260.dp)
-                                            .clip(RoundedCornerShape(8.dp))
+                                            .clip(RoundedCornerShape(32.dp))
                                             .angledGradientBackground(gradientColors, 25f),
                                 )
                                 Box(
@@ -194,7 +207,7 @@ fun PodcastScreen(
                                             .fillMaxWidth()
                                             .height(180.dp)
                                             .align(Alignment.BottomCenter)
-                                            .background(artworkScrimBrush(Color.Black)),
+                                            .background(artworkScrimBrush(MaterialTheme.colorScheme.surface)),
                                 )
                             }
                             Column(
@@ -228,16 +241,17 @@ fun PodcastScreen(
                                         placeholder = rememberHolderPainter(),
                                         error = rememberHolderPainter(),
                                         contentDescription = null,
-                                        contentScale = ContentScale.FillHeight,
+                                        contentScale = ContentScale.Crop,
                                         onSuccess = {
                                             bitmap = it.result.image.toImageBitmap()
                                         },
                                         modifier =
                                             Modifier
-                                                .height(250.dp)
-                                                .wrapContentWidth()
+                                                .widthIn(max = 280.dp)
+                                                .fillMaxWidth(0.88f)
+                                                .aspectRatio(1f)
                                                 .align(Alignment.CenterHorizontally)
-                                                .clip(RoundedCornerShape(8.dp)),
+                                                .clip(RoundedCornerShape(32.dp)),
                                     )
                                     Box(
                                         modifier =
@@ -245,12 +259,12 @@ fun PodcastScreen(
                                                 .fillMaxWidth()
                                                 .wrapContentHeight(),
                                     ) {
-                                        Column(Modifier.padding(horizontal = 32.dp)) {
+                                        Column(Modifier.padding(horizontal = 20.dp)) {
                                             Spacer(modifier = Modifier.size(25.dp))
                                             Text(
                                                 text = data.title,
                                                 style = typo().titleLarge,
-                                                color = Color.White,
+                                                color = MaterialTheme.colorScheme.onSurface,
                                                 maxLines = 2,
                                             )
                                             Column(
@@ -300,7 +314,7 @@ fun PodcastScreen(
                                                             Text(
                                                                 text = data.author.name,
                                                                 style = typo().labelSmall,
-                                                                color = Color.White,
+                                                                color = MaterialTheme.colorScheme.onSurface,
                                                             )
                                                         }
                                                     }
@@ -311,53 +325,33 @@ fun PodcastScreen(
                                                     style = typo().bodyMedium,
                                                 )
                                             }
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalAlignment = Alignment.CenterVertically,
+                                            FlowRow(
+                                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp),
                                             ) {
-                                                // Play button
-                                                RippleIconButton(
-                                                    imageVector = SimpIcons.PlayCircle,
-                                                    fillMaxSize = true,
-                                                    modifier = Modifier.size(36.dp),
-                                                ) {
-                                                    viewModel.onUIEvent(PodcastUIEvent.PlayAll(id))
-                                                }
-
-                                                // Favorite
-                                                HeartCheckBox(
-                                                    size = 32,
-                                                    checked = isFavorite,
-                                                    onStateChange = {
-                                                        viewModel.onUIEvent(
-                                                            PodcastUIEvent.ToggleFavorite(
-                                                                id,
-                                                                !isFavorite,
-                                                            ),
-                                                        )
+                                                val active = queue?.data?.playlistId == id
+                                                PlaylistHeaderActions(
+                                                    isThisPlaying = active && controls.isPlaying,
+                                                    onPlay = {
+                                                        if (active) sharedViewModel.onUIEvent(UIEvent.PlayPause)
+                                                        else viewModel.onUIEvent(PodcastUIEvent.PlayAll(id))
                                                     },
+                                                    onShuffle = { viewModel.onUIEvent(PodcastUIEvent.Shuffle(id)) },
                                                 )
-
-                                                Spacer(Modifier.weight(1f))
-
-                                                // Shuffle
-                                                RippleIconButton(
-                                                    modifier = Modifier.size(36.dp),
-                                                    imageVector = SimpIcons.Shuffle,
-                                                    fillMaxSize = true,
-                                                ) {
-                                                    viewModel.onUIEvent(PodcastUIEvent.Shuffle(id))
-                                                }
-
-                                                Spacer(Modifier.size(5.dp))
-
-                                                // More options
-                                                RippleIconButton(
-                                                    modifier = Modifier.size(36.dp),
-                                                    imageVector = SimpIcons.Share,
-                                                    fillMaxSize = true,
-                                                ) {
-                                                    viewModel.onUIEvent(PodcastUIEvent.Share(id))
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                                                        HeartCheckBox(
+                                                            size = 32,
+                                                            checked = isFavorite,
+                                                            onStateChange = { viewModel.onUIEvent(PodcastUIEvent.ToggleFavorite(id, !isFavorite)) },
+                                                        )
+                                                    }
+                                                    PlaylistHeaderIconButton(
+                                                        imageVector = SimpIcons.Share,
+                                                        contentDescription = stringResource(Res.string.share),
+                                                        onClick = { viewModel.onUIEvent(PodcastUIEvent.Share(id)) },
+                                                    )
                                                 }
                                             }
 
@@ -380,7 +374,7 @@ fun PodcastScreen(
                                                         data.listEpisode.size.toString(),
                                                         "",
                                                     ),
-                                                color = Color.White,
+                                                color = MaterialTheme.colorScheme.onSurface,
                                                 style = typo().bodyMedium,
                                                 modifier = Modifier.padding(vertical = 8.dp),
                                             )
@@ -486,8 +480,11 @@ fun PodcastScreen(
             }
 
             is PodcastUIState.Error -> {
-                viewModel.makeToast("Error: ${state.message}")
-                navController.navigateUp()
+                CollectionState(
+                    modifier = Modifier.fillMaxSize(),
+                    onRetry = { viewModel.getPodcastBrowse(podcastId) },
+                    onBack = { navController.navigateUp() },
+                )
             }
         }
     }

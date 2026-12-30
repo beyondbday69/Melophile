@@ -67,16 +67,15 @@ import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.HomeContentCard
 import com.maxrave.simpmusic.ui.component.MoodMomentAndGenreHomeItem
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
-import com.maxrave.simpmusic.ui.component.RippleIconButton
+import com.maxrave.simpmusic.ui.component.expressive.CollectionBackButton
+import com.maxrave.simpmusic.ui.component.expressive.CollectionState
 import com.maxrave.simpmusic.ui.component.homeCardAspectRatio
-import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
-import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.MoodDestination
 import com.maxrave.simpmusic.ui.theme.desktopPanelDark
 import com.maxrave.simpmusic.ui.theme.typo
+import com.maxrave.simpmusic.utils.rememberPaletteNetworkLoader
 import com.maxrave.simpmusic.viewModel.BrowseUIState
 import com.maxrave.simpmusic.viewModel.BrowseViewModel
-import com.maxrave.simpmusic.utils.rememberPaletteNetworkLoader
 import io.ktor.http.Url
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -262,9 +261,11 @@ fun BrowseScreen(
                     }
 
                     is BrowseUIState.Error -> {
-                        LaunchedEffect(state) {
-                            viewModel.makeToast(state.message)
-                        }
+                        CollectionState(
+                            modifier = Modifier.fillMaxSize(),
+                            onRetry = { viewModel.getBrowsePage(browseId, params) },
+                            onBack = { navController.navigateUp() },
+                        )
                     }
 
                     BrowseUIState.Loading -> {
@@ -313,16 +314,7 @@ fun BrowseScreen(
                         )
                     },
                     navigationIcon = {
-                        Box(Modifier.padding(horizontal = 5.dp)) {
-                            RippleIconButton(
-                                SimpIcons.ArrowBackIosNew,
-                                Modifier
-                                    .size(32.dp),
-                                true,
-                            ) {
-                                navController.navigateUp()
-                            }
-                        }
+                        CollectionBackButton { navController.navigateUp() }
                     },
                     colors =
                         TopAppBarDefaults.topAppBarColors(

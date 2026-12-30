@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,7 +39,7 @@ fun LoadingDialog(
             ) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
+                    shape = MaterialTheme.shapes.extraLarge,
                     color = rememberSurfaceDarkColors().container,
                     contentColor = rememberSurfaceDarkColors().content,
                     tonalElevation = 0.dp,
@@ -57,7 +56,7 @@ fun LoadingDialog(
                             style = typo().headlineMedium,
                         )
                         Row(Modifier.padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator()
+                            CenterLoadingBox(modifier = Modifier.size(52.dp))
                             Spacer(Modifier.size(15.dp))
                             Text(text = message)
                         }

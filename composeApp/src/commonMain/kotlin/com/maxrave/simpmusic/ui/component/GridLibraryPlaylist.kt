@@ -18,9 +18,9 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,7 +34,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,21 +54,23 @@ import com.maxrave.domain.utils.LocalResource
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.extension.angledGradientBackground
 import com.maxrave.simpmusic.extension.isScrollingUp
+import com.maxrave.simpmusic.ui.component.expressive.CollectionState
 import com.maxrave.simpmusic.ui.icon.Add
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.LocalPlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PodcastDestination
-import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
 import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.create
-import kotlin.math.roundToInt
 
 /**
  * Columns for every grid built on [GridLibraryPlaylist] — the Library tabs, Wrapped and Mix for you.
@@ -78,9 +79,7 @@ import kotlin.math.roundToInt
  * size and a wider window adds columns instead of stretching them. `Adaptive(minSize = 120.dp)`
  * treated 120 as a floor instead, which on a 1404dp window meant eleven columns of ~108dp artwork.
  *
- * Never fewer than three: the column count must follow the window, not the device's density, and a
- * 360–412dp phone would otherwise round down to two. Below 480dp this gives exactly the three columns
- * `Adaptive(120.dp)` did, so phones keep the grid they have.
+ * Allow one or two columns on compact windows to keep artwork and labels legible.
  */
 internal object LibraryGridCells : GridCells {
     // The artwork plus the 10dp start + 10dp end padding every item in these grids carries.
@@ -91,7 +90,7 @@ internal object LibraryGridCells : GridCells {
         spacing: Int,
     ): List<Int> {
         val target = TargetCellWidth.roundToPx() + spacing
-        val count = ((availableSize + spacing).toFloat() / target).roundToInt().coerceAtLeast(3)
+        val count = ((availableSize + spacing).toFloat() / target).roundToInt().coerceAtLeast(1)
         // The same split GridCells.Fixed makes: leftover pixels go one each to the first columns.
         val usable = availableSize - spacing * (count - 1)
         return List(count) { usable / count + if (it < usable % count) 1 else 0 }
@@ -338,18 +337,11 @@ internal inline fun <reified T> GridLibraryPlaylist(
                     Modifier.fillMaxSize(),
                 )
             } else {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(emptyText),
-                        style = typo().bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                CollectionState(
+                    modifier = Modifier.fillMaxSize().padding(contentPadding),
+                    message = if (data is LocalResource.Success) stringResource(emptyText) else null,
+                    onRetry = if (data is LocalResource.Success) null else onReload,
+                )
             }
         }
     }

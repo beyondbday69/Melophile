@@ -1,7 +1,5 @@
 package com.maxrave.simpmusic.ui.screen.library
 
-import com.maxrave.simpmusic.ui.component.expressive.searchFontFamily
-import com.maxrave.simpmusic.ui.component.expressive.jakarta
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -48,10 +46,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SearchBar
-import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -59,7 +54,6 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -79,6 +73,7 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
@@ -104,50 +99,50 @@ import com.maxrave.domain.utils.toArrayListTrack
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.simpmusic.expect.BackHandler
 import com.maxrave.simpmusic.extension.smoothScrimBrush
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import com.maxrave.simpmusic.ui.component.SearchBarExit
-import com.maxrave.simpmusic.ui.component.SearchBarEnter
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.ArtistFullWidthItems
+import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.PlaylistFullWidthItems
-import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
+import com.maxrave.simpmusic.ui.component.expressive.CollectionState
 import com.maxrave.simpmusic.ui.component.expressive.ExpressivePlaylistCover
 import com.maxrave.simpmusic.ui.component.expressive.LobedShape
 import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderGroupButton
 import com.maxrave.simpmusic.ui.component.expressive.PlaylistHeaderIconButton
 import com.maxrave.simpmusic.ui.component.expressive.ShapeIconContainer
 import com.maxrave.simpmusic.ui.component.expressive.ShapeTables
+import com.maxrave.simpmusic.ui.component.expressive.jakarta
 import com.maxrave.simpmusic.ui.component.expressive.rememberPlaylistBackgroundColor
+import com.maxrave.simpmusic.ui.component.expressive.searchFontFamily
 import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
 import com.maxrave.simpmusic.ui.component.selection.rememberSongSelectionState
+import com.maxrave.simpmusic.ui.icon.Album
 import com.maxrave.simpmusic.ui.icon.ArrowBack
-import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.Downloading
 import com.maxrave.simpmusic.ui.icon.Favorite
 import com.maxrave.simpmusic.ui.icon.FavoriteBorder
+import com.maxrave.simpmusic.ui.icon.History
 import com.maxrave.simpmusic.ui.icon.PeopleAlt
 import com.maxrave.simpmusic.ui.icon.PlayArrow
-import com.maxrave.simpmusic.ui.icon.PlayCircle
+import com.maxrave.simpmusic.ui.icon.QueueMusic
 import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.Shuffle
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
+import com.maxrave.simpmusic.ui.screen.home.analytics.formatNumericSpan
+import com.maxrave.simpmusic.ui.screen.home.analytics.labelRes
 import com.maxrave.simpmusic.ui.screen.home.analytics.monthFullName
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.AnalyticsUiState
 import com.maxrave.simpmusic.viewModel.AnalyticsViewModel
 import com.maxrave.simpmusic.viewModel.LibraryDynamicPlaylistViewModel
-import com.maxrave.simpmusic.viewModel.SongSelectionViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
-import com.maxrave.simpmusic.ui.screen.home.analytics.formatNumericSpan
-import com.maxrave.simpmusic.ui.screen.home.analytics.labelRes
+import com.maxrave.simpmusic.viewModel.SongSelectionViewModel
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
@@ -156,7 +151,9 @@ import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import org.jetbrains.compose.resources.StringResource
@@ -165,7 +162,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
-import simpmusic.composeapp.generated.resources.album_length
 import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.available_offline
 import simpmusic.composeapp.generated.resources.back_to_library
@@ -176,8 +172,6 @@ import simpmusic.composeapp.generated.resources.liked_songs
 import simpmusic.composeapp.generated.resources.liked_songs_count
 import simpmusic.composeapp.generated.resources.lower_plays
 import simpmusic.composeapp.generated.resources.most_played
-import simpmusic.composeapp.generated.resources.song
-import simpmusic.composeapp.generated.resources.songs
 import simpmusic.composeapp.generated.resources.no_downloaded_songs
 import simpmusic.composeapp.generated.resources.no_downloaded_songs_description
 import simpmusic.composeapp.generated.resources.no_songs_match_search
@@ -185,6 +179,8 @@ import simpmusic.composeapp.generated.resources.no_songs_match_search_descriptio
 import simpmusic.composeapp.generated.resources.search
 import simpmusic.composeapp.generated.resources.search_downloaded_songs
 import simpmusic.composeapp.generated.resources.seconds
+import simpmusic.composeapp.generated.resources.song
+import simpmusic.composeapp.generated.resources.songs
 import simpmusic.composeapp.generated.resources.wrapped
 import simpmusic.composeapp.generated.resources.wrapped_recap_month
 import simpmusic.composeapp.generated.resources.wrapped_recap_month_year
@@ -313,7 +309,7 @@ fun LibraryDynamicPlaylistScreen(
     }
     // Search is an overlay mode, not a destination: system back has to close it before the
     // route beneath the screen is allowed to pop.
-    BackHandler(enabled = (isDownloaded || isFavorite || isFollowed) && showSearchBar) {
+    BackHandler(enabled = showSearchBar) {
         showSearchBar = false
         query = ""
         shouldFocusDownloadedSearch = false
@@ -322,7 +318,7 @@ fun LibraryDynamicPlaylistScreen(
     // Opening search from the collapsed bar has to return to the header first, otherwise the
     // field would be composed above the current scroll position.
     LaunchedEffect(showSearchBar) {
-        if ((isDownloaded || isFavorite || isFollowed) && showSearchBar) {
+        if (showSearchBar) {
             lazyState.animateScrollToItem(0)
         }
     }
@@ -344,7 +340,7 @@ fun LibraryDynamicPlaylistScreen(
         parsed.topListRange()?.let { (start, end) -> analyticsViewModel.showRange(start, end) }
     }
 
-    LaunchedEffect(query, playlistType) {
+    LaunchedEffect(query, playlistType, favorite, downloaded, followed, artistLiked, mostPlayed, monthlyRecap, analyticsUIState.topTracks, analyticsUIState.topArtists, analyticsUIState.topAlbums) {
         // Only the list on screen is ever read while typing. Filtering all nine library lists on
         // every character made search slower as the local library grew, for no visible benefit.
         if (query.isEmpty()) return@LaunchedEffect
@@ -389,6 +385,44 @@ fun LibraryDynamicPlaylistScreen(
         }
     }
 
+    val listTitle = playlistType.title()
+    val listSubtitle = when (playlistType) {
+        LibraryDynamicPlaylistType.MostPlayed -> songCountLabel(mostPlayed.size)
+        is LibraryDynamicPlaylistType.MonthlyRecap -> stringResource(Res.string.wrapped_recap_subtitle)
+        is LibraryDynamicPlaylistType.ArtistLiked -> listOfNotNull(
+            pluralStringResource(Res.plurals.liked_songs_count, artistLiked.size, artistLiked.size),
+            artistLikedName,
+        ).joinToString(" · ")
+        else -> topListSubtitle(playlistType)
+    }
+    val playableCount = when (playlistType) {
+        LibraryDynamicPlaylistType.MostPlayed -> mostPlayed.size
+        is LibraryDynamicPlaylistType.MonthlyRecap -> monthlyRecap.size
+        is LibraryDynamicPlaylistType.ArtistLiked -> artistLiked.size
+        is LibraryDynamicPlaylistType.TopTracks -> analyticsUIState.topTracks.data.orEmpty().size
+        else -> 0
+    }
+    fun playCollection(shuffle: Boolean) {
+        if (playlistType !is LibraryDynamicPlaylistType.TopTracks) {
+            if (shuffle) viewModel.shuffle(playlistType) else viewModel.playAll(playlistType)
+            return
+        }
+        val songs = analyticsUIState.topTracks.data.orEmpty().map { it.second }
+        val queue = if (shuffle) songs.shuffled() else songs
+        val first = queue.firstOrNull()?.toTrack() ?: return
+        sharedViewModel.setQueueData(
+            QueueData.Data(
+                listTracks = queue.toArrayListTrack(),
+                firstPlayedTrack = first,
+                playlistId = null,
+                playlistName = yourTopTracksString,
+                playlistType = PlaylistType.RADIO,
+                continuation = null,
+            ),
+        )
+        sharedViewModel.loadMediaItem(first, Config.PLAYLIST_CLICK, 0)
+    }
+
     LazyColumn(
         modifier =
             Modifier
@@ -404,7 +438,7 @@ fun LibraryDynamicPlaylistScreen(
                 key = "favorite_header",
                 contentType = "favorite_header",
             ) {
-                FavoritesHeader(
+                CollectionHeader(
                     count = favorite.size,
                     firstSong = favorite.firstOrNull(),
                     isSearchActive = showSearchBar,
@@ -455,13 +489,29 @@ fun LibraryDynamicPlaylistScreen(
                 )
             }
         } else {
-            item {
-                Spacer(Modifier.height(64.dp))
-            }
-            item {
-                AnimatedVisibility(showSearchBar) {
-                    Spacer(Modifier.height(55.dp))
-                }
+            item(key = "collection_header") {
+                CollectionHeader(
+                    count = playableCount,
+                    firstSong = null,
+                    title = listTitle,
+                    subtitle = listSubtitle,
+                    icon = when (type) {
+                        is LibraryDynamicPlaylistType.TopArtists -> SimpIcons.PeopleAlt
+                        is LibraryDynamicPlaylistType.TopAlbums -> SimpIcons.Album
+                        is LibraryDynamicPlaylistType.ArtistLiked -> SimpIcons.Favorite
+                        is LibraryDynamicPlaylistType.MonthlyRecap -> SimpIcons.History
+                        else -> SimpIcons.QueueMusic
+                    },
+                    isSearchActive = showSearchBar,
+                    autoFocusSearch = shouldFocusDownloadedSearch,
+                    onSearchFocusHandled = { shouldFocusDownloadedSearch = false },
+                    query = query,
+                    onQueryChange = { query = it },
+                    onToggleSearch = toggleSearch,
+                    onBack = { navController.navigateUp() },
+                    onPlayAll = { playCollection(false) },
+                    onShuffle = { playCollection(true) },
+                )
             }
         }
         if (type == LibraryDynamicPlaylistType.Followed) {
@@ -503,6 +553,9 @@ fun LibraryDynamicPlaylistScreen(
             when (analyticsUIState.topArtists) {
                 is LocalResource.Success if (!analyticsUIState.topArtists.data.isNullOrEmpty()) -> {
                     val data = analyticsUIState.topArtists.data ?: emptyList()
+                    if (showSearchBar && query.isNotEmpty() && tempTopArtists.isEmpty()) {
+                        item { CollectionState(icon = SimpIcons.Search) }
+                    }
                     items(
                         if (query.isNotEmpty() && showSearchBar) {
                             tempTopArtists
@@ -532,12 +585,16 @@ fun LibraryDynamicPlaylistScreen(
                     }
                 }
 
-                else -> {}
+                is LocalResource.Loading -> item { CenterLoadingBox(Modifier.fillMaxWidth().height(120.dp)) }
+                else -> item { CollectionState() }
             }
         } else if (type is LibraryDynamicPlaylistType.TopAlbums) {
             when (analyticsUIState.topAlbums) {
                 is LocalResource.Success if (!analyticsUIState.topAlbums.data.isNullOrEmpty()) -> {
                     val data = analyticsUIState.topAlbums.data ?: emptyList()
+                    if (showSearchBar && query.isNotEmpty() && tempTopAlbums.isEmpty()) {
+                        item { CollectionState(icon = SimpIcons.Search) }
+                    }
                     items(
                         if (query.isNotEmpty() && showSearchBar) {
                             tempTopAlbums
@@ -567,12 +624,16 @@ fun LibraryDynamicPlaylistScreen(
                     }
                 }
 
-                else -> {}
+                is LocalResource.Loading -> item { CenterLoadingBox(Modifier.fillMaxWidth().height(120.dp)) }
+                else -> item { CollectionState() }
             }
         } else if (type is LibraryDynamicPlaylistType.TopTracks) {
             when (analyticsUIState.topTracks) {
                 is LocalResource.Success if (!analyticsUIState.topTracks.data.isNullOrEmpty()) -> {
                     val data = analyticsUIState.topTracks.data ?: emptyList()
+                    if (showSearchBar && query.isNotEmpty() && tempTopTracks.isEmpty()) {
+                        item { CollectionState(icon = SimpIcons.Search) }
+                    }
                     items(
                         if (query.isNotEmpty() && showSearchBar) {
                             tempTopTracks
@@ -638,7 +699,8 @@ fun LibraryDynamicPlaylistScreen(
                     }
                 }
 
-                else -> {}
+                is LocalResource.Loading -> item { CenterLoadingBox(Modifier.fillMaxWidth().height(120.dp)) }
+                else -> item { CollectionState() }
             }
         } else {
             val songs =
@@ -710,6 +772,7 @@ fun LibraryDynamicPlaylistScreen(
                     )
                 }
             } else {
+                if (songs.isEmpty()) item { CollectionState() }
                 items(songs, key = { it.videoId }) { song ->
                     SongFullWidthItems(
                         songEntity = song,
@@ -805,264 +868,80 @@ fun LibraryDynamicPlaylistScreen(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (!isDownloaded && !isFavorite && !isFollowed) {
-            val type = playlistType
-            val isSongType =
-                type != LibraryDynamicPlaylistType.Followed &&
-                    type !is LibraryDynamicPlaylistType.TopArtists &&
-                    type !is LibraryDynamicPlaylistType.TopAlbums
-            // Counts always come from the unfiltered lists, so the subtitle keeps reporting the
-            // library total while the user is typing in the search bar.
-            val subtitle =
-                when (type) {
-                    LibraryDynamicPlaylistType.Favorite ->
-                        stringResource(Res.string.album_length, favorite.size.toString(), "")
-                    LibraryDynamicPlaylistType.MostPlayed ->
-                        stringResource(Res.string.album_length, mostPlayed.size.toString(), "")
-                    LibraryDynamicPlaylistType.Downloaded ->
-                        stringResource(Res.string.album_length, downloaded.size.toString(), "")
-                    LibraryDynamicPlaylistType.Followed ->
-                        "${followed.size} ${stringResource(Res.string.artists)}"
-                    is LibraryDynamicPlaylistType.MonthlyRecap ->
-                        stringResource(Res.string.wrapped_recap_subtitle)
-                    is LibraryDynamicPlaylistType.ArtistLiked ->
-                        listOfNotNull(
-                            pluralStringResource(Res.plurals.liked_songs_count, artistLiked.size, artistLiked.size),
-                            artistLikedName,
-                        ).joinToString(" · ")
-                    is LibraryDynamicPlaylistType.TopTracks,
-                    is LibraryDynamicPlaylistType.TopArtists,
-                    is LibraryDynamicPlaylistType.TopAlbums -> topListSubtitle(type)
-                    else -> null
-                }
-            Box {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(
-                                text = type.title(),
-                                style = typo().jakarta().titleMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (subtitle != null) {
-                                Text(
-                                    text = subtitle,
-                                    style = typo().jakarta().bodySmall,
-                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    },
-                    navigationIcon = {
-                        Box(Modifier.padding(horizontal = 5.dp)) {
-                            RippleIconButton(
-                                SimpIcons.ArrowBackIosNew,
-                                Modifier
-                                    .size(32.dp),
-                                true,
-                                tint = MaterialTheme.colorScheme.onBackground,
-                            ) {
-                                navController.navigateUp()
-                            }
-                        }
-                    },
-                    actions = {
-                        if (isSongType) {
-                            RippleIconButton(
-                                SimpIcons.PlayCircle,
-                                Modifier
-                                    .size(48.dp),
-                                fillMaxSize = true,
-                                tint = MaterialTheme.colorScheme.onBackground,
-                            ) {
-                                if (type is LibraryDynamicPlaylistType.TopTracks) {
-                                    val data = analyticsUIState.topTracks.data
-                                    if (!data.isNullOrEmpty()) {
-                                        val first = data.first().second
-                                        sharedViewModel.setQueueData(
-                                            QueueData.Data(
-                                                listTracks = data.map { it.second }.toArrayListTrack(),
-                                                firstPlayedTrack = first.toTrack(),
-                                                playlistId = null,
-                                                playlistName = yourTopTracksString,
-                                                playlistType = PlaylistType.RADIO,
-                                                continuation = null,
-                                            ),
-                                        )
-                                        sharedViewModel.loadMediaItem(
-                                            first.toTrack(),
-                                            Config.PLAYLIST_CLICK,
-                                            0,
-                                        )
-                                    }
-                                } else {
-                                    viewModel.playAll(type)
-                                }
-                            }
-                            RippleIconButton(
-                                SimpIcons.Shuffle,
-                                Modifier.size(32.dp),
-                                true,
-                                tint = MaterialTheme.colorScheme.onBackground,
-                            ) {
-                                if (type is LibraryDynamicPlaylistType.TopTracks) {
-                                    val data = analyticsUIState.topTracks.data
-                                    if (!data.isNullOrEmpty()) {
-                                        val shuffled = data.shuffled()
-                                        val first = shuffled.first().second
-                                        sharedViewModel.setQueueData(
-                                            QueueData.Data(
-                                                listTracks = shuffled.map { it.second }.toArrayListTrack(),
-                                                firstPlayedTrack = first.toTrack(),
-                                                playlistId = null,
-                                                playlistName = yourTopTracksString,
-                                                playlistType = PlaylistType.RADIO,
-                                                continuation = null,
-                                            ),
-                                        )
-                                        sharedViewModel.loadMediaItem(
-                                            first.toTrack(),
-                                            Config.PLAYLIST_CLICK,
-                                            0,
-                                        )
-                                    }
-                                } else {
-                                    viewModel.shuffle(type)
-                                }
-                            }
-                        }
-                        Box(Modifier.padding(horizontal = 5.dp)) {
-                            RippleIconButton(
-                                if (showSearchBar) SimpIcons.Close else SimpIcons.Search,
-                                Modifier
-                                    .size(32.dp),
-                                true,
-                                tint = MaterialTheme.colorScheme.onBackground,
-                            ) {
-                                showSearchBar = !showSearchBar
-                            }
-                        }
-                    },
-                    modifier =
-                        Modifier
-                            .background(MaterialTheme.colorScheme.background),
-                    colors =
-                        TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.background,
-                        ),
-                )
-                // Drawn last inside the same Box, with an opaque colour, so it covers the normal bar
-                // instead of pushing it around — the search bar below keeps its position either way.
-                if (selectionState.isActive) {
-                    SongSelectionTopAppBar(
-                        state = selectionState,
-                        onSelectAll = selectAllVisible,
-                        onOpenActions = { showSelectionSheet = true },
-                        containerColor = Color.Black,
+
+        if (selectionState.isActive) {
+            SongSelectionTopAppBar(
+                state = selectionState,
+                onSelectAll = selectAllVisible,
+                onOpenActions = { showSelectionSheet = true },
+                containerColor = pageBg,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            )
+        } else {
+            AnimatedVisibility(
+                visible = showCollapsedBar,
+                enter =
+                    fadeIn(tween(160, easing = FastOutSlowInEasing)) +
+                        slideInVertically(
+                            animationSpec = tween(180, easing = FastOutSlowInEasing),
+                        ) { -it / 3 },
+                exit =
+                    fadeOut(tween(120, easing = FastOutSlowInEasing)) +
+                        slideOutVertically(
+                            animationSpec = tween(160, easing = FastOutSlowInEasing),
+                        ) { -it / 3 },
+            ) {
+                when {
+                    isFavorite ->
+                        CollectionCollapsedTopAppBar(
+                            count = favorite.size,
+                            showSearchBar = showSearchBar,
+                            onBack = { navController.navigateUp() },
+                            onPlayAll = { viewModel.playAll(playlistType) },
+                            onShuffle = { viewModel.shuffle(playlistType) },
+                            onToggleSearch = toggleSearch,
+                            containerColor = Color.Transparent,
+                        )
+
+                    isFollowed ->
+                        FollowedCollapsedTopAppBar(
+                            count = followed.size,
+                            showSearchBar = showSearchBar,
+                            onBack = { navController.navigateUp() },
+                            onToggleSearch = toggleSearch,
+                            containerColor = pageBg,
+                        )
+
+                    isDownloaded ->
+                        DownloadedCollapsedTopAppBar(
+                            count = downloaded.size,
+                            showSearchBar = showSearchBar,
+                            onBack = { navController.navigateUp() },
+                            onPlayAll = { viewModel.playAll(playlistType) },
+                            onShuffle = { viewModel.shuffle(playlistType) },
+                            onToggleSearch = toggleSearch,
+                            containerColor = pageBg,
+                        )
+                    else -> CollectionCollapsedTopAppBar(
+                        title = listTitle,
+                        subtitle = listSubtitle,
+                        count = playableCount,
+                        showSearchBar = showSearchBar,
+                        onBack = { navController.navigateUp() },
+                        onPlayAll = { playCollection(false) },
+                        onShuffle = { playCollection(true) },
+                        onToggleSearch = toggleSearch,
+                        containerColor = pageBg,
                     )
                 }
             }
-            androidx.compose.animation.AnimatedVisibility(
-                visible = showSearchBar,
-                enter = SearchBarEnter,
-                exit = SearchBarExit,
-            ) {
-                SearchBar(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(45.dp)
-                            .padding(horizontal = 12.dp),
-                    inputField = {
-                        CompositionLocalProvider(LocalTextStyle provides typo().jakarta().bodySmall) {
-                            SearchBarDefaults.InputField(
-                                query = query,
-                                onQueryChange = { query = it },
-                                onSearch = { showSearchBar = false },
-                                expanded = showSearchBar,
-                                onExpandedChange = { showSearchBar = it },
-                                placeholder = {
-                                    Text(
-                                        stringResource(Res.string.search),
-                                        style = typo().jakarta().bodySmall,
-                                    )
-                                },
-                                leadingIcon = { Icon(SimpIcons.Search, contentDescription = null) },
-                            )
-                        }
-                    },
-                    expanded = false,
-                    onExpandedChange = {},
-                    windowInsets = WindowInsets(0, 0, 0, 0),
-                ) {
-                }
-            }
-        } else {
-            if (selectionState.isActive) {
-                SongSelectionTopAppBar(
-                    state = selectionState,
-                    onSelectAll = selectAllVisible,
-                    onOpenActions = { showSelectionSheet = true },
-                    containerColor = pageBg,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                )
-            } else {
-                AnimatedVisibility(
-                    visible = showCollapsedBar,
-                    enter =
-                        fadeIn(tween(160, easing = FastOutSlowInEasing)) +
-                            slideInVertically(
-                                animationSpec = tween(180, easing = FastOutSlowInEasing),
-                            ) { -it / 3 },
-                    exit =
-                        fadeOut(tween(120, easing = FastOutSlowInEasing)) +
-                            slideOutVertically(
-                                animationSpec = tween(160, easing = FastOutSlowInEasing),
-                            ) { -it / 3 },
-                ) {
-                    when {
-                        isFavorite ->
-                            FavoritesCollapsedTopAppBar(
-                                count = favorite.size,
-                                showSearchBar = showSearchBar,
-                                onBack = { navController.navigateUp() },
-                                onPlayAll = { viewModel.playAll(playlistType) },
-                                onShuffle = { viewModel.shuffle(playlistType) },
-                                onToggleSearch = toggleSearch,
-                                containerColor = Color.Transparent,
-                            )
-
-                        isFollowed ->
-                            FollowedCollapsedTopAppBar(
-                                count = followed.size,
-                                showSearchBar = showSearchBar,
-                                onBack = { navController.navigateUp() },
-                                onToggleSearch = toggleSearch,
-                                containerColor = pageBg,
-                            )
-
-                        else ->
-                            DownloadedCollapsedTopAppBar(
-                                count = downloaded.size,
-                                showSearchBar = showSearchBar,
-                                onBack = { navController.navigateUp() },
-                                onPlayAll = { viewModel.playAll(playlistType) },
-                                onShuffle = { viewModel.shuffle(playlistType) },
-                                onToggleSearch = toggleSearch,
-                                containerColor = pageBg,
-                            )
-                    }
-                }
-            }
         }
+
     }
 }
 
 /**
- * Material 3 Expressive header for the Favorites dynamic playlist.
+ * Shared header for Favorites, listening rankings, recaps and liked tracks.
  *
  * Showcases an expressive 9-lobe Cookie hero artwork container (mirroring the
  * Library Quick Access card), dynamic artwork clipping when favorite songs have
@@ -1070,7 +949,10 @@ fun LibraryDynamicPlaylistScreen(
  * prominent connected split Play/Shuffle actions, and integrated search.
  */
 @Composable
-private fun FavoritesHeader(
+private fun CollectionHeader(
+    title: String = stringResource(Res.string.favorite),
+    subtitle: String? = null,
+    icon: ImageVector? = null,
     count: Int,
     firstSong: SongEntity?,
     isSearchActive: Boolean,
@@ -1122,7 +1004,10 @@ private fun FavoritesHeader(
                 modifier = Modifier.padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 20.dp),
             )
         } else {
-            FavoritesTitleBlock(
+            CollectionTitleBlock(
+                title = title,
+                subtitle = subtitle,
+                icon = icon,
                 count = count,
                 firstSong = firstSong,
                 onPlayAll = onPlayAll,
@@ -1133,7 +1018,10 @@ private fun FavoritesHeader(
 }
 
 @Composable
-private fun FavoritesTitleBlock(
+private fun CollectionTitleBlock(
+    title: String,
+    subtitle: String?,
+    icon: ImageVector?,
     count: Int,
     firstSong: SongEntity?,
     onPlayAll: () -> Unit,
@@ -1151,26 +1039,38 @@ private fun FavoritesTitleBlock(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            FavoritesHeroArtwork(
-                thumbnailUrl = firstSong?.thumbnails,
-                count = count,
-            )
+            if (icon == null) {
+                FavoritesHeroArtwork(thumbnailUrl = firstSong?.thumbnails, count = count)
+            } else {
+                ShapeIconContainer(
+                    icon = icon,
+                    shape = ShapeTables.StarShape,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    size = 84.dp,
+                    iconSize = 40.dp,
+                )
+            }
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    text = stringResource(Res.string.favorite),
+                    text = title,
                     style =
                         MaterialTheme.typography.jakarta().headlineMedium.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.25).sp,
                         ),
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                FavoritesMetaRow(count = count)
+                if (icon == null) {
+                    FavoritesMetaRow(count = count)
+                } else if (subtitle != null) {
+                    Text(subtitle, style = typo().bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         if (count > 0) {
@@ -1553,7 +1453,9 @@ private fun FavoritesHeaderBackdrop(
 }
 
 @Composable
-private fun FavoritesCollapsedTopAppBar(
+private fun CollectionCollapsedTopAppBar(
+    title: String = stringResource(Res.string.favorite),
+    subtitle: String? = null,
     count: Int,
     showSearchBar: Boolean,
     onBack: () -> Unit,
@@ -1566,13 +1468,13 @@ private fun FavoritesCollapsedTopAppBar(
         title = {
             Column {
                 Text(
-                    text = stringResource(Res.string.favorite),
+                    text = title,
                     style = typo().jakarta().titleMedium.copy(fontWeight = FontWeight.Bold),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = songCountLabel(count),
+                    text = subtitle ?: if (count > 0) songCountLabel(count) else "",
                     style = typo().jakarta().bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

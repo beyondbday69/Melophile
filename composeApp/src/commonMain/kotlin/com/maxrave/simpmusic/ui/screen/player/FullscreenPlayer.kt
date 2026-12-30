@@ -34,8 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -57,7 +56,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -83,17 +81,18 @@ import com.maxrave.simpmusic.ui.icon.SkipNext
 import com.maxrave.simpmusic.ui.icon.SkipPrevious
 import com.maxrave.simpmusic.ui.icon.Subtitles
 import com.maxrave.simpmusic.ui.icon.SubtitlesOff
+import com.maxrave.simpmusic.ui.screen.player.content.expressive.WavySeekBar
 import com.maxrave.simpmusic.ui.theme.overlay
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.UIEvent
+import kotlin.math.roundToLong
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.five_seconds
-import kotlin.math.roundToLong
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -120,6 +119,7 @@ fun FullscreenPlayer(
     )
 
     val nowPlayingState by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
+    val waveStyle by sharedViewModel.getWaveStyle().collectAsStateWithLifecycle(SharedViewModel.WAVE_STYLE_EXPRESSIVE)
     val controllerState by sharedViewModel.controllerState.collectAsStateWithLifecycle()
     val timelineState by sharedViewModel.timeline.collectAsStateWithLifecycle()
 
@@ -378,17 +378,15 @@ fun FullscreenPlayer(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             FilledTonalIconButton(
+                                shape = RoundedCornerShape(18.dp),
                                 colors =
                                     IconButtonDefaults.iconButtonColors().copy(
-                                        containerColor = Color.Transparent,
+                                        containerColor = Color.Black.copy(alpha = 0.42f),
                                     ),
                                 modifier =
                                     Modifier
                                         .size(48.dp)
-                                        .aspectRatio(1f)
-                                        .clip(
-                                            CircleShape,
-                                        ),
+                                        .aspectRatio(1f),
                                 enabled = controllerState.isPreviousAvailable,
                                 onClick = {
                                     sharedViewModel.onUIEvent(UIEvent.Previous)
@@ -396,25 +394,23 @@ fun FullscreenPlayer(
                             ) {
                                 Icon(
                                     imageVector = SimpIcons.SkipPrevious,
-                                    tint = if (controllerState.isPreviousAvailable) Color.White else Color.DarkGray,
-                                    contentDescription = "",
+                                    tint = if (controllerState.isPreviousAvailable) Color.White else Color.White.copy(alpha = 0.38f),
+                                    contentDescription = "Previous",
                                     modifier =
                                         Modifier
                                             .size(36.dp),
                                 )
                             }
                             FilledTonalIconButton(
+                                shape = RoundedCornerShape(18.dp),
                                 colors =
                                     IconButtonDefaults.iconButtonColors().copy(
-                                        containerColor = Color.Transparent,
+                                        containerColor = Color.Black.copy(alpha = 0.42f),
                                     ),
                                 modifier =
                                     Modifier
                                         .size(48.dp)
-                                        .aspectRatio(1f)
-                                        .clip(
-                                            CircleShape,
-                                        ),
+                                        .aspectRatio(1f),
                                 onClick = {
                                     sharedViewModel.onUIEvent(UIEvent.Backward)
                                 },
@@ -422,24 +418,22 @@ fun FullscreenPlayer(
                                 Icon(
                                     imageVector = SimpIcons.Replay5,
                                     tint = Color.White,
-                                    contentDescription = "",
+                                    contentDescription = "Back 5 seconds",
                                     modifier =
                                         Modifier
                                             .size(36.dp),
                                 )
                             }
                             FilledTonalIconButton(
+                                shape = RoundedCornerShape(if (controllerState.isPlaying) 20.dp else 32.dp),
                                 colors =
                                     IconButtonDefaults.iconButtonColors().copy(
-                                        containerColor = Color.Transparent,
+                                        containerColor = MaterialTheme.colorScheme.primary,
                                     ),
                                 modifier =
                                     Modifier
                                         .size(64.dp)
-                                        .aspectRatio(1f)
-                                        .clip(
-                                            CircleShape,
-                                        ),
+                                        .aspectRatio(1f),
                                 onClick = {
                                     sharedViewModel.onUIEvent(UIEvent.PlayPause)
                                 },
@@ -448,8 +442,8 @@ fun FullscreenPlayer(
                                     if (it) {
                                         Icon(
                                             imageVector = SimpIcons.Pause,
-                                            tint = Color.White,
-                                            contentDescription = "",
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            contentDescription = "Pause",
                                             modifier =
                                                 Modifier
                                                     .size(48.dp),
@@ -457,8 +451,8 @@ fun FullscreenPlayer(
                                     } else {
                                         Icon(
                                             imageVector = SimpIcons.PlayArrow,
-                                            tint = Color.White,
-                                            contentDescription = "",
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            contentDescription = "Play",
                                             modifier =
                                                 Modifier
                                                     .size(48.dp),
@@ -467,17 +461,15 @@ fun FullscreenPlayer(
                                 }
                             }
                             FilledTonalIconButton(
+                                shape = RoundedCornerShape(18.dp),
                                 colors =
                                     IconButtonDefaults.iconButtonColors().copy(
-                                        containerColor = Color.Transparent,
+                                        containerColor = Color.Black.copy(alpha = 0.42f),
                                     ),
                                 modifier =
                                     Modifier
                                         .size(48.dp)
-                                        .aspectRatio(1f)
-                                        .clip(
-                                            CircleShape,
-                                        ),
+                                        .aspectRatio(1f),
                                 onClick = {
                                     sharedViewModel.onUIEvent(UIEvent.Forward)
                                 },
@@ -485,24 +477,22 @@ fun FullscreenPlayer(
                                 Icon(
                                     imageVector = SimpIcons.Forward5,
                                     tint = Color.White,
-                                    contentDescription = "",
+                                    contentDescription = "Forward 5 seconds",
                                     modifier =
                                         Modifier
                                             .size(36.dp),
                                 )
                             }
                             FilledTonalIconButton(
+                                shape = RoundedCornerShape(18.dp),
                                 colors =
                                     IconButtonDefaults.iconButtonColors().copy(
-                                        containerColor = Color.Transparent,
+                                        containerColor = Color.Black.copy(alpha = 0.42f),
                                     ),
                                 modifier =
                                     Modifier
                                         .size(48.dp)
-                                        .aspectRatio(1f)
-                                        .clip(
-                                            CircleShape,
-                                        ),
+                                        .aspectRatio(1f),
                                 enabled = controllerState.isNextAvailable,
                                 onClick = {
                                     sharedViewModel.onUIEvent(UIEvent.Next)
@@ -510,8 +500,8 @@ fun FullscreenPlayer(
                             ) {
                                 Icon(
                                     imageVector = SimpIcons.SkipNext,
-                                    tint = if (controllerState.isNextAvailable) Color.White else Color.DarkGray,
-                                    contentDescription = "",
+                                    tint = if (controllerState.isNextAvailable) Color.White else Color.White.copy(alpha = 0.38f),
+                                    contentDescription = "Next",
                                     modifier =
                                         Modifier
                                             .size(36.dp),
@@ -537,7 +527,7 @@ fun FullscreenPlayer(
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
-                                            .height(24.dp),
+                                            .height(48.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Crossfade(timelineState.loading) {
@@ -580,72 +570,23 @@ fun FullscreenPlayer(
                                         }
                                     }
                                 }
-                                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                    Slider(
-                                        // Fraction, not 0..100 — see the note in NowPlayingScreen:
-                                        // material3 alpha25 drops valueRange on its
-                                        // binary-compatibility overload.
-                                        value = sliderValue / 100f,
-                                        onValueChange = { value ->
-                                            isSliding = true
-                                            sliderValue = value * 100f
-                                        },
-                                        onValueChangeFinished = {
-                                            isSliding = false
-                                            sharedViewModel.onUIEvent(
-                                                UIEvent.UpdateProgress(sliderValue),
-                                            )
-                                        },
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(top = 3.dp)
-                                                .align(
-                                                    Alignment.TopCenter,
-                                                ),
-                                        track = { sliderState ->
-                                            SliderDefaults.Track(
-                                                modifier =
-                                                    Modifier
-                                                        .height(5.dp),
-                                                enabled = true,
-                                                sliderState = sliderState,
-                                                colors =
-                                                    SliderDefaults.colors().copy(
-                                                        thumbColor = Color.White,
-                                                        activeTrackColor = Color.White,
-                                                        inactiveTrackColor = Color.Transparent,
-                                                    ),
-                                                thumbTrackGapSize = 0.dp,
-                                                drawTick = { _, _ -> },
-                                                drawStopIndicator = null,
-                                            )
-                                        },
-                                        thumb = {
-                                            SliderDefaults.Thumb(
-                                                modifier =
-                                                    Modifier
-                                                        .height(18.dp)
-                                                        .width(8.dp)
-                                                        .padding(
-                                                            vertical = 4.dp,
-                                                        ),
-                                                thumbSize = DpSize(8.dp, 8.dp),
-                                                interactionSource =
-                                                    remember {
-                                                        MutableInteractionSource()
-                                                    },
-                                                colors =
-                                                    SliderDefaults.colors().copy(
-                                                        thumbColor = Color.White,
-                                                        activeTrackColor = Color.White,
-                                                        inactiveTrackColor = Color.Transparent,
-                                                    ),
-                                                enabled = true,
-                                            )
-                                        },
-                                    )
-                                }
+                                WavySeekBar(
+                                    progressFraction = { (sliderValue / 100f).coerceIn(0f, 1f) },
+                                    isPlaying = controllerState.isPlaying,
+                                    waveStyle = waveStyle,
+                                    activeColor = Color.White,
+                                    trackColor = Color.Transparent,
+                                    thumbColor = Color.White,
+                                    onSliderChange = { fraction ->
+                                        isSliding = true
+                                        sliderValue = fraction * 100f
+                                    },
+                                    onSliderChangeFinished = {
+                                        isSliding = false
+                                        sharedViewModel.onUIEvent(UIEvent.UpdateProgress(sliderValue))
+                                    },
+                                    modifier = Modifier.fillMaxWidth().align(Alignment.Center),
+                                )
                             }
                             // /
                             Box(

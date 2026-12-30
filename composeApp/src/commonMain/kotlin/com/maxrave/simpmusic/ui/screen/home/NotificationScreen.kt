@@ -50,7 +50,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -64,10 +63,11 @@ import com.maxrave.simpmusic.extension.formatTimeAgo
 import com.maxrave.simpmusic.ui.component.AmbientThemeGlow
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.EndOfPage
-import com.maxrave.simpmusic.ui.component.RippleIconButton
+import com.maxrave.simpmusic.ui.component.expressive.CollectionBackButton
+import com.maxrave.simpmusic.ui.component.expressive.CollectionState
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.component.rememberNowPlayingGlowTint
-import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
+import com.maxrave.simpmusic.ui.icon.Notifications
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
@@ -148,16 +148,11 @@ fun NotificationScreen(
                     }
                 }
             } else {
-                Box(
-                    Modifier.fillMaxSize(),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.no_notification),
-                        style = typo().titleMedium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.align(Alignment.Center),
-                    )
-                }
+                CollectionState(
+                    modifier = Modifier.fillMaxSize(),
+                    message = stringResource(Res.string.no_notification),
+                    icon = SimpIcons.Notifications,
+                )
             }
         }
     }
@@ -193,12 +188,7 @@ fun NotificationScreen(
                     )
                 },
                 navigationIcon = {
-                    RippleIconButton(
-                        imageVector = SimpIcons.ArrowBackIosNew,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    ) {
-                        navController.navigateUp()
-                    }
+                    CollectionBackButton { navController.navigateUp() }
                 },
                 // Transparent, or the default surface container paints an opaque strip over the
                 // very top of AmbientThemeGlow — the one part of it that actually carries colour.
@@ -219,8 +209,10 @@ fun NotificationItem(
     Box(
         modifier =
             Modifier
-                .padding(5.dp)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .padding(14.dp),
     ) {
         Column {
             Row(
@@ -256,9 +248,13 @@ fun NotificationItem(
                 )
                 Spacer(modifier = Modifier.padding(5.dp))
                 Column {
-                    Text(text = stringResource(Res.string.new_release), style = typo().titleSmall)
-                    Spacer(modifier = Modifier.padding(3.dp))
-                    Text(text = notification.name, style = typo().headlineMedium)
+                    Text(
+                        text = stringResource(Res.string.new_release) + " · " + notification.time.formatTimeAgo(),
+                        style = typo().bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(text = notification.name, style = typo().titleMedium)
                 }
             }
             LazyRow(
@@ -285,14 +281,7 @@ fun NotificationItem(
             }
             Spacer(modifier = Modifier.height(10.dp))
         }
-        Text(
-            text = notification.time.formatTimeAgo(),
-            style = typo().titleSmall,
-            modifier =
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(end = 15.dp),
-        )
+
     }
 }
 
@@ -337,7 +326,7 @@ fun ItemAlbumNotification(
                         .align(Alignment.CenterHorizontally)
                         .size(150.dp)
                         .clip(
-                            RoundedCornerShape(10),
+                            RoundedCornerShape(20.dp),
                         ),
             )
             Text(
