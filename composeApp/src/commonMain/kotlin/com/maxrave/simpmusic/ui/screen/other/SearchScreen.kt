@@ -143,7 +143,6 @@ import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
 import com.maxrave.simpmusic.ui.component.selection.rememberSongSelectionState
-import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.ArrowForwardIos
 import com.maxrave.simpmusic.ui.icon.Check
 import com.maxrave.simpmusic.ui.icon.Close
@@ -1182,7 +1181,6 @@ fun SearchScreen(
                 Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .background(if (isContentAtTop) Color.Transparent else MaterialTheme.colorScheme.surface)
                     .onGloballyPositioned { searchBarHeightPx = it.size.height }
                     .windowInsetsPadding(WindowInsets.statusBars)
                     .padding(vertical = 10.dp),
@@ -1253,14 +1251,12 @@ fun SearchScreen(
                                 IconButton(onClick = {
                                     if (isPanelOpen) closeSearch() else edit("")
                                 }) {
-                                    Crossfade(isPanelOpen, animationSpec = motionScheme.fastEffectsSpec(), label = "Search navigation") { panelVisible ->
-                                        Icon(
-                                            imageVector = if (panelVisible) SimpIcons.ArrowBackIosNew else SimpIcons.Search,
-                                            contentDescription = stringResource(if (panelVisible) Res.string.artist_back else Res.string.search),
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(if (panelVisible) 20.dp else 24.dp),
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = SimpIcons.Search,
+                                        contentDescription = stringResource(if (isPanelOpen) Res.string.artist_back else Res.string.search),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(24.dp),
+                                    )
                                 }
                             },
                             trailingIcon = {
