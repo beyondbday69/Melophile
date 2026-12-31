@@ -2,11 +2,11 @@ package com.maxrave.simpmusic.viewModel
 
 import androidx.lifecycle.viewModelScope
 import com.maxrave.domain.data.entities.SearchHistory
+import com.maxrave.domain.data.model.mood.Mood
 import com.maxrave.domain.data.model.searchResult.albums.AlbumsResult
 import com.maxrave.domain.data.model.searchResult.artists.ArtistsResult
 import com.maxrave.domain.data.model.searchResult.playlists.PlaylistsResult
 import com.maxrave.domain.data.model.searchResult.songs.SongsResult
-import com.maxrave.domain.data.model.mood.Mood
 import com.maxrave.domain.data.model.searchResult.videos.VideosResult
 import com.maxrave.domain.data.type.SearchResultType
 import com.maxrave.domain.repository.HomeRepository
@@ -14,16 +14,17 @@ import com.maxrave.domain.repository.SearchRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.toQueryList
 import com.maxrave.logger.LogLevel
-import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.jetbrains.compose.resources.StringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.albums
@@ -108,6 +109,8 @@ class SearchViewModel(
 
     private val requestedArtwork = mutableSetOf<String>()
     private var suggestQueryJob: Job? = null
+    private var resultJob: Job? = null
+    private val historyMutex = Mutex()
 
     init {
         getSearchHistory()
@@ -147,41 +150,35 @@ class SearchViewModel(
     }
 
     private fun getSearchHistory() {
-        viewModelScope.launch {
-            searchRepository.getSearchHistory().collect { values ->
-                if (values.isNotEmpty()) {
-                    values.toQueryList().reversed().let { list ->
-                        _searchHistory.value = list
-                        log("Search history updated: $list")
-                    }
-                } else {
-                    _searchHistory.value = emptyList()
-                    log("Search history is empty")
-                }
-            }
-        }
+        viewModelScope.launch { historyMutex.withLock { refreshHistory() } }
+    }
+
+    private suspend fun refreshHistory() {
+        _searchHistory.value = searchRepository.getSearchHistory().first().toQueryList().reversed()
     }
 
     fun insertSearchHistory(query: String) {
         viewModelScope.launch {
-            searchRepository.insertSearchHistory(SearchHistory(query = query)).collectLatest {
-                Logger.d(tag, "Inserted search history: $query, $it")
-                getSearchHistory()
+            historyMutex.withLock {
+                searchRepository.insertSearchHistory(SearchHistory(query = query)).first()
+                refreshHistory()
             }
         }
     }
 
     fun deleteSearchHistory() {
         viewModelScope.launch {
-            searchRepository.deleteSearchHistory()
-            delay(1000)
-            getSearchHistory()
+            historyMutex.withLock {
+                searchRepository.deleteSearchHistory()
+                _searchHistory.value = emptyList()
+            }
         }
     }
 
     fun searchSongs(query: String) {
+        resultJob?.cancel()
         _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
+        resultJob = viewModelScope.launch {
             searchRepository.getSearchDataSong(query).collect { values ->
                 when (values) {
                     is Resource.Success -> {
@@ -202,8 +199,9 @@ class SearchViewModel(
     }
 
     fun searchAll(query: String) {
+        resultJob?.cancel()
         _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
+        resultJob = viewModelScope.launch {
             var song = ArrayList<SongsResult>()
             val video = ArrayList<VideosResult>()
             var album = ArrayList<AlbumsResult>()
@@ -340,6 +338,7 @@ class SearchViewModel(
         // Typing "abcdef" used to start six requests and let whichever finished last win. Cancel the
         // previous one, wait for a short pause, then fetch only the query the user stopped on.
         suggestQueryJob?.cancel()
+        _searchScreenState.update { it.copy(suggestQueries = emptyList(), suggestYTItems = emptyList()) }
         if (query.isBlank()) return
         suggestQueryJob =
             viewModelScope.launch {
@@ -377,8 +376,9 @@ class SearchViewModel(
     }
 
     fun searchAlbums(query: String) {
+        resultJob?.cancel()
         _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
+        resultJob = viewModelScope.launch {
             searchRepository.getSearchDataAlbum(query).collect { values ->
                 when (values) {
                     is Resource.Success -> {
@@ -402,8 +402,9 @@ class SearchViewModel(
     }
 
     fun searchFeaturedPlaylist(query: String) {
+        resultJob?.cancel()
         _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
+        resultJob = viewModelScope.launch {
             searchRepository.getSearchDataFeaturedPlaylist(query).collect { values ->
                 when (values) {
                     is Resource.Success -> {
@@ -427,8 +428,9 @@ class SearchViewModel(
     }
 
     fun searchPodcast(query: String) {
+        resultJob?.cancel()
         _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
+        resultJob = viewModelScope.launch {
             searchRepository.getSearchDataPodcast(query).collect { values ->
                 when (values) {
                     is Resource.Success -> {
@@ -452,8 +454,9 @@ class SearchViewModel(
     }
 
     fun searchArtists(query: String) {
+        resultJob?.cancel()
         _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
+        resultJob = viewModelScope.launch {
             searchRepository.getSearchDataArtist(query).collect { values ->
                 when (values) {
                     is Resource.Success -> {
@@ -477,8 +480,9 @@ class SearchViewModel(
     }
 
     fun searchPlaylists(query: String) {
+        resultJob?.cancel()
         _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
+        resultJob = viewModelScope.launch {
             searchRepository.getSearchDataPlaylist(query).collect { values ->
                 when (values) {
                     is Resource.Success -> {
@@ -502,8 +506,9 @@ class SearchViewModel(
     }
 
     fun searchVideos(query: String) {
+        resultJob?.cancel()
         _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
+        resultJob = viewModelScope.launch {
             searchRepository.getSearchDataVideo(query).collect { values ->
                 when (values) {
                     is Resource.Success -> {
@@ -527,6 +532,7 @@ class SearchViewModel(
     }
 
     fun setSearchType(searchType: SearchType) {
+        resultJob?.cancel()
         _searchScreenState.update { state ->
             state.copy(searchType = searchType)
         }

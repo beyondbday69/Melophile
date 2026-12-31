@@ -13,11 +13,8 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -40,6 +37,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -60,13 +59,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -93,12 +93,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
@@ -122,6 +119,7 @@ import com.maxrave.domain.utils.connectArtists
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.simpmusic.Platform
+import com.maxrave.simpmusic.expect.BackHandler
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.getStringBlocking
 import com.maxrave.simpmusic.extension.toAppDeepLinkOrNull
@@ -140,21 +138,24 @@ import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.PlaylistFullWidthItems
 import com.maxrave.simpmusic.ui.component.ShimmerSearchItem
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
+import com.maxrave.simpmusic.ui.component.expressive.CollectionState
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
 import com.maxrave.simpmusic.ui.component.selection.rememberSongSelectionState
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.ArrowForwardIos
-import com.maxrave.simpmusic.ui.icon.ArrowOutward
 import com.maxrave.simpmusic.ui.icon.Check
 import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.Error
+import com.maxrave.simpmusic.ui.icon.GraphicEq
 import com.maxrave.simpmusic.ui.icon.History
+import com.maxrave.simpmusic.ui.icon.LibraryMusic
 import com.maxrave.simpmusic.ui.icon.MoreVert
 import com.maxrave.simpmusic.ui.icon.PlayArrow
 import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.icon.TrendingUp
 import com.maxrave.simpmusic.ui.navigation.destination.home.MoodDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
@@ -176,19 +177,24 @@ import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.album
 import simpmusic.composeapp.generated.resources.albums
+import simpmusic.composeapp.generated.resources.artist_back
 import simpmusic.composeapp.generated.resources.artists
-import simpmusic.composeapp.generated.resources.clear_search_history
-import simpmusic.composeapp.generated.resources.error_occurred
+import simpmusic.composeapp.generated.resources.clear
 import simpmusic.composeapp.generated.resources.in_search
-import simpmusic.composeapp.generated.resources.no_results_found
+import simpmusic.composeapp.generated.resources.more
+import simpmusic.composeapp.generated.resources.player_play
 import simpmusic.composeapp.generated.resources.playlist
 import simpmusic.composeapp.generated.resources.playlists
 import simpmusic.composeapp.generated.resources.podcasts
 import simpmusic.composeapp.generated.resources.popular
-import simpmusic.composeapp.generated.resources.retry
+import simpmusic.composeapp.generated.resources.recent_queries
+import simpmusic.composeapp.generated.resources.recent_queries_empty
+import simpmusic.composeapp.generated.resources.search
 import simpmusic.composeapp.generated.resources.search_for
+import simpmusic.composeapp.generated.resources.search_query_action
+import simpmusic.composeapp.generated.resources.search_query_suggestions
 import simpmusic.composeapp.generated.resources.song
-import simpmusic.composeapp.generated.resources.suggest
+import simpmusic.composeapp.generated.resources.songs
 import simpmusic.composeapp.generated.resources.videos
 import simpmusic.composeapp.generated.resources.what_do_you_want_to_listen_to
 
@@ -199,12 +205,14 @@ fun SearchScreen(
     sharedViewModel: SharedViewModel = koinInject(),
     navController: NavController,
 ) {
-    val uriHandler = LocalUriHandler.current
     val focusManager = LocalFocusManager.current
     val motionScheme = MaterialTheme.motionScheme
     val searchScreenState by searchViewModel.searchScreenState.collectAsStateWithLifecycle()
     val uiState by searchViewModel.searchScreenUIState.collectAsStateWithLifecycle()
-    val searchHistory by searchViewModel.searchHistory.collectAsStateWithLifecycle()
+    val savedQueries by searchViewModel.searchHistory.collectAsStateWithLifecycle()
+    val searchHistory = remember(savedQueries) {
+        savedQueries.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    }
     val moodAndGenres by searchViewModel.moodAndGenres.collectAsStateWithLifecycle()
     val moodArtwork by searchViewModel.moodArtwork.collectAsStateWithLifecycle()
 
@@ -287,7 +295,7 @@ fun SearchScreen(
 
     // Animated Placeholder
     val placeholderTexts =
-        remember {
+        remember(searchForString, songString, artistString, albumString, playlistString, videoString, podcastString) {
             listOf(
                 "$searchForString $songString...",
                 "$searchForString $artistString...",
@@ -301,8 +309,8 @@ fun SearchScreen(
     var currentPlaceholderIndex by remember { mutableIntStateOf(0) }
 
     // Animate placeholder - pause when focused
-    LaunchedEffect(isFocused) {
-        while (!isFocused) {
+    LaunchedEffect(isFocused, searchText.isEmpty()) {
+        while (!isFocused && searchText.isEmpty()) {
             delay(3000) // Change every 3 seconds
             currentPlaceholderIndex = (currentPlaceholderIndex + 1) % placeholderTexts.size
         }
@@ -324,14 +332,59 @@ fun SearchScreen(
         showBottomSheet = true
     }
 
-    LaunchedEffect(searchText) {
-        if (isFocused) {
-            isSearchSubmitted = false
-            isExpanded = true
+    fun search(query: String, type: SearchType = searchScreenState.searchType) {
+        if (query.isBlank()) return
+        when (type) {
+            SearchType.ALL -> searchViewModel.searchAll(query)
+            SearchType.SONGS -> searchViewModel.searchSongs(query)
+            SearchType.VIDEOS -> searchViewModel.searchVideos(query)
+            SearchType.ALBUMS -> searchViewModel.searchAlbums(query)
+            SearchType.ARTISTS -> searchViewModel.searchArtists(query)
+            SearchType.PLAYLISTS -> searchViewModel.searchPlaylists(query)
+            SearchType.FEATURED_PLAYLISTS -> searchViewModel.searchFeaturedPlaylist(query)
+            SearchType.PODCASTS -> searchViewModel.searchPodcast(query)
         }
-        if (searchText.isNotEmpty() && isFocused) {
-            searchViewModel.suggestQuery(searchText)
+    }
+
+    fun submit(raw: String) {
+        val query = raw.trim()
+        if (query.isEmpty()) return
+        focusManager.clearFocus()
+        val link = query.toAppDeepLinkOrNull()
+        if (link != null) {
+            sharedViewModel.setIntent(GenericIntent(data = link))
+            return
         }
+        searchText = query
+        isSearchSubmitted = true
+        isExpanded = false
+        searchViewModel.insertSearchHistory(query)
+        search(query)
+    }
+
+    fun edit(query: String) {
+        isSearchSubmitted = false
+        isExpanded = true
+        searchText = query
+        focusRequester.requestFocus()
+    }
+
+    fun closeSearch() {
+        focusManager.clearFocus()
+        isExpanded = false
+        isSearchSubmitted = false
+        isPanelOpen = false
+    }
+
+    BackHandler(enabled = isPanelOpen && !selectionState.isActive && !showBottomSheet) { closeSearch() }
+
+    LaunchedEffect(searchText, isExpanded) {
+        searchViewModel.suggestQuery(if (isExpanded) searchText.trim() else "")
+        if (isExpanded) suggestionsState.scrollToItem(0)
+    }
+
+    LaunchedEffect(isSearchSubmitted, searchScreenState.searchType, searchText) {
+        if (isSearchSubmitted) resultsState.scrollToItem(0)
     }
 
     LaunchedEffect(isSearchSubmitted) {
@@ -342,17 +395,18 @@ fun SearchScreen(
 
     LaunchedEffect(isFocused) {
         if (isFocused) {
+            isSearchSubmitted = false
             isExpanded = true
         }
     }
 
     LaunchedEffect(isExpanded, searchText, isFocused) {
         searchUIType =
-            if (searchText.isNotEmpty() && isExpanded) {
+            if (searchText.isNotBlank() && isExpanded) {
                 SearchUIType.SEARCH_SUGGESTIONS
-            } else if (isFocused && isExpanded) {
+            } else if (isExpanded) {
                 SearchUIType.SEARCH_HISTORY
-            } else if (searchText.isEmpty()) {
+            } else if (searchText.isBlank()) {
                 SearchUIType.EMPTY
             } else {
                 SearchUIType.SEARCH_RESULTS
@@ -484,33 +538,46 @@ fun SearchScreen(
                             }
                     }
 
+                    val matches = remember(searchHistory, searchText) {
+                        val term = searchText.trim()
+                        searchHistory.asSequence().filter { it.contains(term, ignoreCase = true) }.take(3).toList()
+                    }
+                    val queries = remember(searchScreenState.suggestQueries, matches) {
+                        searchScreenState.suggestQueries.filter { it.isNotBlank() && it !in matches }
+                    }
                     LazyColumn(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 16.dp),
+                        modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 720.dp)
+                            .fillMaxSize().padding(horizontal = 16.dp).imePadding(),
                         state = suggestionsState,
                         contentPadding = PaddingValues(top = searchBarHeight + 8.dp, bottom = 120.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        // 1. Songs & Playable Tracks FIRST
+                        if (matches.isNotEmpty()) {
+                            item(key = "matched_history") {
+                                SearchSection(stringResource(Res.string.recent_queries), SimpIcons.History)
+                            }
+                            itemsIndexed(matches, key = { _, value -> "recent_$value" }) { index, value ->
+                                SearchQueryRow(value, index, matches.size, true, ::submit, ::edit, Modifier.animateItem())
+                            }
+                        }
+                        if (suggestSongs.isEmpty() && suggestOtherEntities.isEmpty() && queries.isEmpty() &&
+                            searchText.isNotBlank() && searchText.trim() !in matches
+                        ) {
+                            item(key = "submit_query") {
+                                FilledTonalButton(
+                                    onClick = { submit(searchText) },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                                ) {
+                                    Icon(SimpIcons.Search, null)
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(stringResource(Res.string.search_query_action, searchText.trim()),
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
                         if (suggestSongs.isNotEmpty()) {
                             item(key = "header_songs") {
-                                Text(
-                                    text = stringResource(Res.string.song),
-                                    style = typo().titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 2.dp)
-                                            .animateItem(
-                                                fadeInSpec = motionScheme.fastEffectsSpec(),
-                                                fadeOutSpec = motionScheme.fastEffectsSpec(),
-                                                placementSpec = motionScheme.defaultSpatialSpec(),
-                                            ),
-                                )
+                                SearchSection(stringResource(Res.string.songs), SimpIcons.GraphicEq)
                             }
                             itemsIndexed(
                                 items = suggestSongs,
@@ -522,9 +589,11 @@ fun SearchScreen(
                                     }
                                 },
                                 contentType = { _, _ -> "suggest_entity_row" },
-                            ) { _, item ->
+                            ) { index, item ->
                                 SuggestItemRow(
                                     searchResult = item,
+                                    first = index == 0,
+                                    last = index == suggestSongs.lastIndex,
                                     onItemClick = { clickedItem ->
                                         when (clickedItem) {
                                             is SongsResult, is VideosResult -> {
@@ -574,88 +643,19 @@ fun SearchScreen(
                         }
 
                         // 2. Suggestions Keywords SECOND
-                        if (searchScreenState.suggestQueries.isNotEmpty()) {
+                        if (queries.isNotEmpty()) {
                             item(key = "header_suggestions") {
-                                Text(
-                                    text = stringResource(Res.string.suggest),
-                                    style = typo().titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(
-                                                start = 4.dp,
-                                                end = 4.dp,
-                                                top = if (suggestSongs.isNotEmpty()) 12.dp else 4.dp,
-                                                bottom = 2.dp,
-                                            )
-                                            .animateItem(
-                                                fadeInSpec = motionScheme.fastEffectsSpec(),
-                                                fadeOutSpec = motionScheme.fastEffectsSpec(),
-                                                placementSpec = motionScheme.defaultSpatialSpec(),
-                                            ),
-                                )
+                                SearchSection(stringResource(Res.string.search_query_suggestions), SimpIcons.Search)
                             }
-                            itemsIndexed(
-                                items = searchScreenState.suggestQueries,
-                                key = { index, query -> "query_${query}_$index" },
-                            ) { _, suggestion ->
-                                SuggestQueryRow(
-                                    suggestion = suggestion,
-                                    onQueryClick = {
-                                        searchText = suggestion
-                                        focusManager.clearFocus()
-                                        isSearchSubmitted = true
-                                        searchViewModel.insertSearchHistory(suggestion)
-                                        when (searchScreenState.searchType) {
-                                            SearchType.ALL -> searchViewModel.searchAll(suggestion)
-                                            SearchType.SONGS -> searchViewModel.searchSongs(suggestion)
-                                            SearchType.VIDEOS -> searchViewModel.searchVideos(suggestion)
-                                            SearchType.ALBUMS -> searchViewModel.searchAlbums(suggestion)
-                                            SearchType.ARTISTS -> searchViewModel.searchArtists(suggestion)
-                                            SearchType.PLAYLISTS -> searchViewModel.searchPlaylists(suggestion)
-                                            SearchType.FEATURED_PLAYLISTS -> searchViewModel.searchFeaturedPlaylist(suggestion)
-                                            SearchType.PODCASTS -> searchViewModel.searchPodcast(suggestion)
-                                        }
-                                    },
-                                    onInsertClick = {
-                                        searchText = suggestion
-                                        focusRequester.requestFocus()
-                                    },
-                                    modifier =
-                                        Modifier.animateItem(
-                                            fadeInSpec = motionScheme.fastEffectsSpec(),
-                                            fadeOutSpec = motionScheme.fastEffectsSpec(),
-                                            placementSpec = motionScheme.defaultSpatialSpec(),
-                                        ),
-                                )
+                            itemsIndexed(queries, key = { _, query -> "query_$query" }) { index, suggestion ->
+                                SearchQueryRow(suggestion, index, queries.size, false, ::submit, ::edit, Modifier.animateItem())
                             }
                         }
 
                         // 3. Other Entities (Artists, Albums, Playlists) THIRD
                         if (suggestOtherEntities.isNotEmpty()) {
                             item(key = "header_other_entities") {
-                                Text(
-                                    text = stringResource(Res.string.popular),
-                                    style = typo().titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(
-                                                start = 4.dp,
-                                                end = 4.dp,
-                                                top = 12.dp,
-                                                bottom = 2.dp,
-                                            )
-                                            .animateItem(
-                                                fadeInSpec = motionScheme.fastEffectsSpec(),
-                                                fadeOutSpec = motionScheme.fastEffectsSpec(),
-                                                placementSpec = motionScheme.defaultSpatialSpec(),
-                                            ),
-                                )
+                                SearchSection(stringResource(Res.string.popular), SimpIcons.TrendingUp)
                             }
                             itemsIndexed(
                                 items = suggestOtherEntities,
@@ -668,9 +668,11 @@ fun SearchScreen(
                                     }
                                 },
                                 contentType = { _, _ -> "suggest_entity_row" },
-                            ) { _, item ->
+                            ) { index, item ->
                                 SuggestItemRow(
                                     searchResult = item,
+                                    first = index == 0,
+                                    last = index == suggestOtherEntities.lastIndex,
                                     onItemClick = { clickedItem ->
                                         when (clickedItem) {
                                             is SongsResult, is VideosResult -> {
@@ -737,93 +739,33 @@ fun SearchScreen(
                 }
 
                 SearchUIType.SEARCH_HISTORY -> {
-                    // Search history state
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 16.dp),
+                    LazyColumn(
+                        state = historyState,
+                        modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 720.dp)
+                            .fillMaxSize().padding(horizontal = 16.dp).imePadding(),
+                        contentPadding = PaddingValues(top = searchBarHeight + 8.dp, bottom = 120.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        LazyColumn(
-                            state = historyState,
-                            contentPadding = PaddingValues(top = searchBarHeight + 8.dp, bottom = 120.dp),
-                        ) {
-                            stickyHeader {
-                                Crossfade(
-                                    targetState = searchHistory.isNotEmpty(),
-                                ) {
-                                    if (it) {
-                                        Row(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth(),
-                                        ) {
-                                            TextButton(
-                                                onClick = { searchViewModel.deleteSearchHistory() },
-                                            ) {
-                                                Text(
-                                                    text = stringResource(Res.string.clear_search_history),
-                                                    color = MaterialTheme.colorScheme.onBackground,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
+                        if (searchHistory.isEmpty()) {
+                            item(key = "no_history") {
+                                CollectionState(
+                                    icon = SimpIcons.History,
+                                    message = stringResource(Res.string.recent_queries_empty),
+                                    modifier = Modifier.animateItem().padding(top = 16.dp),
+                                )
                             }
-                            itemsIndexed(
-                                items = searchHistory,
-                                key = { index, historyItem -> "hist_${historyItem}_$index" },
-                            ) { _, historyItem ->
-                                Row(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                searchText = historyItem
-                                                focusManager.clearFocus()
-                                                isSearchSubmitted = true
-                                                searchViewModel.insertSearchHistory(historyItem)
-                                                when (searchScreenState.searchType) {
-                                                    SearchType.ALL -> searchViewModel.searchAll(historyItem)
-                                                    SearchType.SONGS -> searchViewModel.searchSongs(historyItem)
-                                                    SearchType.VIDEOS -> searchViewModel.searchVideos(historyItem)
-                                                    SearchType.ALBUMS -> searchViewModel.searchAlbums(historyItem)
-                                                    SearchType.ARTISTS -> searchViewModel.searchArtists(historyItem)
-                                                    SearchType.PLAYLISTS -> searchViewModel.searchPlaylists(historyItem)
-                                                    SearchType.FEATURED_PLAYLISTS -> searchViewModel.searchFeaturedPlaylist(historyItem)
-                                                    SearchType.PODCASTS -> searchViewModel.searchPodcast(historyItem)
-                                                }
-                                            }.padding(horizontal = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        imageVector = SimpIcons.History,
-                                        contentDescription = "Search history",
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                    Spacer(modifier = Modifier.padding(horizontal = 12.dp))
-                                    Text(
-                                        text = historyItem,
-                                        style = typo().bodyMedium,
-                                    )
-                                    Spacer(modifier = Modifier.weight(1f))
-                                    IconButton(
-                                        onClick = {
-                                            searchText = historyItem
-                                            focusRequester.requestFocus()
-                                        },
-                                    ) {
-                                        Icon(
-                                            imageVector = SimpIcons.ArrowOutward,
-                                            contentDescription = "Search suggestion",
-                                            modifier = Modifier.size(24.dp),
-                                        )
-                                    }
-                                }
+                        } else {
+                            item(key = "recent_header") {
+                                RecentSearchHeader(searchHistory.size, searchViewModel::deleteSearchHistory)
                             }
-                            item {
-                                EndOfPage(
-                                    withoutCredit = true,
+                            itemsIndexed(searchHistory, key = { _, query -> "history_$query" }) { index, query ->
+                                SearchQueryRow(
+                                    query, index, searchHistory.size, true, ::submit, ::edit,
+                                    modifier = Modifier.animateItem(
+                                        fadeInSpec = motionScheme.fastEffectsSpec(),
+                                        fadeOutSpec = motionScheme.fastEffectsSpec(),
+                                        placementSpec = motionScheme.defaultSpatialSpec(),
+                                    ),
                                 )
                             }
                         }
@@ -877,22 +819,9 @@ fun SearchScreen(
                             ) {
                                 mood.sections.forEachIndexed { index, section ->
                                     item(span = { GridItemSpan(maxLineSpan) }, key = "header_${section.title}") {
-                                        Text(
-                                            text = section.title,
-                                            style =
-                                                typo().titleLarge.copy(
-                                                    fontWeight = FontWeight.Bold,
-                                                    letterSpacing = (-0.4).sp,
-                                                ),
-                                            color = MaterialTheme.colorScheme.onBackground,
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(
-                                                        start = 4.dp,
-                                                        top = if (index == 0) 8.dp else 24.dp,
-                                                        bottom = 12.dp,
-                                                    ),
+                                        SearchSection(
+                                            section.title,
+                                            if (index == 0) SimpIcons.GraphicEq else SimpIcons.LibraryMusic,
                                         )
                                     }
                                     // Key must include the section: every section lives in this ONE
@@ -927,23 +856,7 @@ fun SearchScreen(
                         PullToRefreshBox(
                             modifier = Modifier.fillMaxSize(),
                             state = pullToRefreshState,
-                            onRefresh = {
-                                val query = searchText.trim()
-                                if (query.isNotEmpty()) {
-                                    isSearchSubmitted = true
-                                    searchViewModel.insertSearchHistory(query)
-                                    when (searchScreenState.searchType) {
-                                        SearchType.ALL -> searchViewModel.searchAll(query)
-                                        SearchType.SONGS -> searchViewModel.searchSongs(query)
-                                        SearchType.VIDEOS -> searchViewModel.searchVideos(query)
-                                        SearchType.ALBUMS -> searchViewModel.searchAlbums(query)
-                                        SearchType.ARTISTS -> searchViewModel.searchArtists(query)
-                                        SearchType.PLAYLISTS -> searchViewModel.searchPlaylists(query)
-                                        SearchType.FEATURED_PLAYLISTS -> searchViewModel.searchFeaturedPlaylist(query)
-                                        SearchType.PODCASTS -> searchViewModel.searchPodcast(query)
-                                    }
-                                }
-                            },
+                            onRefresh = { search(searchText.trim()) },
                             isRefreshing = uiState is SearchScreenUIState.Loading,
                             indicator = {
                                 CenterLoadingPullToRefreshIndicator(
@@ -995,7 +908,7 @@ fun SearchScreen(
 
                                     is SearchScreenUIState.Success -> {
                                         // Success state with results
-                                        Column(modifier = Modifier.fillMaxSize()) {
+                                        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                                             // Search Results List
                                             val currentResults =
                                                 when (searchScreenState.searchType) {
@@ -1022,8 +935,9 @@ fun SearchScreen(
                                                                 top = searchBarHeight + 8.dp,
                                                                 bottom = 120.dp,
                                                             ),
+                                                        modifier = Modifier.widthIn(max = 800.dp).fillMaxWidth(),
                                                         state = resultsState,
-                                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(4.dp),
                                                     ) {
                                                         itemsIndexed(
                                                             items = currentResults,
@@ -1038,9 +952,11 @@ fun SearchScreen(
                                                                 }
                                                             },
                                                             contentType = { _, _ -> "search_result_row" },
-                                                        ) { _, result ->
+                                                        ) { index, result ->
                                                             SearchResultItemRow(
                                                                 searchResult = result,
+                                                                first = index == 0,
+                                                                last = index == currentResults.lastIndex,
                                                                 isPlaying =
                                                                     when (result) {
                                                                         is SongsResult -> result.videoId == currentVideoId
@@ -1206,146 +1122,27 @@ fun SearchScreen(
                                                         }
                                                     }
                                                 } else {
-                                                    Box(
-                                                        modifier =
-                                                            Modifier
-                                                                .fillMaxSize()
-                                                                .padding(horizontal = 24.dp),
-                                                        contentAlignment = Alignment.Center,
-                                                    ) {
-                                                        Column(
-                                                            modifier =
-                                                                Modifier
-                                                                    .fillMaxWidth()
-                                                                    .clip(RoundedCornerShape(24.dp))
-                                                                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                                                                    .padding(32.dp),
-                                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                                        ) {
-                                                            Box(
-                                                                modifier =
-                                                                    Modifier
-                                                                        .size(56.dp)
-                                                                        .clip(CircleShape)
-                                                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                                                                contentAlignment = Alignment.Center,
-                                                            ) {
-                                                                Icon(
-                                                                    imageVector = SimpIcons.Search,
-                                                                    contentDescription = null,
-                                                                    tint = MaterialTheme.colorScheme.primary,
-                                                                    modifier = Modifier.size(28.dp),
-                                                                )
-                                                            }
-                                                            Spacer(modifier = Modifier.height(16.dp))
-                                                            Text(
-                                                                text = stringResource(Res.string.no_results_found),
-                                                                style = typo().titleMedium,
-                                                                fontWeight = FontWeight.SemiBold,
-                                                                textAlign = TextAlign.Center,
-                                                                color = MaterialTheme.colorScheme.onSurface,
-                                                            )
-                                                        }
-                                                    }
+                                                    CollectionState(
+                                                        modifier = Modifier.fillMaxSize().padding(top = searchBarHeight),
+                                                        icon = SimpIcons.Search,
+                                                    )
                                                 }
                                             }
                                         }
                                     }
 
                                     is SearchScreenUIState.Error -> {
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxSize()
-                                                    .padding(horizontal = 24.dp),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Column(
-                                                modifier =
-                                                    Modifier
-                                                        .fillMaxWidth()
-                                                        .clip(RoundedCornerShape(24.dp))
-                                                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                                                        .padding(32.dp),
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                            ) {
-                                                Box(
-                                                    modifier =
-                                                        Modifier
-                                                            .size(56.dp)
-                                                            .clip(CircleShape)
-                                                            .background(MaterialTheme.colorScheme.errorContainer),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Icon(
-                                                        imageVector = SimpIcons.Error,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.onErrorContainer,
-                                                        modifier = Modifier.size(28.dp),
-                                                    )
-                                                }
-                                                Spacer(modifier = Modifier.height(16.dp))
-                                                Text(
-                                                    text = stringResource(Res.string.error_occurred),
-                                                    style = typo().titleMedium,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    textAlign = TextAlign.Center,
-                                                    color = MaterialTheme.colorScheme.onSurface,
-                                                )
-                                                Spacer(modifier = Modifier.height(16.dp))
-                                                Button(onClick = {
-                                                    if (searchText.isNotEmpty()) {
-                                                        searchViewModel.searchAll(searchText)
-                                                    }
-                                                }) {
-                                                    Text(text = stringResource(Res.string.retry))
-                                                }
-                                            }
-                                        }
+                                        CollectionState(
+                                            modifier = Modifier.fillMaxSize().padding(top = searchBarHeight),
+                                            onRetry = { search(searchText.trim()) },
+                                        )
                                     }
 
                                     SearchScreenUIState.Empty -> {
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxSize()
-                                                    .padding(horizontal = 24.dp),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Column(
-                                                modifier =
-                                                    Modifier
-                                                        .fillMaxWidth()
-                                                        .clip(RoundedCornerShape(24.dp))
-                                                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                                                        .padding(32.dp),
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                            ) {
-                                                Box(
-                                                    modifier =
-                                                        Modifier
-                                                            .size(56.dp)
-                                                            .clip(CircleShape)
-                                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Icon(
-                                                        imageVector = SimpIcons.Search,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(28.dp),
-                                                    )
-                                                }
-                                                Spacer(modifier = Modifier.height(16.dp))
-                                                Text(
-                                                    text = stringResource(Res.string.no_results_found),
-                                                    style = typo().titleMedium,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    textAlign = TextAlign.Center,
-                                                    color = MaterialTheme.colorScheme.onSurface,
-                                                )
-                                            }
-                                        }
+                                        CollectionState(
+                                            modifier = Modifier.fillMaxSize().padding(top = searchBarHeight),
+                                            icon = SimpIcons.Search,
+                                        )
                                     }
                                 }
                             }
@@ -1357,19 +1154,20 @@ fun SearchScreen(
         }
         val motionScheme = MaterialTheme.motionScheme
 
-        // Reference search box geometry:
-        // Pill (28dp) when closed -> softly rounded header (20dp) when open, consistent 24dp side inset.
+        // The field opens into a rounded search panel.
         val searchBarCorner by animateDpAsState(
-            targetValue = if (isPanelOpen) 20.dp else 28.dp,
-            animationSpec = tween(durationMillis = 300, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)),
+            targetValue = if (isFocused) 18.dp else 30.dp,
+            animationSpec = motionScheme.defaultSpatialSpec(),
             label = "searchBarCorner",
         )
-        val searchBarPaddingHorizontal = if (isMobilePortrait) 24.dp else 16.dp
+        val searchBarPaddingHorizontal = 16.dp
         // M3 tonal container color transition
         val searchBarContainerColor by animateColorAsState(
             targetValue =
-                if (isPanelOpen) {
+                if (isFocused) {
                     MaterialTheme.colorScheme.surfaceContainerHighest
+                } else if (isPanelOpen) {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
                 } else if (!isContentAtTop) {
                     MaterialTheme.colorScheme.surfaceContainerHigh
                 } else {
@@ -1384,6 +1182,7 @@ fun SearchScreen(
                 Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
+                    .background(if (isContentAtTop) Color.Transparent else MaterialTheme.colorScheme.surface)
                     .onGloballyPositioned { searchBarHeightPx = it.size.height }
                     .windowInsetsPadding(WindowInsets.statusBars)
                     .padding(vertical = 10.dp),
@@ -1419,32 +1218,10 @@ fun SearchScreen(
                             query = searchText,
                             onQueryChange = { newText ->
                                 searchText = newText
+                                isSearchSubmitted = false
+                                isExpanded = true
                             },
-                            onSearch = { query ->
-                                // A pasted YouTube link is a destination, not a query. Translating it into
-                                // the app's own deep link hands it to the same intent flow that handles
-                                // shared links, so it plays or opens straight away instead of being
-                                // searched for as text. Anything else falls through to a normal search.
-                                val deepLink = query.toAppDeepLinkOrNull()
-                                if (deepLink != null) {
-                                    focusManager.clearFocus()
-                                    sharedViewModel.setIntent(GenericIntent(data = deepLink))
-                                } else if (query.isNotEmpty()) {
-                                    isSearchSubmitted = true
-                                    focusManager.clearFocus()
-                                    searchViewModel.insertSearchHistory(query)
-                                    when (searchScreenState.searchType) {
-                                        SearchType.ALL -> searchViewModel.searchAll(query)
-                                        SearchType.SONGS -> searchViewModel.searchSongs(query)
-                                        SearchType.VIDEOS -> searchViewModel.searchVideos(query)
-                                        SearchType.ALBUMS -> searchViewModel.searchAlbums(query)
-                                        SearchType.ARTISTS -> searchViewModel.searchArtists(query)
-                                        SearchType.PLAYLISTS -> searchViewModel.searchPlaylists(query)
-                                        SearchType.FEATURED_PLAYLISTS -> searchViewModel.searchFeaturedPlaylist(query)
-                                        SearchType.PODCASTS -> searchViewModel.searchPodcast(query)
-                                    }
-                                }
-                            },
+                            onSearch = ::submit,
                             expanded = false,
                             onExpandedChange = {},
                             enabled = true,
@@ -1467,74 +1244,33 @@ fun SearchScreen(
                                         text = placeholderTexts[index],
                                         style = typo().bodyLarge,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             },
                             leadingIcon = {
-                                val magAndChevClick: () -> Unit = {
-                                    if (isPanelOpen) {
-                                        isPanelOpen = false
-                                        isExpanded = false
-                                        focusManager.clearFocus()
-                                    } else {
-                                        focusRequester.requestFocus()
-                                        isPanelOpen = true
+                                IconButton(onClick = {
+                                    if (isPanelOpen) closeSearch() else edit("")
+                                }) {
+                                    Crossfade(isPanelOpen, animationSpec = motionScheme.fastEffectsSpec(), label = "Search navigation") { panelVisible ->
+                                        Icon(
+                                            imageVector = if (panelVisible) SimpIcons.ArrowBackIosNew else SimpIcons.Search,
+                                            contentDescription = stringResource(if (panelVisible) Res.string.artist_back else Res.string.search),
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(if (panelVisible) 20.dp else 24.dp),
+                                        )
                                     }
-                                }
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .size(48.dp)
-                                            .clip(CircleShape)
-                                            .clickable(onClick = magAndChevClick),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = SimpIcons.Search,
-                                        contentDescription = "Search",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier =
-                                            Modifier.graphicsLayer {
-                                                val s = panelProgress.value
-                                                alpha = if (isSearchSubmitted && isPanelOpen) 1f else (1f - s).coerceIn(0f, 1f)
-                                            },
-                                    )
-                                    Icon(
-                                        imageVector = SimpIcons.ArrowBackIosNew,
-                                        contentDescription = "Back",
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier =
-                                            Modifier.graphicsLayer {
-                                                val s = panelProgress.value
-                                                alpha = if (isSearchSubmitted && isPanelOpen) 0f else s.coerceIn(0f, 1f)
-                                            },
-                                    )
                                 }
                             },
                             trailingIcon = {
-                                AnimatedVisibility(
-                                    visible = searchText.isNotEmpty(),
-                                    enter =
-                                        fadeIn(animationSpec = motionScheme.fastEffectsSpec()) +
-                                            scaleIn(animationSpec = motionScheme.fastSpatialSpec(), initialScale = 0.7f),
-                                    exit =
-                                        fadeOut(animationSpec = motionScheme.fastEffectsSpec()) +
-                                            scaleOut(animationSpec = motionScheme.fastSpatialSpec(), targetScale = 0.7f),
-                                ) {
-                                    IconButton(
-                                        modifier = Modifier.clip(CircleShape),
-                                        onClick = {
-                                            searchText = ""
-                                            isSearchSubmitted = false
-                                            isExpanded = true
-                                            focusRequester.requestFocus()
-                                        },
-                                    ) {
-                                        Icon(
-                                            imageVector = SimpIcons.Close,
-                                            contentDescription = "Clear search",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
+                                if (searchText.isNotEmpty()) {
+                                    IconButton(onClick = { edit("") }) {
+                                        Icon(SimpIcons.Close, stringResource(Res.string.clear), tint = MaterialTheme.colorScheme.onSurface)
+                                    }
+                                } else if (!isPanelOpen && searchHistory.isNotEmpty()) {
+                                    FilledTonalIconButton(onClick = { edit("") }) {
+                                        Icon(SimpIcons.History, stringResource(Res.string.recent_queries))
                                     }
                                 }
                             },
@@ -1564,28 +1300,10 @@ fun SearchScreen(
                     windowInsets = WindowInsets(0),
                     content = {},
                 )
-                // Filter chips ride along inside the blurred block instead of sitting in the
-                // results branch. That way searchBarHeight covers them too, results scroll
-                // underneath the whole thing, and the glass has something to blur.
+                // Let people pick a category before submitting a query.
                 AnimatedVisibility(
-                    visible = searchUIType == SearchUIType.SEARCH_RESULTS,
-                    enter =
-                        fadeIn(
-                            animationSpec =
-                                tween(
-                                    durationMillis = 420,
-                                    delayMillis = 40,
-                                    easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f),
-                                ),
-                        ) +
-                            slideInHorizontally(
-                                animationSpec =
-                                    tween(
-                                        durationMillis = 420,
-                                        delayMillis = 40,
-                                        easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f),
-                                    ),
-                            ) { (it * 0.08f).toInt().coerceAtLeast(32) },
+                    visible = searchUIType != SearchUIType.EMPTY,
+                    enter = fadeIn(motionScheme.fastEffectsSpec()) + expandVertically(motionScheme.defaultSpatialSpec()),
                     exit =
                         fadeOut(animationSpec = tween(durationMillis = 160)) +
                             shrinkVertically(animationSpec = motionScheme.defaultSpatialSpec()),
@@ -1594,19 +1312,9 @@ fun SearchScreen(
                     ExpressiveSearchButtonGroup(
                         selectedType = searchScreenState.searchType,
                         onSelectType = { category ->
-                            searchViewModel.setSearchType(category)
-                            val query = searchText.trim()
-                            if (query.isNotEmpty()) {
-                                when (category) {
-                                    SearchType.ALL -> searchViewModel.searchAll(query)
-                                    SearchType.SONGS -> searchViewModel.searchSongs(query)
-                                    SearchType.VIDEOS -> searchViewModel.searchVideos(query)
-                                    SearchType.ALBUMS -> searchViewModel.searchAlbums(query)
-                                    SearchType.ARTISTS -> searchViewModel.searchArtists(query)
-                                    SearchType.PLAYLISTS -> searchViewModel.searchPlaylists(query)
-                                    SearchType.PODCASTS -> searchViewModel.searchPodcast(query)
-                                    else -> {}
-                                }
+                            if (category != searchScreenState.searchType) {
+                                searchViewModel.setSearchType(category)
+                                if (isSearchSubmitted) search(searchText.trim(), category)
                             }
                         },
                         scrollState = chipRowState,
@@ -1625,6 +1333,8 @@ fun SearchScreen(
 fun SuggestItemRow(
     searchResult: SearchResultType,
     onItemClick: (SearchResultType) -> Unit,
+    first: Boolean,
+    last: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val motionScheme = MaterialTheme.motionScheme
@@ -1719,11 +1429,8 @@ fun SuggestItemRow(
                     scaleX = scale
                     scaleY = scale
                 }
-                .clip(RoundedCornerShape(16.dp))
-                .background(
-                    if (isPressed) MaterialTheme.colorScheme.surfaceContainerHigh
-                    else MaterialTheme.colorScheme.surfaceContainerLow,
-                )
+                .clip(searchRowShape(first, last, isPressed))
+                .background(if (isPressed) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer)
                 .clickable(
                     interactionSource = interactionSource,
                     indication = ripple(),
@@ -1842,83 +1549,6 @@ fun SuggestItemRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun SuggestQueryRow(
-    suggestion: String,
-    onQueryClick: () -> Unit,
-    onInsertClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val motionScheme = MaterialTheme.motionScheme
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.98f else 1f,
-        animationSpec = motionScheme.fastSpatialSpec(),
-    )
-
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .clip(RoundedCornerShape(12.dp))
-                .background(
-                    if (isPressed) MaterialTheme.colorScheme.surfaceContainerHigh
-                    else MaterialTheme.colorScheme.surfaceContainerLowest,
-                )
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = ripple(),
-                    onClick = onQueryClick,
-                )
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = SimpIcons.Search,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Text(
-            text = suggestion,
-            style = typo().bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-
-        IconButton(
-            onClick = onInsertClick,
-            modifier = Modifier.size(36.dp),
-        ) {
-            Icon(
-                imageVector = SimpIcons.ArrowOutward,
-                contentDescription = "Insert suggestion",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -1931,6 +1561,8 @@ fun SearchResultItemRow(
     onLongClick: (() -> Unit)? = null,
     onMoreClick: (() -> Unit)? = null,
     onPlayClick: (() -> Unit)? = null,
+    first: Boolean,
+    last: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val motionScheme = MaterialTheme.motionScheme
@@ -1989,13 +1621,22 @@ fun SearchResultItemRow(
 
     val isPlayable = searchResult is SongsResult || searchResult is VideosResult
 
-    val containerColor =
+    val colors = MaterialTheme.colorScheme
+    val containerColor by animateColorAsState(
         when {
-            isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-            isPlaying -> MaterialTheme.colorScheme.surfaceContainerHighest
-            isPressed -> MaterialTheme.colorScheme.surfaceContainerHigh
-            else -> MaterialTheme.colorScheme.surfaceContainerLow
-        }
+            isSelected -> colors.primaryContainer
+            isPlaying -> colors.secondaryContainer
+            isPressed -> colors.surfaceContainerHighest
+            else -> colors.surfaceContainer
+        },
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "Search result",
+    )
+    val titleColor = when {
+        isSelected -> colors.onPrimaryContainer
+        isPlaying -> colors.onSecondaryContainer
+        else -> colors.onSurface
+    }
 
     Row(
         modifier =
@@ -2005,7 +1646,7 @@ fun SearchResultItemRow(
                     scaleX = scale
                     scaleY = scale
                 }
-                .clip(RoundedCornerShape(16.dp))
+                .clip(searchRowShape(first, last, isPressed || isSelected || isPlaying))
                 .background(containerColor)
                 .combinedClickable(
                     interactionSource = interactionSource,
@@ -2109,7 +1750,7 @@ fun SearchResultItemRow(
                 text = title,
                 style = typo().titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                color = titleColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -2138,7 +1779,7 @@ fun SearchResultItemRow(
                     Text(
                         text = subtitle,
                         style = typo().bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (isSelected || isPlaying) titleColor else colors.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -2160,7 +1801,7 @@ fun SearchResultItemRow(
                     ) {
                         Icon(
                             imageVector = SimpIcons.PlayArrow,
-                            contentDescription = "Play",
+                            contentDescription = stringResource(Res.string.player_play),
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(20.dp),
                         )
@@ -2173,7 +1814,7 @@ fun SearchResultItemRow(
                     ) {
                         Icon(
                             imageVector = SimpIcons.MoreVert,
-                            contentDescription = "More",
+                            contentDescription = stringResource(Res.string.more),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),
                         )

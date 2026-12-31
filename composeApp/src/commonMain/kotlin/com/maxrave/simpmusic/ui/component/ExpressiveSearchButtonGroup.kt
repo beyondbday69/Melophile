@@ -2,14 +2,10 @@ package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -17,7 +13,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -25,10 +20,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,8 +41,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,7 +56,6 @@ import com.maxrave.simpmusic.ui.icon.QueueMusic
 import com.maxrave.simpmusic.ui.icon.RssFeed
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.typo
-import kotlinx.coroutines.delay
 import com.maxrave.simpmusic.viewModel.SearchType
 import com.maxrave.simpmusic.viewModel.toStringRes
 import org.jetbrains.compose.resources.stringResource
@@ -115,6 +111,7 @@ fun ExpressiveSearchButtonGroup(
 
     Row(
         modifier = modifier
+            .selectableGroup()
             .then(scrollModifier)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -126,7 +123,8 @@ fun ExpressiveSearchButtonGroup(
             val isPressed by interactionSource.collectIsPressedAsState()
 
             LaunchedEffect(isPressed) {
-                currentlyPressedIndex = if (isPressed) index else -1
+                if (isPressed) currentlyPressedIndex = index
+                else if (currentlyPressedIndex == index) currentlyPressedIndex = -1
             }
 
             val isAdjacent = currentlyPressedIndex != -1 &&
@@ -185,24 +183,22 @@ fun ExpressiveSearchButtonGroup(
                 bottomEnd = endCorner,
             )
 
-            // Color only on click and revert to normal smoothly (pure fade, no ripple)
-            val clickProgress = remember { Animatable(0f) }
-            LaunchedEffect(isPressed) {
-                if (isPressed) {
-                    clickProgress.animateTo(1f, tween(durationMillis = 60, easing = LinearEasing))
-                } else {
-                    if (clickProgress.value > 0f) {
-                        delay(40)
-                    }
-                    clickProgress.animateTo(0f, tween(durationMillis = 350, easing = FastOutSlowInEasing))
-                }
-            }
-
-            val restingContainer = if (isSelected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh
-            val restingContent = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
-
-            val containerColor = lerp(restingContainer, colorScheme.tertiary, clickProgress.value)
-            val contentColor = lerp(restingContent, colorScheme.onTertiary, clickProgress.value)
+            val containerColor by animateColorAsState(
+                when {
+                    isSelected -> colorScheme.primary
+                    isPressed -> colorScheme.secondaryContainer
+                    else -> colorScheme.surfaceContainerHigh
+                },
+                label = "Search filter background",
+            )
+            val contentColor by animateColorAsState(
+                when {
+                    isSelected -> colorScheme.onPrimary
+                    isPressed -> colorScheme.onSecondaryContainer
+                    else -> colorScheme.onSurface
+                },
+                label = "Search filter text",
+            )
 
             Box(
                 modifier = Modifier
@@ -210,10 +206,12 @@ fun ExpressiveSearchButtonGroup(
                         scaleX = scale
                         scaleY = scale
                     }
-                    .height(40.dp)
+                    .heightIn(min = 48.dp)
                     .clip(buttonShape)
                     .background(containerColor)
-                    .clickable(
+                    .selectable(
+                        selected = isSelected,
+                        role = Role.Tab,
                         interactionSource = interactionSource,
                         indication = null,
                     ) {
