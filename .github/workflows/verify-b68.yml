@@ -39,10 +39,13 @@ jobs:
           tools=$(dirname "$signer")
           verify() {
             "$signer" verify --verbose --print-certs "$1" > "$1.txt"
-            grep -i '^Signer #1 certificate SHA-256 digest: b4b51fb73259f322878f462670964a1ce6d6c3a3b7fe4f6bd6599e556a252e9b$' "$1.txt"
+            grep -i 'certificate SHA-256 digest:' "$1.txt"
+            grep -i 'certificate SHA-256 digest:' "$1.txt" | awk '{ print tolower($NF) }' | sort -u > "$1.digest"
+            test "$(cat "$1.digest")" = b4b51fb73259f322878f462670964a1ce6d6c3a3b7fe4f6bd6599e556a252e9b
           }
           verify previous.apk
           "$tools/aapt" dump badging current.apk > manifest.txt
+          grep '^package:' manifest.txt
           grep "^package: name='com.maxrave.simpmusic' versionCode='59068'" manifest.txt
           "$tools/zipalign" -f -P 16 4 current.apk aligned.apk
           output=Melophile-2.2.0-b68-202612312047-full-release-arm64-v8a.apk
