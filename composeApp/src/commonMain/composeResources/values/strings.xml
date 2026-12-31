@@ -10,7 +10,6 @@
     <string name="clear_search_history">Clear search history</string>
     <string name="recent_queries">Recent searches</string>
     <string name="recent_queries_empty">Your recent searches will appear here.</string>
-    <string name="clear_recent_queries_message">Remove all recent searches from this device? Your listening history will stay the same.</string>
     <string name="edit_search_query">Edit search for %1$s</string>
     <string name="search_query_action">Search for “%1$s”</string>
     <string name="search_query_suggestions">Suggestions</string>

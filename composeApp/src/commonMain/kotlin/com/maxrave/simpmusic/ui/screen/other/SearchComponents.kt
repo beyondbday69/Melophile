@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,9 +32,6 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
-import simpmusic.composeapp.generated.resources.cancel
-import simpmusic.composeapp.generated.resources.clear
-import simpmusic.composeapp.generated.resources.clear_recent_queries_message
 import simpmusic.composeapp.generated.resources.clear_search_history
 import simpmusic.composeapp.generated.resources.edit_search_query
 import simpmusic.composeapp.generated.resources.recent_queries
@@ -44,7 +40,6 @@ import simpmusic.composeapp.generated.resources.recent_queries
 internal fun SearchSection(
     title: String,
     icon: ImageVector,
-    count: Int? = null,
     action: @Composable () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
@@ -68,49 +63,16 @@ internal fun SearchSection(
             fontWeight = FontWeight.Bold,
             color = colors.onSurface,
         )
-        if (count != null) {
-            Text(
-                count.toString(),
-                Modifier.background(colors.secondaryContainer, RoundedCornerShape(20.dp)).padding(12.dp, 5.dp),
-                color = colors.onSecondaryContainer,
-                style = typo().labelLarge,
-            )
-        }
         action()
     }
 }
 
 @Composable
-internal fun RecentSearchHeader(count: Int, onClear: () -> Unit) {
-    var confirm by rememberSaveable { mutableStateOf(false) }
-    val title = stringResource(Res.string.clear_search_history)
-    SearchSection(stringResource(Res.string.recent_queries), SimpIcons.History, count) {
-        FilledTonalIconButton(onClick = { confirm = true }) {
-            Icon(SimpIcons.Delete, title)
+internal fun RecentSearchHeader(onClear: () -> Unit) {
+    SearchSection(stringResource(Res.string.recent_queries), SimpIcons.History) {
+        FilledTonalIconButton(onClick = onClear) {
+            Icon(SimpIcons.Delete, stringResource(Res.string.clear_search_history))
         }
-    }
-    if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            icon = { Icon(SimpIcons.History, null) },
-            title = { Text(title) },
-            text = { Text(stringResource(Res.string.clear_recent_queries_message)) },
-            dismissButton = {
-                TextButton(onClick = { confirm = false }) { Text(stringResource(Res.string.cancel)) }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        confirm = false
-                        onClear()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
-                ) { Text(stringResource(Res.string.clear)) }
-            },
-        )
     }
 }
 

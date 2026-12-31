@@ -57,7 +57,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -151,7 +150,6 @@ import com.maxrave.simpmusic.ui.icon.GraphicEq
 import com.maxrave.simpmusic.ui.icon.History
 import com.maxrave.simpmusic.ui.icon.LibraryMusic
 import com.maxrave.simpmusic.ui.icon.MoreVert
-import com.maxrave.simpmusic.ui.icon.PlayArrow
 import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.TrendingUp
@@ -181,7 +179,6 @@ import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.clear
 import simpmusic.composeapp.generated.resources.in_search
 import simpmusic.composeapp.generated.resources.more
-import simpmusic.composeapp.generated.resources.player_play
 import simpmusic.composeapp.generated.resources.playlist
 import simpmusic.composeapp.generated.resources.playlists
 import simpmusic.composeapp.generated.resources.podcasts
@@ -755,7 +752,7 @@ fun SearchScreen(
                             }
                         } else {
                             item(key = "recent_header") {
-                                RecentSearchHeader(searchHistory.size, searchViewModel::deleteSearchHistory)
+                                RecentSearchHeader(onClear = searchViewModel::deleteSearchHistory)
                             }
                             itemsIndexed(searchHistory, key = { _, query -> "history_$query" }) { index, query ->
                                 SearchQueryRow(
@@ -1063,51 +1060,6 @@ fun SearchScreen(
                                                                     when (result) {
                                                                         is SongsResult -> onMoreClick(result.toTrack().toSongEntity())
                                                                         is VideosResult -> onMoreClick(result.toTrack().toSongEntity())
-                                                                        else -> {}
-                                                                    }
-                                                                },
-                                                                onPlayClick = {
-                                                                    when (result) {
-                                                                        is SongsResult -> {
-                                                                            val firstTrack = result.toTrack()
-                                                                            searchViewModel.setQueueData(
-                                                                                QueueData.Data(
-                                                                                    listTracks = arrayListOf(firstTrack),
-                                                                                    firstPlayedTrack = firstTrack,
-                                                                                    playlistId = "RDAMVM${result.videoId}",
-                                                                                    playlistName =
-                                                                                        "\"${searchText}\" ${
-                                                                                            getStringBlocking(
-                                                                                                Res.string.in_search,
-                                                                                            )
-                                                                                        }",
-                                                                                    playlistType = PlaylistType.RADIO,
-                                                                                    continuation = null,
-                                                                                ),
-                                                                            )
-                                                                            searchViewModel.loadMediaItem(firstTrack, Config.SONG_CLICK)
-                                                                        }
-
-                                                                        is VideosResult -> {
-                                                                            val firstTrack = result.toTrack()
-                                                                            searchViewModel.setQueueData(
-                                                                                QueueData.Data(
-                                                                                    listTracks = arrayListOf(firstTrack),
-                                                                                    firstPlayedTrack = firstTrack,
-                                                                                    playlistId = "RDAMVM${result.videoId}",
-                                                                                    playlistName =
-                                                                                        "\"${searchText}\" ${
-                                                                                            getStringBlocking(
-                                                                                                Res.string.in_search,
-                                                                                            )
-                                                                                        }",
-                                                                                    playlistType = PlaylistType.RADIO,
-                                                                                    continuation = null,
-                                                                                ),
-                                                                            )
-                                                                            searchViewModel.loadMediaItem(firstTrack, Config.VIDEO_CLICK)
-                                                                        }
-
                                                                         else -> {}
                                                                     }
                                                                 },
@@ -1509,23 +1461,7 @@ fun SuggestItemRow(
             }
         }
 
-        if (isPlayable) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = SimpIcons.PlayArrow,
-                    contentDescription = "Play",
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        } else {
+        if (!isPlayable) {
             Box(
                 modifier =
                     Modifier
@@ -1556,7 +1492,6 @@ fun SearchResultItemRow(
     onItemClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     onMoreClick: (() -> Unit)? = null,
-    onPlayClick: (() -> Unit)? = null,
     first: Boolean,
     last: Boolean,
     modifier: Modifier = Modifier,
@@ -1785,24 +1720,6 @@ fun SearchResultItemRow(
 
         if (!selectionMode) {
             if (isPlayable) {
-                if (onPlayClick != null) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer)
-                                .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onPlayClick),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = SimpIcons.PlayArrow,
-                            contentDescription = stringResource(Res.string.player_play),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
                 if (onMoreClick != null) {
                     IconButton(
                         onClick = onMoreClick,
