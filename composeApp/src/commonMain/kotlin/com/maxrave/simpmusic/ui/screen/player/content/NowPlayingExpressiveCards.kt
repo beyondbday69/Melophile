@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -52,12 +51,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -81,13 +82,11 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.maxrave.common.Config.MAIN_PLAYER
-import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.ui.MediaPlayerView
 import com.maxrave.simpmusic.expect.ui.MediaPlayerViewWithSubtitle
 import com.maxrave.simpmusic.expect.ui.toImageBitmap
 import com.maxrave.simpmusic.extension.parseTimestampToMilliseconds
 import com.maxrave.simpmusic.extension.smoothScrimBrush
-import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.AIBadge
 import com.maxrave.simpmusic.ui.component.DescriptionView
 import com.maxrave.simpmusic.ui.component.LyricsView
@@ -113,6 +112,7 @@ import com.maxrave.simpmusic.ui.icon.SubtitlesOff
 import com.maxrave.simpmusic.ui.icon.ThumbDown
 import com.maxrave.simpmusic.ui.icon.ThumbUp
 import com.maxrave.simpmusic.ui.icon.ThumbsUpDown
+import com.maxrave.simpmusic.ui.screen.player.PlayerMorphCurves
 import com.maxrave.simpmusic.ui.theme.blackMoreOverlay
 import com.maxrave.simpmusic.ui.theme.overlay
 import com.maxrave.simpmusic.ui.theme.trackArtist
@@ -120,6 +120,7 @@ import com.maxrave.simpmusic.ui.theme.trackTitle
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.LyricsProvider
 import com.maxrave.simpmusic.viewModel.UIEvent
+import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.artists
@@ -205,44 +206,37 @@ internal fun ExpressiveArtworkCardPage(
                         },
                 ),
     ) {
-        // ── Fullscreen canvas backdrop (current track + canvas data) — Classic verbatim ──
-        // The canvas is the bottom layer of the page: a 9:16 video keeps its full height and
-        // is center-cropped by the page clip on mobile; Desktop keeps the plain modifier.
+        // Scale to the actual pager viewport, including screens wider than a portrait clip.
         if (pageHasCanvas) {
-            Crossfade(targetState = state.screenData.canvasData?.isVideo) { isVideo ->
-                if (isVideo == true) {
-                    state.screenData.canvasData?.url?.let { url ->
-                        MediaPlayerView(
-                            url = url,
-                            modifier =
-                                Modifier
-                                    .fillMaxHeight()
-                                    .then(
-                                        if (getPlatform() == Platform.Desktop) {
-                                            Modifier
-                                        } else {
-                                            Modifier
-                                                .wrapContentWidth(unbounded = true, align = Alignment.CenterHorizontally)
-                                                .align(Alignment.Center)
-                                        },
-                                    ),
-                        )
-                    }
-                } else if (isVideo == false) {
-                    AsyncImage(
-                        model =
-                            ImageRequest
-                                .Builder(LocalPlatformContext.current)
-                                .data(state.screenData.canvasData?.url)
-                                .diskCachePolicy(CachePolicy.ENABLED)
-                                .diskCacheKey(state.screenData.canvasData?.url)
-                                
-                                .build(),
-                        contentDescription = null,
+            val canvas = requireNotNull(state.screenData.canvasData)
+            if (canvas.isVideo) {
+                // A native video surface cannot follow the opening layer's clip reliably.
+                // Mount once at rest and keep it alive if a back gesture is cancelled.
+                val progress = LocalNowPlayingMorphProgress.current
+                var mounted by remember(canvas.url, progress) { mutableStateOf(false) }
+                LaunchedEffect(canvas.url, progress) {
+                    snapshotFlow { progress.value }.first { PlayerMorphCurves.isFullRest(it) }
+                    mounted = true
+                }
+                if (mounted) {
+                    MediaPlayerView(
+                        url = canvas.url,
                         modifier = Modifier.fillMaxSize(),
+                        cropToBounds = true,
                     )
                 }
+            } else {
+                AsyncImage(
+                    model = canvas.url,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
+            Box(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().height(topAppBarHeightDp.dp + 40.dp)
+                    .background(smoothScrimBrush(Color.Black.copy(alpha = 0.58f), Color.Transparent)),
+            )
             // Bottom gradient overlay — different intensity per state (Classic verbatim):
             // - Focus: full-height heavy gradient (controls readability)
             // - Unfocus: compact dark coverage at the very bottom only, just enough for
@@ -311,7 +305,7 @@ internal fun ExpressiveArtworkCardPage(
                         .clip(ArtworkCardShape)
                         .background(colorScheme.surfaceContainer)
                         .onGloballyPositioned { coordinates ->
-                            if (isCurrentArtworkPage) {
+                            if (isCurrentArtworkPage && !pageHasCanvas) {
                                 val rect = coordinates.boundsInRoot()
                                 artworkBoundsHolder?.value = rect
                                 fullBounds?.art = rect

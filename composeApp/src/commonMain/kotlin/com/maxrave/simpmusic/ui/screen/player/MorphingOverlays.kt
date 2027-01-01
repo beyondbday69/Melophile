@@ -8,8 +8,8 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -44,10 +44,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -210,7 +210,7 @@ fun SharedPlayerMorphLayer(
             .build()
     }
 
-    val targetArtCornerPx = with(density) { 28.dp.toPx() }
+    val targetArtCornerPx = with(density) { (if (fullBounds.canvasThumbnail) 4.dp else 28.dp).toPx() }
     val ringStrokePx = with(density) { 3.dp.toPx() }
     // Match MiniPlayer's exact 44dp ring container with 3dp stroke (centerline radius = 20.5dp)
     val miniRingCenterRadiusPx = with(density) { (44.dp - 3.dp).toPx() / 2f }
@@ -411,7 +411,11 @@ fun SharedPlayerMorphLayer(
         }
 
         // 8. Shared Play/Pause Pill (sub-pixel Canvas rect + GPU-transformed Icon, zero re-measure jitter, exact 24dp -> 36dp icon)
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                alpha = if (fullBounds.controlsVisible) 1f else 1f - PlayerMorphCurves.fullControlsProgress(progress.value)
+            },
+        ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val p = progress.value
                 val q = p.coerceIn(0f, 1f)

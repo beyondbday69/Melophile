@@ -84,6 +84,7 @@ import com.maxrave.simpmusic.ui.icon.KeyboardArrowDown
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.player.FullscreenDestination
+import com.maxrave.simpmusic.ui.screen.player.content.LocalNowPlayingMorphProgress
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentActions
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentM3Expressive
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentState
@@ -95,9 +96,7 @@ import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.UIEvent
 import kotlin.math.abs
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -253,7 +252,7 @@ fun NowPlayingScreenContent(
 
     // ViewModel State
     val controllerState by sharedViewModel.controllerState.collectAsStateWithLifecycle()
-    val screenDataState by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
+    val liveScreenData by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
     val timelineStateState = sharedViewModel.timeline.collectAsStateWithLifecycle()
 
     // Audio-delay correction, read here and applied ONLY to the lyric line below. The seek bar and
@@ -416,9 +415,19 @@ fun NowPlayingScreenContent(
 
     val mainScrollState = rememberScrollState()
 
-    var showHideMiddleLayout by rememberSaveable {
-        mutableStateOf(true)
+    // Hold the destination geometry through expansion, drag, and cancelled back gestures.
+    val morphProgress = LocalNowPlayingMorphProgress.current
+    val settled by remember(morphProgress) {
+        derivedStateOf { PlayerMorphCurves.isFullRest(morphProgress.value) }
     }
+    val incomingCanvas = liveScreenData.canvasData?.takeIf {
+        it.url.isNotBlank() && !(liveScreenData.isVideo && shouldShowVideo)
+    }
+    var canvas by remember(nowPlayingVideoId) { mutableStateOf(incomingCanvas) }
+    LaunchedEffect(settled, incomingCanvas, nowPlayingVideoId) {
+        if (settled) canvas = incomingCanvas
+    }
+    val screenDataState = if (canvas == liveScreenData.canvasData) liveScreenData else liveScreenData.copy(canvasData = canvas)
 
     var showSheet by rememberSaveable {
         mutableStateOf(false)
@@ -480,10 +489,6 @@ fun NowPlayingScreenContent(
         }
     }
 
-    LaunchedEffect(nowPlayingVideoId, screenDataState.canvasData != null) {
-        showHideMiddleLayout = screenDataState.canvasData == null
-    }
-
     var draggedProgress by remember(nowPlayingVideoId) { mutableStateOf<Float?>(null) }
     val sliderValueState = remember(timelineStateState, nowPlayingVideoId) {
         derivedStateOf {
@@ -519,54 +524,16 @@ fun NowPlayingScreenContent(
         remember { mutableStateOf(Color.White) }
     }
 
-    // Show ControlLayout Or Show Artist Badge
-    var showHideControlLayout by rememberSaveable {
-        mutableStateOf(true)
-    }
-    var showHideJob by remember {
-        mutableStateOf(true)
-    }
-
-    LaunchedEffect(key1 = showHideJob) {
-        if (!showHideJob) {
+    // One cancellable timer. A new track, scrolling or a morph must never inherit a pending hide.
+    var showHideControlLayout by remember(nowPlayingVideoId, canvas) { mutableStateOf(true) }
+    val atTop by remember(mainScrollState) { derivedStateOf { mainScrollState.value == 0 } }
+    LaunchedEffect(nowPlayingVideoId, canvas, settled, atTop, showHideControlLayout) {
+        if (!atTop || canvas == null) {
+            showHideControlLayout = true
+        } else if (settled && showHideControlLayout) {
             delay(5000)
-            if (mainScrollState.value == 0) showHideControlLayout = false
-            showHideJob = true
+            showHideControlLayout = false
         }
-    }
-
-    LaunchedEffect(Unit) {
-        snapshotFlow {
-            screenDataState
-        }.distinctUntilChangedBy {
-            it.canvasData?.url
-        }.collectLatest {
-            if (it.canvasData != null && mainScrollState.value == 0) {
-                showHideJob = false
-            } else {
-                showHideJob = true
-                showHideControlLayout = true
-            }
-        }
-    }
-
-    LaunchedEffect(key1 = showHideControlLayout) {
-        if (showHideControlLayout && screenDataState.canvasData != null && mainScrollState.value == 0) {
-            showHideJob = false
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        snapshotFlow { mainScrollState.value }
-            .distinctUntilChanged()
-            .collect {
-                if (it > 0 && !showHideControlLayout && screenDataState.canvasData != null) {
-                    showHideJob = true
-                    showHideControlLayout = true
-                } else if (showHideControlLayout && it == 0 && screenDataState.canvasData != null) {
-                    showHideJob = false
-                }
-            }
     }
 
     // Index timestamps once per lyric change. Only line changes invalidate the subtitle.
@@ -609,7 +576,7 @@ fun NowPlayingScreenContent(
             sliderValueState = sliderValueState,
             currentLyricLineIndexState = currentLyricLineIndexState,
             showControlLayout = showHideControlLayout,
-            showHideMiddleLayout = showHideMiddleLayout,
+            showHideMiddleLayout = canvas == null,
             shouldShowToolbar = shouldShowToolbar,
             isInPipMode = isInPipMode,
             mainScrollState = mainScrollState,

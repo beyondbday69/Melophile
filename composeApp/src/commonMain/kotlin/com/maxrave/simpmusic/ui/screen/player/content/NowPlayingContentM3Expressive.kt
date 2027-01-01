@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -50,7 +49,9 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -77,9 +78,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.request.CachePolicy
-import coil3.request.ImageRequest
 import com.materialkolor.rememberDynamicColorScheme
 import com.maxrave.domain.mediaservice.handler.RepeatState
 import com.maxrave.simpmusic.Platform
@@ -98,6 +96,7 @@ import com.maxrave.simpmusic.ui.icon.Favorite
 import com.maxrave.simpmusic.ui.icon.FavoriteBorder
 import com.maxrave.simpmusic.ui.icon.MoreVert
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.screen.player.LocalPlayerFullBounds
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.ExpressiveFunctionButtonGroup
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.ExpressiveTransportRow
 import com.maxrave.simpmusic.ui.screen.player.content.expressive.WavySeekBar
@@ -166,6 +165,11 @@ private fun NowPlayingM3ExpressiveLayout(
     state: NowPlayingContentState,
     actions: NowPlayingContentActions,
 ) {
+    val morphBounds = LocalPlayerFullBounds.current
+    SideEffect {
+        morphBounds?.canvasThumbnail = state.screenData.canvasData != null
+        morphBounds?.controlsVisible = state.showControlLayout
+    }
     val screenInfo = getScreenSizeInfo()
     val localDensity = LocalDensity.current
     val colorScheme = MaterialTheme.colorScheme
@@ -470,7 +474,13 @@ private fun NowPlayingM3ExpressiveLayout(
                                             }
                                     },
                             ) {
-                                ExpressiveTrackInfoRow(state = state, actions = actions)
+                                CompositionLocalProvider(
+                                    LocalPlayerFullBounds provides morphBounds.takeIf { state.showControlLayout },
+                                    LocalNowPlayingTextBounds provides LocalNowPlayingTextBounds.current.takeIf { state.showControlLayout },
+                                    LocalNowPlayingArtworkBounds provides LocalNowPlayingArtworkBounds.current.takeIf { state.showControlLayout },
+                                ) {
+                                    ExpressiveTrackInfoRow(state, actions)
+                                }
                                 if (getPlatform() == Platform.Android) {
                                     ExpressivePlaybackControls(
                                         state = state,
@@ -596,7 +606,13 @@ private fun NowPlayingM3ExpressiveLayout(
                                                 }
                                             }
                                         }
-                                        ExpressiveTrackInfoRow(state = state, actions = actions)
+                                        CompositionLocalProvider(
+                                            LocalPlayerFullBounds provides morphBounds.takeIf { !state.showControlLayout },
+                                            LocalNowPlayingTextBounds provides LocalNowPlayingTextBounds.current.takeIf { !state.showControlLayout },
+                                            LocalNowPlayingArtworkBounds provides LocalNowPlayingArtworkBounds.current.takeIf { !state.showControlLayout },
+                                        ) {
+                                            ExpressiveTrackInfoRow(state, actions)
+                                        }
                                     }
                                 }
                             }
@@ -631,32 +647,6 @@ internal fun ExpressiveTrackInfoRow(
                 .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Landscape lyrics already shows the full artwork above this row.
-        AnimatedVisibility(showCanvasThumbnail && state.screenData.canvasData != null) {
-            AsyncImage(
-                model =
-                    ImageRequest
-                        .Builder(LocalPlatformContext.current)
-                        .data(state.screenData.thumbnailURL)
-                        .diskCachePolicy(CachePolicy.ENABLED)
-                        .diskCacheKey(state.screenData.thumbnailURL + "BIGGER")
-                        
-                        .build(),
-                placeholder = rememberHolderPainter(),
-                error = rememberHolderPainter(),
-                contentDescription = null,
-                contentScale = ContentScale.FillWidth,
-                modifier =
-                    Modifier
-                        .heightIn(0.dp, 55.dp)
-                        .width(55.dp)
-                        .padding(end = 10.dp)
-                        .clip(
-                            RoundedCornerShape(4.dp),
-                        ).align(Alignment.CenterVertically),
-            )
-        }
-
         val morphProgress = LocalNowPlayingMorphProgress.current
         val textBoundsHolder = LocalNowPlayingTextBounds.current
         val fullBounds = com.maxrave.simpmusic.ui.screen.player.LocalPlayerFullBounds.current
@@ -668,6 +658,25 @@ internal fun ExpressiveTrackInfoRow(
                     .dp
                     .toPx()
             }
+        }
+        val artBounds = LocalNowPlayingArtworkBounds.current
+        if (showCanvasThumbnail && state.screenData.canvasData != null) {
+            // The visible thumbnail owns the morph destination, never the hidden pager card.
+            AsyncImage(
+                model = state.screenData.thumbnailURL,
+                placeholder = rememberHolderPainter(),
+                error = rememberHolderPainter(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.padding(end = 10.dp).size(45.dp)
+                    .graphicsLayer { alpha = restingNowPlayingAlpha(morphProgress.value) }
+                    .clip(RoundedCornerShape(4.dp))
+                    .onGloballyPositioned { coordinates ->
+                        val rect = coordinates.boundsInRoot().translate(0f, -restingOffsetY())
+                        artBounds?.value = rect
+                        fullBounds?.art = rect
+                    },
+            )
         }
         Column(
             modifier =
@@ -710,7 +719,7 @@ internal fun ExpressiveTrackInfoRow(
         val likeBurst = rememberHeartBurstState()
         val heartBg = if (state.controllerState.isLiked) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh
         val heartFg = if (state.controllerState.isLiked) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
-        LaunchedEffect(heartBg, heartFg) {
+        LaunchedEffect(fullBounds, heartBg, heartFg) {
             fullBounds?.heartContainerColor = heartBg
             fullBounds?.heartTint = heartFg
         }

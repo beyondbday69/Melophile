@@ -112,6 +112,8 @@ object PlayerMorphCurves {
 @Stable
 class PlayerElementBounds {
     var card: Rect? by mutableStateOf(null)
+    var canvasThumbnail by mutableStateOf(false)
+    var controlsVisible by mutableStateOf(true)
     var art: Rect? by mutableStateOf(null)
     var title: Rect? by mutableStateOf(null)
     var artistRow: Rect? by mutableStateOf(null)
