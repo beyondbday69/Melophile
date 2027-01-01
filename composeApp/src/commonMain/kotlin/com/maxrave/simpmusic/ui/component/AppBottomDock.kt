@@ -164,10 +164,10 @@ fun AppBottomDock(
         val dockHeight = 58.dp
         val dockOuterCorner = dockHeight / 2
         val dockCutCorner = 16.dp
-        val dockVerticalPadding = 6.dp
-        val dockEndPadding = 6.dp
-        val dockItemHeight = dockHeight - dockVerticalPadding * 2
-        val dockCutInnerCorner = (dockCutCorner - dockEndPadding).coerceAtLeast(0.dp)
+        // A uniform inset keeps the selected pill concentric with both outer corners.
+        val dockInset = 6.dp
+        val dockItemHeight = dockHeight - dockInset * 2
+        val dockCutInnerCorner = (dockCutCorner - dockInset).coerceAtLeast(0.dp)
 
         val mainDockShape =
             RoundedCornerShape(
@@ -189,7 +189,7 @@ fun AppBottomDock(
                     .clip(mainDockShape),
         ) {
             Row(
-                modifier = Modifier.padding(start = 8.dp, end = dockEndPadding, top = dockVerticalPadding, bottom = dockVerticalPadding),
+                modifier = Modifier.padding(dockInset),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -244,7 +244,7 @@ fun AppBottomDock(
 
         // Dynamic corner morph on the cut face (16dp -> 24dp)
         val settingsCutCorner by animateDpAsState(
-            targetValue = if (isSettingsSelected) 24.dp else 16.dp,
+            targetValue = if (isSettingsSelected) 24.dp else dockCutCorner,
             animationSpec = motionScheme.defaultSpatialSpec(),
             label = "settingsCutCorner",
         )
@@ -273,15 +273,15 @@ fun AppBottomDock(
                 RoundedCornerShape(
                     topStart = settingsCutCorner,
                     bottomStart = settingsCutCorner,
-                    topEnd = 29.dp,
-                    bottomEnd = 29.dp,
+                    topEnd = dockOuterCorner,
+                    bottomEnd = dockOuterCorner,
                 ),
             color = settingsSurfaceColor,
             shadowElevation = 0.dp,
             tonalElevation = 0.dp,
             modifier =
                 Modifier
-                    .height(58.dp)
+                    .height(dockHeight)
                     .width(settingsWidth),
         ) {
             Box(
