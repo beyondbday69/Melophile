@@ -13,10 +13,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -31,11 +31,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.maxrave.logger.Logger
+import kotlin.math.abs
 import org.jetbrains.compose.resources.painterResource
 import simpmusic.composeapp.generated.resources.Res
-import simpmusic.composeapp.generated.resources.monochrome
-import kotlin.math.abs
+import simpmusic.composeapp.generated.resources.mono
 
 @Composable
 fun PlaylistThumbnail(
@@ -140,24 +139,13 @@ private class PlaylistThumbnailPainter(
                 size.height.toInt(),
             ),
         ))
-        Logger.d("PlaylistThumbnailPainter", "Drawing icon $title")
-        Logger.d("PlaylistThumbnailPainter", "Colors: ${colors.map { it.toArgb() }}")
-        val centerX = size.width * 0.9f
-        val centerY = size.height * 0.1f
-        val circleRadius = size.width * 0.1f / 2
-
-        drawCircle(
-            center = Offset(centerX, centerY),
-            color = Color.White,
-            radius = circleRadius
-        )
-
-        translate(
-            left = centerX - size.width * 0.15f / 2,
-            top = centerY - size.height * 0.15f / 2,
-        ) {
+        val radius = size.minDimension * 0.05f
+        val badgeCenter = Offset(size.width - 2 * radius, 2 * radius)
+        drawCircle(color = Color.White, radius = radius, center = badgeCenter)
+        val side = radius * 1.52f
+        translate(badgeCenter.x - side / 2f, badgeCenter.y - side / 2f) {
             with(iconPainter) {
-                draw(size * 0.15f, alpha = 0.2f)
+                draw(Size(side, side), colorFilter = ColorFilter.tint(colors.first()))
             }
         }
     }
@@ -213,7 +201,7 @@ fun painterPlaylistThumbnail(
                     ),
             )
         }
-    val painterRes = painterResource(Res.drawable.monochrome)
+    val painterRes = painterResource(Res.drawable.mono)
     return PlaylistThumbnailPainter(
         size = Size(
             width = with(density) { sizeDp.first.toPx() },

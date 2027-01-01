@@ -16,7 +16,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -71,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.maxrave.simpmusic.model.AppUpdateInfo
+import com.maxrave.simpmusic.ui.component.MelophileBadge
 import com.maxrave.simpmusic.ui.icon.ArrowForwardIos
 import com.maxrave.simpmusic.ui.icon.CalendarToday
 import com.maxrave.simpmusic.ui.icon.CheckCircle
@@ -87,6 +87,9 @@ import com.maxrave.simpmusic.utils.VersionManager
 import com.maxrave.simpmusic.viewModel.UpdateDownloadState
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
+import kotlin.math.PI
+import kotlin.math.absoluteValue
+import kotlin.math.sin
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -94,12 +97,8 @@ import kotlinx.datetime.format
 import kotlinx.datetime.format.MonthNames
 import kotlinx.datetime.format.char
 import kotlinx.datetime.toLocalDateTime
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.*
-import kotlin.math.PI
-import kotlin.math.absoluteValue
-import kotlin.math.sin
 
 /**
  * Modern Material 3 Expressive update dialog with an animated fluid wave progress
@@ -245,15 +244,7 @@ private fun UpdateHeaderBar(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f),
         ) {
-            // Melophile App Logo (large, full-size without background tint container)
-            Image(
-                painter = painterResource(Res.drawable.circle_app_icon),
-                contentDescription = "Melophile Logo",
-                modifier =
-                    Modifier
-                        .size(60.dp)
-                        .clip(CircleShape),
-            )
+            MelophileBadge(Modifier.size(60.dp))
 
             Spacer(modifier = Modifier.width(14.dp))
 
