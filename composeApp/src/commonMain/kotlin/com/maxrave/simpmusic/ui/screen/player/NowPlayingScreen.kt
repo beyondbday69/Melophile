@@ -597,7 +597,6 @@ fun NowPlayingScreenContent(
                 sharedViewModel.onUIEvent(UIEvent.UpdateProgress(progress))
             },
             onToggleControls = {
-                showHideJob = true
                 showHideControlLayout = !showHideControlLayout
             },
             onNavigateToArtist = {
