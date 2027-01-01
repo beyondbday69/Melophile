@@ -448,27 +448,6 @@ fun SettingScreen(
 
     var width by rememberSaveable { mutableIntStateOf(0) }
 
-    // Backup and restore
-    val formatter =
-        LocalDateTime.Format {
-            byUnicodePattern("yyyyMMddHHmmss")
-        }
-    val appName = stringResource(Res.string.app_name)
-
-    val backupLauncher =
-        fileSaverResult(
-            "${appName}_${
-                now().format(
-                    formatter,
-                )
-            }.backup",
-            "application/octet-stream",
-        ) { uri ->
-            uri?.let {
-                viewModel.backup(it.toKmpUri())
-            }
-        }
-
     val restoreLauncher =
         rememberFilePickerLauncher(
             type =
@@ -497,107 +476,10 @@ fun SettingScreen(
             }
         }
 
-    // Open equalizer
-    val resultLauncher = openEqResult(viewModel.getAudioSessionId())
-
-    val language by viewModel.language.collectAsStateWithLifecycle()
-    val location by viewModel.location.collectAsStateWithLifecycle()
-    val quality by viewModel.quality.collectAsStateWithLifecycle()
-    val downloadQuality by viewModel.downloadQuality.collectAsStateWithLifecycle()
-    val autoDownloadLikedSongs by viewModel.autoDownloadLikedSongs.collectAsStateWithLifecycle()
-    val videoDownloadQuality by viewModel.videoDownloadQuality.collectAsStateWithLifecycle()
-    val keepYoutubePlaylistOffline by viewModel.keepYouTubePlaylistOffline.collectAsStateWithLifecycle()
-    val localTrackingEnabled by viewModel.localTrackingEnabled.collectAsStateWithLifecycle(initialValue = false)
-    val combineLocalAndYouTubeLiked by viewModel.combineLocalAndYouTubeLiked.collectAsStateWithLifecycle()
-    val playVideo by remember { viewModel.playVideoInsteadOfAudio.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
-    val radioAudioOnly by remember { viewModel.radioAudioOnly.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
-    val videoQuality by viewModel.videoQuality.collectAsStateWithLifecycle()
-    val sendData by remember { viewModel.sendBackToGoogle.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
-    val normalizeVolume by remember { viewModel.normalizeVolume.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
-    val skipSilent by remember { viewModel.skipSilent.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
-    val savePlaybackState by remember { viewModel.savedPlaybackState.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
-    val killServiceOnExit by remember { viewModel.killServiceOnExit.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = true)
-    val mainLyricsProvider by viewModel.mainLyricsProvider.collectAsStateWithLifecycle()
-    val lyricsOffsetMs by viewModel.lyricsOffsetMs.collectAsStateWithLifecycle()
-    val youtubeSubtitleLanguage by viewModel.youtubeSubtitleLanguage.collectAsStateWithLifecycle()
-    val preferredAudioLanguage by viewModel.preferredAudioLanguage.collectAsStateWithLifecycle()
-    val spotifyLoggedIn by viewModel.spotifyLogIn.collectAsStateWithLifecycle()
-    val spotifyLyrics by viewModel.spotifyLyrics.collectAsStateWithLifecycle()
-    val spotifyCanvas by viewModel.spotifyCanvas.collectAsStateWithLifecycle()
-    val amAnimatedArtwork by viewModel.amAnimatedArtwork.collectAsStateWithLifecycle()
-    val enableSponsorBlock by remember { viewModel.sponsorBlockEnabled.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
-    val skipSegments by viewModel.sponsorBlockCategories.collectAsStateWithLifecycle()
-    val playerCache by viewModel.cacheSize.collectAsStateWithLifecycle()
-    val downloadedCache by viewModel.downloadedCacheSize.collectAsStateWithLifecycle()
-    val thumbnailCache by viewModel.thumbCacheSize.collectAsStateWithLifecycle()
-    val canvasCache by viewModel.canvasCacheSize.collectAsStateWithLifecycle()
-    val limitPlayerCache by viewModel.playerCacheLimit.collectAsStateWithLifecycle()
-    val fraction by viewModel.fraction.collectAsStateWithLifecycle()
-    val lastCheckUpdate by viewModel.lastCheckForUpdate.collectAsStateWithLifecycle()
-    val explicitContentEnabled by viewModel.explicitContentEnabled.collectAsStateWithLifecycle()
-    val usingProxy by viewModel.usingProxy.collectAsStateWithLifecycle()
-    val proxyType by viewModel.proxyType.collectAsStateWithLifecycle()
-    val proxyHost by viewModel.proxyHost.collectAsStateWithLifecycle()
-    val proxyPort by viewModel.proxyPort.collectAsStateWithLifecycle()
-    val proxyUsername by viewModel.proxyUsername.collectAsStateWithLifecycle()
-    val proxyPassword by viewModel.proxyPassword.collectAsStateWithLifecycle()
-    val autoCheckUpdate by viewModel.autoCheckUpdate.collectAsStateWithLifecycle()
-    val aiProvider by viewModel.aiProvider.collectAsStateWithLifecycle()
-    val isHasApiKey by viewModel.isHasApiKey.collectAsStateWithLifecycle()
-    val useAITranslation by viewModel.useAITranslation.collectAsStateWithLifecycle()
-    val translationLanguage by viewModel.translationLanguage.collectAsStateWithLifecycle()
-    val customModelId by viewModel.customModelId.collectAsStateWithLifecycle()
-    val customOpenAIBaseUrl by viewModel.customOpenAIBaseUrl.collectAsStateWithLifecycle()
-    val customOpenAIHeaders by viewModel.customOpenAIHeaders.collectAsStateWithLifecycle()
-    val helpBuildLyricsDatabase by viewModel.helpBuildLyricsDatabase.collectAsStateWithLifecycle()
-    val contributor by viewModel.contributor.collectAsStateWithLifecycle()
-    val backupDownloaded by viewModel.backupDownloaded.collectAsStateWithLifecycle()
-    val autoBackupEnabled by viewModel.autoBackupEnabled.collectAsStateWithLifecycle()
-    val autoBackupFrequency by viewModel.autoBackupFrequency.collectAsStateWithLifecycle()
-    val autoBackupMaxFiles by viewModel.autoBackupMaxFiles.collectAsStateWithLifecycle()
-    val autoBackupLastTime by viewModel.autoBackupLastTime.collectAsStateWithLifecycle()
-    val enableLiquidGlass by viewModel.enableLiquidGlass.collectAsStateWithLifecycle()
-    val themeMode by sharedViewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_DARK)
-    val themeColorSource by sharedViewModel.getThemeColorSource().collectAsStateWithLifecycle(DataStoreManager.THEME_COLOR_DEFAULT)
-    val customThemeColorHex by sharedViewModel.getCustomThemeColor().collectAsStateWithLifecycle(DataStoreManager.DEFAULT_THEME_COLOR_HEX)
-    val waveStyle by sharedViewModel.getWaveStyle().collectAsStateWithLifecycle(SharedViewModel.WAVE_STYLE_EXPRESSIVE)
-    val materialDynamicColor by sharedViewModel.getMaterialDynamicColor().collectAsStateWithLifecycle(true)
-    val romanizationStored by sharedViewModel.getRomanizationLanguages().collectAsStateWithLifecycle("")
-    val japaneseDictionaryState by viewModel.japaneseDictionaryState.collectAsStateWithLifecycle()
+    // Subscribe to each section inside its lazy item. Only the picker needs the color outside the list.
+    val customThemeColorHex by remember(sharedViewModel) { sharedViewModel.getCustomThemeColor() }
+        .collectAsStateWithLifecycle(DataStoreManager.DEFAULT_THEME_COLOR_HEX)
     var showColorPickerDialog by rememberSaveable { mutableStateOf(false) }
-    val discordLoggedIn by viewModel.discordLoggedIn.collectAsStateWithLifecycle()
-    val loggedIn by viewModel.loggedIn.collectAsStateWithLifecycle()
-    val syncFollowToYouTube by viewModel.syncFollowToYouTube.collectAsStateWithLifecycle()
-    val equalizerEnabled by viewModel.equalizerEnabled.collectAsStateWithLifecycle()
-    val equalizerType by viewModel.equalizerType.collectAsStateWithLifecycle()
-    val delayEnabled by viewModel.delayEnabled.collectAsStateWithLifecycle()
-    val reverbEnabled by viewModel.reverbEnabled.collectAsStateWithLifecycle()
-    val lastfmLoggedIn by viewModel.lastfmLoggedIn.collectAsStateWithLifecycle()
-    val lastfmUsername by viewModel.lastfmUsername.collectAsStateWithLifecycle()
-    val lastfmScrobbleEnabled by viewModel.lastfmScrobbleEnabled.collectAsStateWithLifecycle()
-    val richPresenceEnabled by viewModel.richPresenceEnabled.collectAsStateWithLifecycle()
-
-    val crossfadeEnabled by viewModel.crossfadeEnabled.collectAsStateWithLifecycle()
-    val crossfadeDuration by viewModel.crossfadeDuration.collectAsStateWithLifecycle()
-    val crossfadeDjMode by viewModel.crossfadeDjMode.collectAsStateWithLifecycle()
-    val crossfadeSkipAlbum by viewModel.crossfadeSkipAlbum.collectAsStateWithLifecycle()
-    val castState by viewModel.castState.collectAsStateWithLifecycle()
-
-    val isCheckingUpdate by sharedViewModel.isCheckingUpdate.collectAsStateWithLifecycle()
-    val lastCheckedAt =
-        remember(lastCheckUpdate) {
-            val timestamp = lastCheckUpdate?.toLongOrNull() ?: return@remember "—"
-            DateTimeFormatter
-                .ofPattern("yyyy-MM-dd HH:mm:ss")
-                .withZone(ZoneId.systemDefault())
-                .format(Instant.ofEpochMilli(timestamp))
-        }
-    val checkForUpdateSubtitle =
-        if (isCheckingUpdate) {
-            stringResource(Res.string.checking)
-        } else {
-            stringResource(Res.string.last_checked_at, lastCheckedAt)
-        }
     var showYouTubeAccountDialog by rememberSaveable {
         mutableStateOf(false)
     }
@@ -606,15 +488,6 @@ fun SettingScreen(
     }
     var showThirdPartyLibraries by rememberSaveable {
         mutableStateOf(false)
-    }
-
-    LaunchedEffect(true) {
-        viewModel.getAllGoogleAccount()
-    }
-
-    LaunchedEffect(true) {
-        viewModel.getData()
-        viewModel.getThumbCacheSize(platformContext)
     }
 
     val settingListState = rememberLazyListState()
@@ -646,10 +519,16 @@ fun SettingScreen(
         contentPadding = innerPadding,
         modifier =
             Modifier
-                .padding(horizontal = 16.dp)
-                ,
+                .padding(horizontal = 16.dp),
     ) {
         item(key = "user_interface") {
+            val enableLiquidGlass by viewModel.enableLiquidGlass.collectAsStateWithLifecycle()
+            val themeMode by remember(sharedViewModel) { sharedViewModel.getThemeMode() }.collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_DARK)
+            val themeColorSource by remember(sharedViewModel) { sharedViewModel.getThemeColorSource() }.collectAsStateWithLifecycle(DataStoreManager.THEME_COLOR_DEFAULT)
+            val waveStyle by remember(sharedViewModel) { sharedViewModel.getWaveStyle() }.collectAsStateWithLifecycle(SharedViewModel.WAVE_STYLE_EXPRESSIVE)
+            val materialDynamicColor by remember(sharedViewModel) { sharedViewModel.getMaterialDynamicColor() }.collectAsStateWithLifecycle(true)
+            val romanizationStored by remember(sharedViewModel) { sharedViewModel.getRomanizationLanguages() }.collectAsStateWithLifecycle("")
+            val japaneseDictionaryState by viewModel.japaneseDictionaryState.collectAsStateWithLifecycle()
             Column {
                 // Was its own item. Folded in so item 0 is taller than the glow — the glow's
                 // translation tracks item 0's offset exactly and parks once it scrolls past, and a
@@ -755,7 +634,7 @@ fun SettingScreen(
                         RomanizationLanguage.KYRGYZ to stringResource(Res.string.romanization_kyrgyz),
                         RomanizationLanguage.MACEDONIAN to stringResource(Res.string.romanization_macedonian),
                     )
-                val romanizationSelected = RomanizationLanguage.parse(romanizationStored)
+                val romanizationSelected = remember(romanizationStored) { RomanizationLanguage.parse(romanizationStored) }
                 SettingItem(
                     title = stringResource(Res.string.lyrics_romanization),
                     // Two different jobs for one line. Off, the row has to explain what the
@@ -868,6 +747,24 @@ fun SettingScreen(
             }
         }
         item(key = "content") {
+            LaunchedEffect(viewModel) { viewModel.loadSection(SettingsViewModel.Section.CONTENT) }
+            val language by viewModel.language.collectAsStateWithLifecycle()
+            val location by viewModel.location.collectAsStateWithLifecycle()
+            val quality by viewModel.quality.collectAsStateWithLifecycle()
+            val downloadQuality by viewModel.downloadQuality.collectAsStateWithLifecycle()
+            val autoDownloadLikedSongs by viewModel.autoDownloadLikedSongs.collectAsStateWithLifecycle()
+            val videoDownloadQuality by viewModel.videoDownloadQuality.collectAsStateWithLifecycle()
+            val keepYoutubePlaylistOffline by viewModel.keepYouTubePlaylistOffline.collectAsStateWithLifecycle()
+            val combineLocalAndYouTubeLiked by viewModel.combineLocalAndYouTubeLiked.collectAsStateWithLifecycle()
+            val playVideo by remember(viewModel) { viewModel.playVideoInsteadOfAudio.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
+            val radioAudioOnly by remember(viewModel) { viewModel.radioAudioOnly.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
+            val videoQuality by viewModel.videoQuality.collectAsStateWithLifecycle()
+            val sendData by remember(viewModel) { viewModel.sendBackToGoogle.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
+            val preferredAudioLanguage by viewModel.preferredAudioLanguage.collectAsStateWithLifecycle()
+            val explicitContentEnabled by viewModel.explicitContentEnabled.collectAsStateWithLifecycle()
+            val usingProxy by viewModel.usingProxy.collectAsStateWithLifecycle()
+            val loggedIn by viewModel.loggedIn.collectAsStateWithLifecycle()
+            val syncFollowToYouTube by viewModel.syncFollowToYouTube.collectAsStateWithLifecycle()
             Column {
                 Text(
                     text = stringResource(Res.string.content),
@@ -1129,6 +1026,13 @@ fun SettingScreen(
             }
         }
         item(key = "proxy") {
+            LaunchedEffect(viewModel) { viewModel.loadSection(SettingsViewModel.Section.CONTENT) }
+            val usingProxy by viewModel.usingProxy.collectAsStateWithLifecycle()
+            val proxyType by viewModel.proxyType.collectAsStateWithLifecycle()
+            val proxyHost by viewModel.proxyHost.collectAsStateWithLifecycle()
+            val proxyPort by viewModel.proxyPort.collectAsStateWithLifecycle()
+            val proxyUsername by viewModel.proxyUsername.collectAsStateWithLifecycle()
+            val proxyPassword by viewModel.proxyPassword.collectAsStateWithLifecycle()
             Crossfade(usingProxy) { it ->
                 if (it) {
                     Column {
@@ -1293,6 +1197,12 @@ fun SettingScreen(
         }
         if (getPlatform() == Platform.Android) {
             item(key = "audio") {
+                LaunchedEffect(viewModel) { viewModel.loadSection(SettingsViewModel.Section.AUDIO) }
+                val resultLauncher = openEqResult(viewModel.getAudioSessionId())
+                val normalizeVolume by remember(viewModel) { viewModel.normalizeVolume.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
+                val skipSilent by remember(viewModel) { viewModel.skipSilent.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
+                val equalizerType by viewModel.equalizerType.collectAsStateWithLifecycle()
+                val castState by viewModel.castState.collectAsStateWithLifecycle()
                 Column {
                     Text(
                         text = stringResource(Res.string.audio),
@@ -1359,6 +1269,13 @@ fun SettingScreen(
             }
         }
         item(key = "playback") {
+            LaunchedEffect(viewModel) { viewModel.loadSection(SettingsViewModel.Section.PLAYBACK) }
+            val savePlaybackState by remember(viewModel) { viewModel.savedPlaybackState.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
+            val killServiceOnExit by remember(viewModel) { viewModel.killServiceOnExit.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = true)
+            val equalizerEnabled by viewModel.equalizerEnabled.collectAsStateWithLifecycle()
+            val equalizerType by viewModel.equalizerType.collectAsStateWithLifecycle()
+            val delayEnabled by viewModel.delayEnabled.collectAsStateWithLifecycle()
+            val reverbEnabled by viewModel.reverbEnabled.collectAsStateWithLifecycle()
             Column {
                 Text(
                     text = stringResource(Res.string.playback),
@@ -1428,6 +1345,12 @@ fun SettingScreen(
         }
         // Crossfade Settings (all platforms)
         item(key = "crossfade_settings") {
+            LaunchedEffect(viewModel) { viewModel.loadSection(SettingsViewModel.Section.CROSSFADE_SETTINGS) }
+            val crossfadeEnabled by viewModel.crossfadeEnabled.collectAsStateWithLifecycle()
+            val crossfadeDuration by viewModel.crossfadeDuration.collectAsStateWithLifecycle()
+            val crossfadeDjMode by viewModel.crossfadeDjMode.collectAsStateWithLifecycle()
+            val crossfadeSkipAlbum by viewModel.crossfadeSkipAlbum.collectAsStateWithLifecycle()
+            val castState by viewModel.castState.collectAsStateWithLifecycle()
             Column {
                 SettingItem(
                     title = stringResource(Res.string.crossfade),
@@ -1539,6 +1462,8 @@ fun SettingScreen(
         // rows it leaves behind exist on Desktop just the same. The switch that produces the history
         // and the button that erases it belong together.
         item(key = "listening_history") {
+            LaunchedEffect(viewModel) { viewModel.loadSection(SettingsViewModel.Section.LISTENING_HISTORY) }
+            val localTrackingEnabled by viewModel.localTrackingEnabled.collectAsStateWithLifecycle(initialValue = false)
             Column {
                 Text(
                     text = stringResource(Res.string.listening_history),
@@ -1571,6 +1496,13 @@ fun SettingScreen(
             }
         }
         item(key = "lyrics") {
+            LaunchedEffect(viewModel) { viewModel.loadSection(SettingsViewModel.Section.LYRICS) }
+            val mainLyricsProvider by viewModel.mainLyricsProvider.collectAsStateWithLifecycle()
+            val lyricsOffsetMs by viewModel.lyricsOffsetMs.collectAsStateWithLifecycle()
+            val youtubeSubtitleLanguage by viewModel.youtubeSubtitleLanguage.collectAsStateWithLifecycle()
+            val translationLanguage by viewModel.translationLanguage.collectAsStateWithLifecycle()
+            val helpBuildLyricsDatabase by viewModel.helpBuildLyricsDatabase.collectAsStateWithLifecycle()
+            val contributor by viewModel.contributor.collectAsStateWithLifecycle()
             Column {
                 Text(
                     text = stringResource(Res.string.lyrics),
@@ -1777,6 +1709,14 @@ fun SettingScreen(
             }
         }
         item(key = "AI") {
+            LaunchedEffect(viewModel) { viewModel.loadSection(SettingsViewModel.Section.AI) }
+            val mainLyricsProvider by viewModel.mainLyricsProvider.collectAsStateWithLifecycle()
+            val aiProvider by viewModel.aiProvider.collectAsStateWithLifecycle()
+            val isHasApiKey by viewModel.isHasApiKey.collectAsStateWithLifecycle()
+            val useAITranslation by viewModel.useAITranslation.collectAsStateWithLifecycle()
+            val customModelId by viewModel.customModelId.collectAsStateWithLifecycle()
+            val customOpenAIBaseUrl by viewModel.customOpenAIBaseUrl.collectAsStateWithLifecycle()
+            val customOpenAIHeaders by viewModel.customOpenAIHeaders.collectAsStateWithLifecycle()
             Column {
                 Text(
                     text = stringResource(Res.string.ai),
@@ -1953,6 +1893,11 @@ fun SettingScreen(
             }
         }
         item(key = "spotify") {
+            LaunchedEffect(viewModel) { viewModel.loadSection(SettingsViewModel.Section.SPOTIFY) }
+            val spotifyLoggedIn by viewModel.spotifyLogIn.collectAsStateWithLifecycle()
+            val spotifyLyrics by viewModel.spotifyLyrics.collectAsStateWithLifecycle()
+            val spotifyCanvas by viewModel.spotifyCanvas.collectAsStateWithLifecycle()
+            val amAnimatedArtwork by viewModel.amAnimatedArtwork.collectAsStateWithLifecycle()
             Column {
                 Text(
                     text = stringResource(Res.string.spotify),
@@ -2008,6 +1953,9 @@ fun SettingScreen(
             }
         }
         item(key = "discord") {
+            LaunchedEffect(viewModel) { viewModel.loadSection(SettingsViewModel.Section.DISCORD) }
+            val discordLoggedIn by viewModel.discordLoggedIn.collectAsStateWithLifecycle()
+            val richPresenceEnabled by viewModel.richPresenceEnabled.collectAsStateWithLifecycle()
             Column {
                 Text(
                     text = stringResource(Res.string.discord_integration),
@@ -2050,6 +1998,10 @@ fun SettingScreen(
         // build whose local.properties has no key.
         if (viewModel.lastfmAvailable) {
             item(key = "lastfm") {
+                LaunchedEffect(viewModel) { viewModel.loadSection(SettingsViewModel.Section.LASTFM) }
+                val lastfmLoggedIn by viewModel.lastfmLoggedIn.collectAsStateWithLifecycle()
+                val lastfmUsername by viewModel.lastfmUsername.collectAsStateWithLifecycle()
+                val lastfmScrobbleEnabled by viewModel.lastfmScrobbleEnabled.collectAsStateWithLifecycle()
                 Column {
                     Text(
                         text = stringResource(Res.string.lastfm_integration),
@@ -2090,6 +2042,9 @@ fun SettingScreen(
             }
         }
         item(key = "sponsor_block") {
+            LaunchedEffect(viewModel) { viewModel.loadSection(SettingsViewModel.Section.SPONSOR_BLOCK) }
+            val enableSponsorBlock by remember(viewModel) { viewModel.sponsorBlockEnabled.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
+            val skipSegments by viewModel.sponsorBlockCategories.collectAsStateWithLifecycle()
             Column {
                 Text(
                     text = stringResource(Res.string.sponsorBlock),
@@ -2168,6 +2123,14 @@ fun SettingScreen(
         }
         if (getPlatform() == Platform.Android) {
             item(key = "storage") {
+                LaunchedEffect(viewModel) { viewModel.loadSection(SettingsViewModel.Section.STORAGE) }
+                LaunchedEffect(viewModel, platformContext) { viewModel.refreshStorage(platformContext) }
+                val playerCache by viewModel.cacheSize.collectAsStateWithLifecycle()
+                val downloadedCache by viewModel.downloadedCacheSize.collectAsStateWithLifecycle()
+                val thumbnailCache by viewModel.thumbCacheSize.collectAsStateWithLifecycle()
+                val canvasCache by viewModel.canvasCacheSize.collectAsStateWithLifecycle()
+                val limitPlayerCache by viewModel.playerCacheLimit.collectAsStateWithLifecycle()
+                val fraction by viewModel.fraction.collectAsStateWithLifecycle()
                 Column {
                     Text(
                         text = stringResource(Res.string.storage),
@@ -2479,6 +2442,30 @@ fun SettingScreen(
             }
         }
         item(key = "backup") {
+            LaunchedEffect(viewModel) { viewModel.loadSection(SettingsViewModel.Section.BACKUP) }
+            // Backup and restore
+            val formatter = remember { LocalDateTime.Format { byUnicodePattern("yyyyMMddHHmmss") } }
+            val appName = stringResource(Res.string.app_name)
+
+            val backupLauncher =
+                fileSaverResult(
+                    "${appName}_${
+                        now().format(
+                            formatter,
+                        )
+                    }.backup",
+                    "application/octet-stream",
+                ) { uri ->
+                    uri?.let {
+                        viewModel.backup(it.toKmpUri())
+                    }
+                }
+
+            val backupDownloaded by viewModel.backupDownloaded.collectAsStateWithLifecycle()
+            val autoBackupEnabled by viewModel.autoBackupEnabled.collectAsStateWithLifecycle()
+            val autoBackupFrequency by viewModel.autoBackupFrequency.collectAsStateWithLifecycle()
+            val autoBackupMaxFiles by viewModel.autoBackupMaxFiles.collectAsStateWithLifecycle()
+            val autoBackupLastTime by viewModel.autoBackupLastTime.collectAsStateWithLifecycle()
             Column {
                 Text(
                     text = stringResource(Res.string.backup),
@@ -2646,6 +2633,24 @@ fun SettingScreen(
             }
         }
         item(key = "about_us") {
+            LaunchedEffect(viewModel) { viewModel.loadSection(SettingsViewModel.Section.ABOUT_US) }
+            val lastCheckUpdate by viewModel.lastCheckForUpdate.collectAsStateWithLifecycle()
+            val autoCheckUpdate by viewModel.autoCheckUpdate.collectAsStateWithLifecycle()
+            val isCheckingUpdate by sharedViewModel.isCheckingUpdate.collectAsStateWithLifecycle()
+            val lastCheckedAt =
+                remember(lastCheckUpdate) {
+                    val timestamp = lastCheckUpdate?.toLongOrNull() ?: return@remember "—"
+                    DateTimeFormatter
+                        .ofPattern("yyyy-MM-dd HH:mm:ss")
+                        .withZone(ZoneId.systemDefault())
+                        .format(Instant.ofEpochMilli(timestamp))
+                }
+            val checkForUpdateSubtitle =
+                if (isCheckingUpdate) {
+                    stringResource(Res.string.checking)
+                } else {
+                    stringResource(Res.string.last_checked_at, lastCheckedAt)
+                }
             Column {
                 Text(
                     text = stringResource(Res.string.about_us),

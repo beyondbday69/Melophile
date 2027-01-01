@@ -130,6 +130,7 @@ import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.repository.LocalPlaylistRepository
+import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.FilterState
 import com.maxrave.domain.utils.connectArtists
 import com.maxrave.domain.utils.toListName
@@ -185,6 +186,8 @@ import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.UIEvent
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -542,6 +545,20 @@ fun QueueBottomSheet(
             queueData?.data?.listTracks ?: emptyList()
         }
     }
+    // Observe one bounded window, including adjacent pages for scrolling in either direction.
+    val songRepository = koinInject<SongRepository>()
+    val downloadedIds by remember(queue, songRepository, lazyListState) {
+        val tracks = queue
+        val pageSize = 64
+        snapshotFlow { lazyListState.firstVisibleItemIndex / pageSize }
+            .flatMapLatest { page ->
+                val first = ((page - 1) * pageSize).coerceIn(0, tracks.size)
+                val last = ((page + 2) * pageSize).coerceIn(first, tracks.size)
+                val ids = tracks.subList(first, last).map { it.videoId }.distinct()
+                if (ids.isEmpty()) flowOf(emptyList<String>())
+                else songRepository.getDownloadedVideoIdListFromListVideoIdAsFlow(ids)
+            }.map { it.toSet() }
+    }.collectAsStateWithLifecycle(initialValue = emptySet())
     val loadMoreState by remember {
         derivedStateOf {
             queueData?.queueState ?: QueueData.StateSource.STATE_CREATED
@@ -699,6 +716,7 @@ fun QueueBottomSheet(
                             ) {
                                 SongFullWidthItems(
                                     track = track,
+                                    downloaded = track.videoId in downloadedIds,
                                     isPlaying = playing,
                                     shouldShowDragHandle = true,
                                     modifier = Modifier.fillMaxWidth(),

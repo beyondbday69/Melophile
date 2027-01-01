@@ -33,7 +33,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -41,6 +40,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -77,7 +77,9 @@ import com.maxrave.simpmusic.ui.component.FullscreenLyricsSheet
 import com.maxrave.simpmusic.ui.component.InfoPlayerBottomSheet
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.QueueBottomSheet
+import com.maxrave.simpmusic.ui.component.TimedLineIndex
 import com.maxrave.simpmusic.ui.component.VoteLyricsDialog
+import com.maxrave.simpmusic.ui.component.activeIndexAt
 import com.maxrave.simpmusic.ui.icon.KeyboardArrowDown
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
@@ -253,11 +255,11 @@ fun NowPlayingScreenContent(
     val controllerState by sharedViewModel.controllerState.collectAsStateWithLifecycle()
     val screenDataState by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
     val timelineStateState = sharedViewModel.timeline.collectAsStateWithLifecycle()
-    val timelineState by timelineStateState
+
     // Audio-delay correction, read here and applied ONLY to the lyric line below. The seek bar and
     // the elapsed-time readout keep the raw position: they report where the player is, while a
     // lyric reports what the ear is hearing, and those two are what the offset separates.
-    val lyricsOffsetMs by sharedViewModel.getLyricsOffsetMs().collectAsStateWithLifecycle(0)
+    val lyricsOffsetMs by remember(sharedViewModel) { sharedViewModel.getLyricsOffsetMs() }.collectAsStateWithLifecycle(0)
     val likeStatus by sharedViewModel.likeStatus.collectAsStateWithLifecycle()
     val castState by sharedViewModel.castState.collectAsStateWithLifecycle()
     val shouldShowVideo by sharedViewModel.getVideo.collectAsStateWithLifecycle()
@@ -478,26 +480,19 @@ fun NowPlayingScreenContent(
         }
     }
 
-    LaunchedEffect(screenDataState) {
-        Logger.d(TAG, "ScreenDataState: $screenDataState")
+    LaunchedEffect(nowPlayingVideoId, screenDataState.canvasData != null) {
         showHideMiddleLayout = screenDataState.canvasData == null
     }
 
-    var isSliding by rememberSaveable {
-        mutableStateOf(false)
-    }
-    val sliderValueState = rememberSaveable {
-        mutableFloatStateOf(0f)
-    }
-    var sliderValue by sliderValueState
-    LaunchedEffect(key1 = timelineState, key2 = isSliding) {
-        if (!isSliding) {
-            sliderValue =
-                if (timelineState.total > 0L) {
-                    timelineState.current.toFloat() * 100 / timelineState.total.toFloat()
-                } else {
-                    0f
-                }
+    var draggedProgress by remember(nowPlayingVideoId) { mutableStateOf<Float?>(null) }
+    val sliderValueState = remember(timelineStateState, nowPlayingVideoId) {
+        derivedStateOf {
+            val timeline = timelineStateState.value
+            draggedProgress ?: if (timeline.total > 0L) {
+                timeline.current.toFloat() * 100 / timeline.total.toFloat()
+            } else {
+                0f
+            }
         }
     }
 
@@ -574,48 +569,21 @@ fun NowPlayingScreenContent(
             }
     }
 
-    val currentLyricLineIndexState = rememberSaveable {
-        mutableIntStateOf(-1)
+    // Index timestamps once per lyric change. Only line changes invalidate the subtitle.
+    val lyrics = screenDataState.lyricsData?.lyrics
+    val timedLines = remember(lyrics) {
+        if (lyrics?.syncType == null || lyrics.syncType == "UNSYNCED") {
+            emptyList()
+        } else {
+            lyrics.lines.orEmpty().mapIndexedNotNull { index, line ->
+                line.startTimeMs.toLongOrNull()?.let { TimedLineIndex(index, it) }
+            }.sortedBy { it.startTimeMs }
+        }
     }
-
-    // Canvas subtitle sync
-    LaunchedEffect(sharedViewModel.timeline, screenDataState.lyricsData?.lyrics, lyricsOffsetMs) {
-        sharedViewModel.timeline.collect { timeline ->
-            val lyrics = screenDataState.lyricsData?.lyrics
-            if (lyrics == null || lyrics.syncType == "UNSYNCED" || lyrics.syncType == null) {
-                currentLyricLineIndexState.intValue = -1
-                return@collect
-            }
-            val lines = lyrics.lines ?: return@collect
-            val translatedLines =
-                screenDataState.lyricsData
-                    ?.translatedLyrics
-                    ?.first
-                    ?.lines
-            // What the ear is hearing right now, which is what a lyric answers to. Keyed on the offset
-            // as well so dragging the setting while paused still moves the line.
-            val nowMs = timeline.current - lyricsOffsetMs
-            if (nowMs > 0L) {
-                lines.indices.forEach { i ->
-                    val startTimeMs = lines[i].startTimeMs.toLongOrNull() ?: 0L
-                    val endTimeMs =
-                        if (i < lines.size - 1) {
-                            lines[i + 1].startTimeMs.toLongOrNull() ?: 0L
-                        } else {
-                            startTimeMs + 60000
-                        }
-                    if (nowMs in startTimeMs..endTimeMs) {
-                        currentLyricLineIndexState.intValue = i
-                    }
-                }
-                if (lines.isNotEmpty() &&
-                    nowMs in 0..(lines.getOrNull(0)?.startTimeMs?.toLongOrNull() ?: 0L)
-                ) {
-                    currentLyricLineIndexState.intValue = -1
-                }
-            } else {
-                currentLyricLineIndexState.intValue = -1
-            }
+    val currentLyricLineIndexState = remember(timedLines, timelineStateState, lyricsOffsetMs) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            val nowMs = timelineStateState.value.current - lyricsOffsetMs
+            if (nowMs <= 0L) -1 else timedLines.activeIndexAt(nowMs)
         }
     }
 
@@ -654,14 +622,12 @@ fun NowPlayingScreenContent(
             onUIEvent = { sharedViewModel.onUIEvent(it) },
             onArtworkBitmap = { sharedViewModel.setBitmap(artworkVideoId, it) },
             onSliderChange = { newValue ->
-                isSliding = true
-                sliderValue = newValue
+                draggedProgress = newValue
             },
             onSliderChangeFinished = {
-                isSliding = false
-                sharedViewModel.onUIEvent(
-                    UIEvent.UpdateProgress(sliderValue),
-                )
+                val progress = sliderValueState.value
+                draggedProgress = null
+                sharedViewModel.onUIEvent(UIEvent.UpdateProgress(progress))
             },
             onToggleControls = {
                 showHideJob = true

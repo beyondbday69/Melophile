@@ -26,6 +26,7 @@ import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.canvas.CanvasResult
 import com.maxrave.domain.data.model.download.DownloadProgress
 import com.maxrave.domain.data.model.intent.GenericIntent
+import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
 import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.domain.data.player.GenericCastState
@@ -34,7 +35,6 @@ import com.maxrave.domain.extension.isSong
 import com.maxrave.domain.extension.isVideo
 import com.maxrave.domain.extension.toGenericMediaItem
 import com.maxrave.domain.manager.DataStoreManager
-import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
 import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.mediaservice.handler.ControlState
@@ -53,9 +53,6 @@ import com.maxrave.domain.repository.LyricsCanvasRepository
 import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.repository.StreamRepository
-import com.maxrave.simpmusic.BuildKonfig
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.isActive
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.toListName
 import com.maxrave.domain.utils.toLyrics
@@ -65,14 +62,20 @@ import com.maxrave.domain.utils.toSyncedLyrics
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.LogLevel
 import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.BuildKonfig
 import com.maxrave.simpmusic.Platform
+import com.maxrave.simpmusic.data.AppUpdateService
+import com.maxrave.simpmusic.expect.PlatformAppUpdater
 import com.maxrave.simpmusic.expect.getDownloadFolderPath
 import com.maxrave.simpmusic.expect.ui.toByteArray
 import com.maxrave.simpmusic.getPlatform
-import com.maxrave.simpmusic.data.AppUpdateService
 import com.maxrave.simpmusic.model.AppUpdateInfo
 import com.maxrave.simpmusic.utils.VersionManager
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
+import java.io.FileOutputStream
+import kotlin.math.abs
+import kotlin.reflect.KClass
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -95,6 +98,7 @@ import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -112,10 +116,6 @@ import simpmusic.composeapp.generated.resources.removed_from_youtube_liked
 import simpmusic.composeapp.generated.resources.shared
 import simpmusic.composeapp.generated.resources.updated
 import simpmusic.composeapp.generated.resources.vote_submitted
-import com.maxrave.simpmusic.expect.PlatformAppUpdater
-import java.io.FileOutputStream
-import kotlin.math.abs
-import kotlin.reflect.KClass
 
 sealed interface UpdateDownloadState {
     data object Idle : UpdateDownloadState
@@ -283,14 +283,12 @@ class SharedViewModel(
                     nowPlayingState
                         .filterNotNull()
                         .flatMapLatest { nowPlayingState ->
-                            timeline.map { timeLine ->
+                            timeline.distinctUntilChangedBy { it.total }.map { timeLine ->
                                 Pair(timeLine, nowPlayingState)
                             }
                         }.distinctUntilChanged { old, new ->
-                            (old.first.total.toString() + old.second.songEntity?.videoId).hashCode() ==
-                                (new.first.total.toString() + new.second.songEntity?.videoId).hashCode()
+                            old.first.total == new.first.total && old.second.songEntity?.videoId == new.second.songEntity?.videoId
                         }.collectLatest {
-                            log("Timeline job ${(it.first.total.toString() + it.second.songEntity?.videoId).hashCode()}")
                             val nowPlaying = it.second
                             val timeline = it.first
                             if (timeline.total > 0 && nowPlaying.songEntity != null) {
@@ -1924,8 +1922,11 @@ class SharedViewModel(
         }
     }
 
-    fun getWaveStyle(): Flow<String> =
-        dataStoreManager.getString("wave_style").map { it?.ifBlank { WAVE_STYLE_EXPRESSIVE } ?: WAVE_STYLE_EXPRESSIVE }
+    private val waveStyleFlow by lazy {
+        dataStoreManager.getString("wave_style").map { it?.ifBlank { WAVE_STYLE_EXPRESSIVE } ?: WAVE_STYLE_EXPRESSIVE }.distinctUntilChanged()
+    }
+
+    fun getWaveStyle(): Flow<String> = waveStyleFlow
 
     fun setWaveStyle(style: String) {
         viewModelScope.launch {
@@ -1933,8 +1934,11 @@ class SharedViewModel(
         }
     }
 
-    fun getMaterialDynamicColor(): Flow<Boolean> =
-        dataStoreManager.getString("material_dynamic_color").map { it != FALSE }
+    private val materialDynamicColorFlow by lazy {
+        dataStoreManager.getString("material_dynamic_color").map { it != FALSE }.distinctUntilChanged()
+    }
+
+    fun getMaterialDynamicColor(): Flow<Boolean> = materialDynamicColorFlow
 
     fun setMaterialDynamicColor(enabled: Boolean) {
         viewModelScope.launch {

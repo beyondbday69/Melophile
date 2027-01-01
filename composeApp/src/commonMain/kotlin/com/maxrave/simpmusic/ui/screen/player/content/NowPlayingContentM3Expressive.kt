@@ -51,12 +51,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -73,6 +75,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
@@ -85,10 +88,10 @@ import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.isElementVisible
 import com.maxrave.simpmusic.extension.smoothScrimBrush
 import com.maxrave.simpmusic.getPlatform
+import com.maxrave.simpmusic.ui.component.expressive.rememberGoogleSansFlexDisplayFamily
 import com.maxrave.simpmusic.ui.component.heartBurst
 import com.maxrave.simpmusic.ui.component.rememberHeartBurstState
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
-import com.maxrave.simpmusic.ui.component.expressive.rememberGoogleSansFlexDisplayFamily
 import com.maxrave.simpmusic.ui.icon.AddCircleOutline
 import com.maxrave.simpmusic.ui.icon.CheckCircle
 import com.maxrave.simpmusic.ui.icon.Favorite
@@ -105,13 +108,12 @@ import com.maxrave.simpmusic.ui.theme.artworkPaletteStyle
 import com.maxrave.simpmusic.ui.theme.trackArtist
 import com.maxrave.simpmusic.ui.theme.trackTitle
 import com.maxrave.simpmusic.ui.theme.typo
-import com.maxrave.simpmusic.viewModel.UIEvent
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maxrave.simpmusic.viewModel.SharedViewModel
-import org.koin.compose.koinInject
+import com.maxrave.simpmusic.viewModel.UIEvent
 import kotlin.math.roundToLong
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.crossfading
 import simpmusic.composeapp.generated.resources.now_playing_upper
@@ -761,6 +763,15 @@ internal fun ColumnScope.ExpressivePlaybackControls(
     sliderModifier: Modifier = Modifier,
     showShuffleAndRepeat: Boolean = false,
 ) {
+    val total by remember(state) { derivedStateOf(structuralEqualityPolicy()) { state.timelineState.total } }
+    val isCrossfading by remember(state) { derivedStateOf(structuralEqualityPolicy()) { state.timelineState.isCrossfading } }
+    val loading by remember(state) { derivedStateOf(structuralEqualityPolicy()) { state.timelineState.loading } }
+    val elapsed by remember(state) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            val ms = (state.timelineState.total * (state.sliderValue / 100f)).roundToLong()
+            if (ms < 0L) -1L else ms / 1000L * 1000L
+        }
+    }
     val colorScheme = MaterialTheme.colorScheme
     val sharedViewModel = koinInject<SharedViewModel>()
     val waveStyle by sharedViewModel.getWaveStyle().collectAsStateWithLifecycle(SharedViewModel.WAVE_STYLE_EXPRESSIVE)
@@ -782,7 +793,7 @@ internal fun ColumnScope.ExpressivePlaybackControls(
             // crossfading (state.sliderTrackColor); tonal primary
             // otherwise.
             activeColor =
-                if (state.timelineState.isCrossfading) {
+                if (isCrossfading) {
                     state.sliderTrackColor
                 } else {
                     colorScheme.primary
@@ -808,7 +819,7 @@ internal fun ColumnScope.ExpressivePlaybackControls(
             .padding(horizontal = 20.dp),
     ) {
         Text(
-            text = formatDuration((state.timelineState.total * (state.sliderValue / 100f)).roundToLong()),
+            text = formatDuration(elapsed),
             style =
                 typo().labelMedium.copy(
                     fontSize = 12.sp,
@@ -818,26 +829,22 @@ internal fun ColumnScope.ExpressivePlaybackControls(
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Left,
         )
-        // Sweep head for the "Crossfading" shimmer, 0..1. Runs
-        // unconditionally: behind the crossfade check it would
-        // restart from zero each time the label appears (same
-        // rationale as the desktop MiniPlayer's crossfadeSweep).
-        val sweepTransition = rememberInfiniteTransition(label = "m3eCrossfadeSweep")
-        val crossfadeSweep by sweepTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec =
-                infiniteRepeatable(
-                    animation = tween(3200, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart,
-                ),
-            label = "m3eSweepHead",
-        )
         AnimatedVisibility(
             enter = fadeIn(),
             exit = fadeOut(),
-            visible = state.timelineState.isCrossfading,
+            visible = isCrossfading,
         ) {
+            val sweepTransition = rememberInfiniteTransition(label = "m3eCrossfadeSweep")
+            val crossfadeSweep by sweepTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec =
+                    infiniteRepeatable(
+                        animation = tween(3200, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart,
+                    ),
+                label = "m3eSweepHead",
+            )
             // Same effect as the desktop MiniPlayer label: a
             // highlight sweeping through the glyphs via a text
             // brush — no overlay, no clipping.
@@ -864,7 +871,7 @@ internal fun ColumnScope.ExpressivePlaybackControls(
             )
         }
         Text(
-            text = formatDuration(state.timelineState.total),
+            text = formatDuration(total),
             style =
                 typo().labelMedium.copy(
                     fontSize = 12.sp,
@@ -883,7 +890,7 @@ internal fun ColumnScope.ExpressivePlaybackControls(
     )
     ExpressiveTransportRow(
         controllerState = state.controllerState,
-        loading = state.timelineState.loading,
+        loading = loading,
         onUIEvent = actions.onUIEvent,
         modifier = Modifier.padding(horizontal = 20.dp),
         showShuffleAndRepeat = showShuffleAndRepeat,

@@ -158,9 +158,7 @@ fun DelaySection(viewModel: SettingsViewModel = koinViewModel()) {
     val feedback by viewModel.delayFeedback.collectAsStateWithLifecycle()
     val mix by viewModel.delayMix.collectAsStateWithLifecycle()
 
-    // Starts the collectors on THIS view model instance, the same way the equalizer block does.
-    // SettingsViewModel.getData() has normally already run by the time this is on screen; the
-    // effect stays so the block keeps working if it is ever hosted somewhere else.
+    // The getter is idempotent so the section can also be hosted independently.
     LaunchedEffect(Unit) { viewModel.getAudioEffects() }
 
     val activePreset = remember(timeMs, feedback, mix) { delayPresetFor(timeMs, feedback, mix) }

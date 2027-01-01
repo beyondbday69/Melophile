@@ -88,7 +88,8 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.LocalForceDarkText
 import com.maxrave.simpmusic.ui.theme.typo
 import kotlin.math.roundToInt
-import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -127,18 +128,25 @@ fun SongFullWidthItems(
     modifier: Modifier,
     rightView: @Composable (() -> Unit)? = null,
     forceDark: Boolean = LocalForceDarkText.current,
+    downloaded: Boolean? = null,
 ) {
     val contentColor = MaterialTheme.colorScheme.onSurface
     val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
     val maxOffset = 360f
     val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val songRepository: SongRepository = koinInject<SongRepository>()
-    val downloadState by songRepository
-        .getSongAsFlow(songEntity?.videoId ?: track?.videoId ?: "")
-        .mapNotNull { it?.downloadState }
-        .collectAsStateWithLifecycle(initialValue = DownloadState.STATE_NOT_DOWNLOADED)
     val itemVideoId = track?.videoId ?: songEntity?.videoId ?: ""
+    val isDownloaded = downloaded ?: if (itemVideoId.isBlank()) {
+        false
+    } else {
+        val repository = koinInject<SongRepository>()
+        val status by remember(repository, itemVideoId) {
+            repository.getSongAsFlow(itemVideoId)
+                .map { it?.downloadState == DownloadState.STATE_DOWNLOADED }
+                .distinctUntilChanged()
+        }.collectAsStateWithLifecycle(initialValue = songEntity?.downloadState == DownloadState.STATE_DOWNLOADED)
+        status
+    }
     val offsetX = remember(itemVideoId, selectionMode, isPlaying, onAddToQueue != null) { Animatable(initialValue = 0f) }
     var heightDp by remember { mutableStateOf(0.dp) }
 
@@ -272,14 +280,7 @@ fun SongFullWidthItems(
                         } else if (index == null) {
                             val thumb = track?.thumbnails?.lastOrNull()?.url ?: songEntity?.thumbnails
                             AsyncImage(
-                                model =
-                                    ImageRequest
-                                        .Builder(LocalPlatformContext.current)
-                                        .data(thumb)
-                                        .diskCachePolicy(CachePolicy.ENABLED)
-                                        .diskCacheKey(thumb)
-                                        
-                                        .build(),
+                                model = rememberRowArtwork(thumb),
                                 placeholder = rememberHolderPainter(),
                                 error = rememberHolderPainter(),
                                 contentDescription = null,
@@ -322,12 +323,7 @@ fun SongFullWidthItems(
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AnimatedVisibility(
-                            visible =
-                                if (songEntity != null || track != null) {
-                                    downloadState == DownloadState.STATE_DOWNLOADED
-                                } else {
-                                    false
-                                },
+                            visible = isDownloaded,
                         ) {
                             Row {
                                 Icon(
@@ -432,14 +428,7 @@ fun SuggestItems(
                     } else {
                         val thumb = track.thumbnails?.lastOrNull()?.url
                         AsyncImage(
-                            model =
-                                ImageRequest
-                                    .Builder(LocalPlatformContext.current)
-                                    .data(thumb)
-                                    .diskCachePolicy(CachePolicy.ENABLED)
-                                    .diskCacheKey(thumb)
-                                    
-                                    .build(),
+                            model = rememberRowArtwork(thumb),
                             placeholder = rememberHolderPainter(),
                             error = rememberHolderPainter(),
                             contentDescription = null,
@@ -587,14 +576,7 @@ fun PlaylistFullWidthItems(
             Spacer(modifier = Modifier.width(8.dp))
             Box(modifier = Modifier.size(48.dp)) {
                 AsyncImage(
-                    model =
-                        ImageRequest
-                            .Builder(LocalPlatformContext.current)
-                            .data(thumb)
-                            .diskCachePolicy(CachePolicy.ENABLED)
-                            .diskCacheKey(thumb)
-                            
-                            .build(),
+                    model = rememberRowArtwork(thumb),
                     placeholder = rememberHolderPainter(),
                     error = rememberHolderPainter(),
                     contentDescription = null,
@@ -709,14 +691,7 @@ fun ArtistFullWidthItems(
             Spacer(modifier = Modifier.width(8.dp))
             Box(modifier = Modifier.size(48.dp)) {
                 AsyncImage(
-                    model =
-                        ImageRequest
-                            .Builder(LocalPlatformContext.current)
-                            .data(thumbnails)
-                            .diskCachePolicy(CachePolicy.ENABLED)
-                            .diskCacheKey(thumbnails)
-                            
-                            .build(),
+                    model = rememberRowArtwork(thumbnails),
                     placeholder = rememberHolderPainter(),
                     error = rememberHolderPainter(),
                     contentDescription = null,
@@ -767,5 +742,16 @@ fun ArtistFullWidthItems(
                 rightView()
             }
         }
+    }
+}
+@Composable
+private fun rememberRowArtwork(url: String?): ImageRequest {
+    val context = LocalPlatformContext.current
+    return remember(context, url) {
+        ImageRequest.Builder(context)
+            .data(url)
+            .diskCachePolicy(CachePolicy.ENABLED)
+            .diskCacheKey(url)
+            .build()
     }
 }

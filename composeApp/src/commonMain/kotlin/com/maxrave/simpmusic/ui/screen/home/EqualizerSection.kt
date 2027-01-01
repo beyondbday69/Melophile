@@ -90,9 +90,7 @@ fun EqualizerSection(viewModel: SettingsViewModel = koinViewModel()) {
     val curveColor = MaterialTheme.colorScheme.primary
     val gridColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
 
-    // Starts the collectors on THIS view model instance. They are normally kicked off from
-    // SettingsViewModel.getData(); embedded here that call has already happened, but the effect
-    // stays so the block keeps working if it is ever hosted somewhere else.
+    // The getter is idempotent so the section can also be hosted independently.
     LaunchedEffect(Unit) { viewModel.getEqualizer() }
 
     // The preamp under the finger, or null while the slider is at rest. Nothing is stored until the
