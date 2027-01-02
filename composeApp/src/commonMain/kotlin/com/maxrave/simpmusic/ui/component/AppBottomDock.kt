@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -61,6 +63,7 @@ import com.maxrave.simpmusic.ui.navigation.destination.search.SearchDestination
 import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.*
+import kotlin.math.roundToInt
 import kotlin.reflect.KClass
 
 /**
@@ -103,24 +106,34 @@ fun AppBottomDock(
         )
     }
 
+    // Resolve direction using the visible order. Settings sits beyond the last tab.
+    var travel by rememberSaveable { mutableIntStateOf(1) }
+    fun selectOrdinal(ordinal: Int) {
+        if (ordinal == selectedOrdinal) return
+        fun position(value: Int) = bottomNavScreens.indexOfFirst { it.ordinal == value }
+            .let { if (it < 0) bottomNavScreens.size else it }
+        travel = position(ordinal).compareTo(position(selectedOrdinal))
+        selectedOrdinal = ordinal
+    }
+
     // Keep optimistic state synchronized when destination changes from gestures or deep links
-    LaunchedEffect(currentDestination) {
+    LaunchedEffect(currentDestination, bottomNavScreens) {
         val matching = bottomNavScreens.firstOrNull { screen ->
             currentDestination?.hierarchy?.any { it.hasRoute(screen.destination::class) } == true
         }
         if (matching != null) {
             if (selectedOrdinal != matching.ordinal) {
-                selectedOrdinal = matching.ordinal
+                selectOrdinal(matching.ordinal)
             }
         } else if (currentDestination?.hierarchy?.any { it.hasRoute(SettingsDestination::class) } == true) {
             if (selectedOrdinal != -1) {
-                selectedOrdinal = -1
+                selectOrdinal(-1)
             }
         }
     }
 
     val selectTab: (BottomNavScreen) -> Unit =
-        remember(currentDestination, reloadDestinationIfNeeded, navController, onItemClick) {
+        remember(currentDestination, bottomNavScreens, reloadDestinationIfNeeded, navController, onItemClick) {
             { screen ->
                 onItemClick()
                 val isScreenSelected =
@@ -131,7 +144,7 @@ fun AppBottomDock(
                     reloadDestinationIfNeeded(screen.destination::class)
                 } else {
                     // Immediate 0ms visual feedback on tap
-                    selectedOrdinal = screen.ordinal
+                    selectOrdinal(screen.ordinal)
                     navController.navigate(screen.destination) {
                         popUpTo(navController.graph.findStartDestination().id) {
                             saveState = true
@@ -188,23 +201,66 @@ fun AppBottomDock(
                     .height(dockHeight)
                     .clip(mainDockShape),
         ) {
-            Row(
-                modifier = Modifier.padding(dockInset),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                bottomNavScreens.forEachIndexed { index, screen ->
-                    val selected = selectedOrdinal == screen.ordinal
-                    AppBottomDockItem(
-                        screen = screen,
-                        selected = selected,
-                        isLast = index == bottomNavScreens.lastIndex,
-                        itemHeight = dockItemHeight,
-                        cutInnerCorner = dockCutInnerCorner,
-                        selectedWidth = selectedItemWidth,
-                        labelStyle = labelStyle,
-                        onSelect = selectTab,
+            val compactWidth = 44.dp
+            val tabGap = 4.dp
+            val selectedIndex = bottomNavScreens.indexOfFirst { it.ordinal == selectedOrdinal }
+            val active = selectedIndex >= 0
+            val targetIndex = if (active) selectedIndex else bottomNavScreens.lastIndex
+            // Every tab before the destination is compact at rest. A single moving
+            // layer follows that slot even when a tap interrupts the previous spring.
+            val indicatorPosition = animateFloatAsState(
+                targetValue = targetIndex.toFloat(),
+                animationSpec = motionScheme.defaultSpatialSpec(),
+                label = "dockIndicatorX",
+            )
+            val indicatorAlpha = animateFloatAsState(
+                targetValue = if (active) 1f else 0f,
+                animationSpec = motionScheme.fastEffectsSpec(),
+                label = "dockIndicatorAlpha",
+            )
+            val endRadius by animateDpAsState(
+                targetValue = if (targetIndex == bottomNavScreens.lastIndex) dockCutInnerCorner else dockItemHeight / 2,
+                animationSpec = motionScheme.defaultSpatialSpec(),
+                label = "dockIndicatorEndRadius",
+            )
+            val pillRadius = dockItemHeight / 2
+            val indicatorColor = MaterialTheme.colorScheme.primaryContainer
+            Box(Modifier.padding(dockInset)) {
+                // Match the row without contributing to its measurement. Logical offsets
+                // mirror in RTL and the inner clip preserves the 6dp inset on overshoot.
+                Box(
+                    Modifier.matchParentSize()
+                        .clip(RoundedCornerShape(pillRadius, dockCutInnerCorner, dockCutInnerCorner, pillRadius)),
+                ) {
+                    val end = endRadius.coerceIn(dockCutInnerCorner, pillRadius)
+                    Box(
+                        Modifier.offset {
+                            val step = compactWidth.roundToPx() + tabGap.roundToPx()
+                            IntOffset((indicatorPosition.value * step).roundToInt(), 0)
+                        }
+                            .width(selectedItemWidth)
+                            .fillMaxHeight()
+                            .graphicsLayer { alpha = indicatorAlpha.value }
+                            .background(indicatorColor, RoundedCornerShape(pillRadius, end, end, pillRadius)),
                     )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(tabGap),
+                ) {
+                    bottomNavScreens.forEach { screen ->
+                        val selected = selectedOrdinal == screen.ordinal
+                        AppBottomDockItem(
+                            screen = screen,
+                            selected = selected,
+                            movingToStart = travel < 0,
+                            compactWidth = compactWidth,
+                            itemHeight = dockItemHeight,
+                            selectedWidth = selectedItemWidth,
+                            labelStyle = labelStyle,
+                            onSelect = selectTab,
+                        )
+                    }
                 }
             }
         }
@@ -300,7 +356,7 @@ fun AppBottomDock(
                             if (isSettingsSelected) {
                                 reloadDestinationIfNeeded(SettingsDestination::class)
                             } else {
-                                selectedOrdinal = -1
+                                selectOrdinal(-1)
                                 navController.navigate(SettingsDestination) {
                                     popUpTo(navController.graph.findStartDestination().id) {
                                         saveState = true
@@ -335,9 +391,9 @@ fun AppBottomDock(
 private fun AppBottomDockItem(
     screen: BottomNavScreen,
     selected: Boolean,
-    isLast: Boolean,
+    movingToStart: Boolean,
+    compactWidth: Dp,
     itemHeight: Dp,
-    cutInnerCorner: Dp,
     selectedWidth: Dp,
     labelStyle: androidx.compose.ui.text.TextStyle,
     onSelect: (BottomNavScreen) -> Unit,
@@ -362,48 +418,21 @@ private fun AppBottomDockItem(
         label = "dockContentColor",
     )
 
-    val pillColor = MaterialTheme.colorScheme.primaryContainer
-    val pillBackgroundColor by animateColorAsState(
-        targetValue =
-            if (selected) {
-                pillColor
-            } else {
-                androidx.compose.ui.graphics.Color.Transparent
-            },
-        animationSpec = motionScheme.fastEffectsSpec(),
-        label = "dockPillBackgroundColor",
-    )
-
     // Coordinated item width animation: as one collapses from selectedWidth to 44dp,
     // the other expands from 44dp to selectedWidth with the exact same spec, ensuring
     // their sum is constant and eliminating 1px resize jitter completely.
     val itemWidth by animateDpAsState(
-        targetValue = if (selected) selectedWidth else 44.dp,
+        targetValue = if (selected) selectedWidth else compactWidth,
         animationSpec = motionScheme.defaultSpatialSpec(),
         label = "dockItemWidth",
     )
-
-    val pillRadius = itemHeight / 2
-    val endCornerRadius by animateDpAsState(
-        targetValue = if (isLast && selected) cutInnerCorner else pillRadius,
-        animationSpec = motionScheme.defaultSpatialSpec(),
-        label = "dockEndCornerRadius",
-    )
-    val pillShape =
-        RoundedCornerShape(
-            topStart = pillRadius,
-            bottomStart = pillRadius,
-            topEnd = endCornerRadius.coerceAtLeast(0.dp),
-            bottomEnd = endCornerRadius.coerceAtLeast(0.dp),
-        )
 
     Box(
         modifier =
             Modifier
                 .height(itemHeight)
                 .width(itemWidth)
-                .clip(pillShape)
-                .background(pillBackgroundColor)
+                .clip(RoundedCornerShape(itemHeight / 2))
                 .graphicsLayer {
                     scaleX = pressScale
                     scaleY = pressScale
@@ -438,7 +467,7 @@ private fun AppBottomDockItem(
                     ) +
                         expandHorizontally(
                             animationSpec = motionScheme.defaultSpatialSpec(),
-                            expandFrom = Alignment.Start,
+                            expandFrom = if (movingToStart) Alignment.End else Alignment.Start,
                             clip = false,
                         ),
                 exit =
@@ -451,7 +480,7 @@ private fun AppBottomDockItem(
                     ) +
                         shrinkHorizontally(
                             animationSpec = motionScheme.defaultSpatialSpec(),
-                            shrinkTowards = Alignment.Start,
+                            shrinkTowards = if (movingToStart) Alignment.Start else Alignment.End,
                             clip = false,
                         ),
             ) {
