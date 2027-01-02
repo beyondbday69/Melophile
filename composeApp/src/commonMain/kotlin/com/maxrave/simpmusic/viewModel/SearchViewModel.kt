@@ -338,36 +338,38 @@ class SearchViewModel(
         // Typing "abcdef" used to start six requests and let whichever finished last win. Cancel the
         // previous one, wait for a short pause, then fetch only the query the user stopped on.
         suggestQueryJob?.cancel()
-        _searchScreenState.update { it.copy(suggestQueries = emptyList(), suggestYTItems = emptyList()) }
-        if (query.isBlank()) return
+        fun clearSuggestions() {
+            _searchScreenState.update { it.copy(suggestQueries = emptyList(), suggestYTItems = emptyList()) }
+        }
+        if (query.isBlank()) return clearSuggestions()
+        // Keep the last list visible through the debounce instead of blinking on each key.
         suggestQueryJob =
             viewModelScope.launch {
                 delay(250)
                 searchRepository.getSuggestQuery(query).collect { values ->
                     when (values) {
                         is Resource.Success -> {
-                            values.data?.let { suggestData ->
-                                _searchScreenState.update { state ->
-                                    state.copy(
-                                        suggestQueries = suggestData.queries.distinct(),
-                                        suggestYTItems =
-                                            suggestData.recommendedItems.distinctBy {
-                                                when (it) {
-                                                    is SongsResult -> "song_${it.videoId}"
-                                                    is VideosResult -> "video_${it.videoId}"
-                                                    is ArtistsResult -> "artist_${it.browseId}"
-                                                    is AlbumsResult -> "album_${it.browseId}"
-                                                    is PlaylistsResult -> "playlist_${it.browseId}"
-                                                    else -> it
-                                                }
-                                            },
-                                    )
-                                }
+                            val suggestData = values.data ?: return@collect clearSuggestions()
+                            _searchScreenState.update { state ->
+                                state.copy(
+                                    suggestQueries = suggestData.queries.distinct(),
+                                    suggestYTItems =
+                                        suggestData.recommendedItems.distinctBy {
+                                            when (it) {
+                                                is SongsResult -> "song_${it.videoId}"
+                                                is VideosResult -> "video_${it.videoId}"
+                                                is ArtistsResult -> "artist_${it.browseId}"
+                                                is AlbumsResult -> "album_${it.browseId}"
+                                                is PlaylistsResult -> "playlist_${it.browseId}"
+                                                else -> it
+                                            }
+                                        },
+                                )
                             }
                         }
 
                         is Resource.Error -> {
-                            // Không cần xử lý lỗi đặc biệt cho gợi ý
+                            clearSuggestions()
                             log("Error fetching suggest queries: ${values.message}", LogLevel.ERROR)
                         }
                     }

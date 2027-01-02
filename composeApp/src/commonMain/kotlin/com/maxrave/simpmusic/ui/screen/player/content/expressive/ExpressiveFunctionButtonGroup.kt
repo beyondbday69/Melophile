@@ -36,8 +36,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -77,6 +79,7 @@ fun ExpressiveFunctionButtonGroup(
 ) {
     val cast = isPlatformCastAvailable()
     val repeat = state.controllerState.repeatState
+    val haptics = LocalHapticFeedback.current
     val shuffle = state.controllerState.isShuffle
     val repeatLabel = stringResource(
         when (repeat) {
@@ -107,7 +110,10 @@ fun ExpressiveFunctionButtonGroup(
             }
             FunctionSlot(
                 travel, stringResource(Res.string.shuffle), active = shuffle,
-                onClick = { actions.onUIEvent(UIEvent.Shuffle) },
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    actions.onUIEvent(UIEvent.Shuffle)
+                },
             ) { color ->
                 ToggleGlyph(shuffle, -14f) {
                     Icon(SimpIcons.Shuffle, null, Modifier.size(22.dp), tint = color)
@@ -115,7 +121,10 @@ fun ExpressiveFunctionButtonGroup(
             }
             FunctionSlot(
                 travel, repeatLabel, active = repeat !is RepeatState.None,
-                onClick = { actions.onUIEvent(UIEvent.Repeat) },
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    actions.onUIEvent(UIEvent.Repeat)
+                },
             ) { color ->
                 ToggleGlyph(repeat, 26f) {
                     Crossfade(repeat is RepeatState.One, animationSpec = tween(150), label = "Repeat mode") { one ->

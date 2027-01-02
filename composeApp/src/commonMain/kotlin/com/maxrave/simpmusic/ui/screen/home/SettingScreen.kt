@@ -554,6 +554,13 @@ fun SettingScreen(
                     onClick = { showLoginSyncDialog = true },
                 )
                 Spacer(Modifier.height(8.dp))
+                val dialogTheme = stringResource(Res.string.theme)
+                val dialogChange = stringResource(Res.string.change)
+                val dialogCancel = stringResource(Res.string.cancel)
+                val dialogWaveStyle = stringResource(Res.string.wave_style)
+                val dialogLyricsRomanization = stringResource(Res.string.lyrics_romanization)
+                val dialogSave = stringResource(Res.string.save)
+                val dialogThemeColor = stringResource(Res.string.theme_color)
                 Text(text = stringResource(Res.string.user_interface), style = typo().titleMedium, color = MaterialTheme.colorScheme.primary)
                 val themeModeLabels =
                     listOf(
@@ -562,24 +569,24 @@ fun SettingScreen(
                         DataStoreManager.THEME_MODE_LIGHT to stringResource(Res.string.theme_mode_light),
                     )
                 SettingItem(
-                    title = stringResource(Res.string.theme),
+                    title = dialogTheme,
                     subtitle = themeModeLabels.firstOrNull { it.first == themeMode }?.second ?: "",
                     onClick = {
                         viewModel.setAlertData(
                             SettingAlertState(
-                                title = runBlocking { getString(Res.string.theme) },
+                                title = dialogTheme,
                                 selectOne =
                                     SettingAlertState.SelectData(
                                         listSelect = themeModeLabels.map { (it.first == themeMode) to it.second },
                                     ),
                                 confirm =
-                                    runBlocking { getString(Res.string.change) } to { state ->
+                                    dialogChange to { state ->
                                         val selected = state.selectOne?.getSelected()
                                         themeModeLabels.firstOrNull { it.second == selected }?.first?.let {
                                             sharedViewModel.setThemeMode(it)
                                         }
                                     },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
+                                dismiss = dialogCancel,
                             ),
                         )
                     },
@@ -596,24 +603,24 @@ fun SettingScreen(
                         SharedViewModel.WAVE_STYLE_FLAT to stringResource(Res.string.wave_style_flat),
                     )
                 SettingItem(
-                    title = stringResource(Res.string.wave_style),
+                    title = dialogWaveStyle,
                     subtitle = waveStyleLabels.firstOrNull { it.first == waveStyle }?.second ?: waveStyleLabels[0].second,
                     onClick = {
                         viewModel.setAlertData(
                             SettingAlertState(
-                                title = runBlocking { getString(Res.string.wave_style) },
+                                title = dialogWaveStyle,
                                 selectOne =
                                     SettingAlertState.SelectData(
                                         listSelect = waveStyleLabels.map { (it.first == waveStyle) to it.second },
                                     ),
                                 confirm =
-                                    runBlocking { getString(Res.string.change) } to { state ->
+                                    dialogChange to { state ->
                                         val selected = state.selectOne?.getSelected()
                                         waveStyleLabels.firstOrNull { it.second == selected }?.first?.let {
                                             sharedViewModel.setWaveStyle(it)
                                         }
                                     },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
+                                dismiss = dialogCancel,
                             ),
                         )
                     },
@@ -636,7 +643,7 @@ fun SettingScreen(
                     )
                 val romanizationSelected = remember(romanizationStored) { RomanizationLanguage.parse(romanizationStored) }
                 SettingItem(
-                    title = stringResource(Res.string.lyrics_romanization),
+                    title = dialogLyricsRomanization,
                     // Two different jobs for one line. Off, the row has to explain what the
                     // feature IS — nobody guesses "romanization" from the title alone. On, the only
                     // question worth answering at a glance is which of the twelve are picked, and
@@ -662,7 +669,7 @@ fun SettingScreen(
                     onClick = {
                         viewModel.setAlertData(
                             SettingAlertState(
-                                title = runBlocking { getString(Res.string.lyrics_romanization) },
+                                title = dialogLyricsRomanization,
                                 // NO `message` here, deliberately. The dialog picks its body with
                                 // an if/else-if chain that tests `message` FIRST, and that branch
                                 // renders only the text and an optional textField — a multipleSelect
@@ -676,7 +683,7 @@ fun SettingScreen(
                                             },
                                     ),
                                 confirm =
-                                    runBlocking { getString(Res.string.save) } to { state ->
+                                    dialogSave to { state ->
                                         val chosen = state.multipleSelect?.getListSelected().orEmpty()
                                         val languages =
                                             romanizationLabels.filter { it.second in chosen }.map { it.first }.toSet()
@@ -688,7 +695,7 @@ fun SettingScreen(
                                             viewModel.downloadJapaneseDictionaryIfNeeded()
                                         }
                                     },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
+                                dismiss = dialogCancel,
                             ),
                         )
                     },
@@ -702,18 +709,18 @@ fun SettingScreen(
                         add(DataStoreManager.THEME_COLOR_CUSTOM to stringResource(Res.string.theme_color_custom))
                     }
                 SettingItem(
-                    title = stringResource(Res.string.theme_color),
+                    title = dialogThemeColor,
                     subtitle = colorSourceLabels.firstOrNull { it.first == themeColorSource }?.second ?: "",
                     onClick = {
                         viewModel.setAlertData(
                             SettingAlertState(
-                                title = runBlocking { getString(Res.string.theme_color) },
+                                title = dialogThemeColor,
                                 selectOne =
                                     SettingAlertState.SelectData(
                                         listSelect = colorSourceLabels.map { (it.first == themeColorSource) to it.second },
                                     ),
                                 confirm =
-                                    runBlocking { getString(Res.string.change) } to { state ->
+                                    dialogChange to { state ->
                                         val selected = state.selectOne?.getSelected()
                                         colorSourceLabels.firstOrNull { it.second == selected }?.first?.let {
                                             sharedViewModel.setThemeColorSource(it)
@@ -722,7 +729,7 @@ fun SettingScreen(
                                             }
                                         }
                                     },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
+                                dismiss = dialogCancel,
                             ),
                         )
                     },

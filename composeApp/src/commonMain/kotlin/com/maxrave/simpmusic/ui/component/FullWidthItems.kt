@@ -49,10 +49,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -132,7 +134,7 @@ fun SongFullWidthItems(
 ) {
     val contentColor = MaterialTheme.colorScheme.onSurface
     val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val maxOffset = 360f
+    val haptics = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current
     val itemVideoId = track?.videoId ?: songEntity?.videoId ?: ""
@@ -147,6 +149,7 @@ fun SongFullWidthItems(
         }.collectAsStateWithLifecycle(initialValue = songEntity?.downloadState == DownloadState.STATE_DOWNLOADED)
         status
     }
+    val threshold = with(density) { 88.dp.toPx() }
     val offsetX = remember(itemVideoId, selectionMode, isPlaying, onAddToQueue != null) { Animatable(initialValue = 0f) }
     var heightDp by remember { mutableStateOf(0.dp) }
 
@@ -155,7 +158,7 @@ fun SongFullWidthItems(
         modifier,
     ) {
         Crossfade(
-            offsetX.value >= maxOffset / 2,
+            offsetX.value >= threshold,
         ) { shouldShowAddToQueue ->
             if (shouldShowAddToQueue) {
                 Box(
@@ -198,26 +201,24 @@ fun SongFullWidthItems(
                             },
                     ).animateContentSize()
                     // A stable queue key can outlive a playback change or a reorder.
-                    .pointerInput(selectionMode, itemVideoId, isPlaying, onAddToQueue != null) {
+                    .pointerInput(selectionMode, itemVideoId, isPlaying, onAddToQueue != null, threshold) {
                         if (!isPlaying && onAddToQueue != null && !selectionMode) {
+                            var drag = 0f
                             detectHorizontalDragGestures(
+                                onDragStart = { drag = 0f },
                                 onHorizontalDrag = { change, dragAmount ->
-                                    if (offsetX.value + dragAmount > 0) {
-                                        change.consume()
-                                        coroutineScope.launch {
-                                            offsetX.snapTo(
-                                                (offsetX.value + dragAmount).coerceAtMost(maxOffset),
-                                            )
-                                        }
+                                    change.consume()
+                                    val previous = drag
+                                    drag = (drag + dragAmount).coerceIn(0f, threshold * 1.5f)
+                                    if (previous < threshold && drag >= threshold) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     }
+                                    val position = drag
+                                    coroutineScope.launch { offsetX.snapTo(position) }
                                 },
                                 onDragCancel = { coroutineScope.launch { offsetX.animateTo(0f) } },
                                 onDragEnd = {
-                                    if (offsetX.value == maxOffset) {
-                                        onAddToQueue(
-                                            track?.videoId ?: songEntity?.videoId ?: "",
-                                        )
-                                    }
+                                    if (drag >= threshold) onAddToQueue(itemVideoId)
                                     coroutineScope.launch {
                                         offsetX.animateTo(0f)
                                     }
