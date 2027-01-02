@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -446,15 +447,22 @@ private fun AppBottomDockItem(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxHeight().padding(horizontal = 8.dp),
+            modifier = Modifier.fillMaxHeight().padding(horizontal = 6.dp),
         ) {
-            CompositionLocalProvider(
-                LocalContentColor provides contentColor,
-                LocalNavigationTabSelected provides selected,
+            // Leave room for the icon pulse even while the label is entering from the end.
+            Box(
+                modifier = Modifier.width(32.dp).fillMaxHeight().clipToBounds(),
+                contentAlignment = Alignment.Center,
             ) {
-                screen.icon()
+                CompositionLocalProvider(
+                    LocalContentColor provides contentColor,
+                    LocalNavigationTabSelected provides selected,
+                ) {
+                    screen.icon()
+                }
             }
             AnimatedVisibility(
+                modifier = Modifier.weight(1f, fill = false).clipToBounds(),
                 visible = selected,
                 enter =
                     fadeIn(
@@ -468,7 +476,7 @@ private fun AppBottomDockItem(
                         expandHorizontally(
                             animationSpec = motionScheme.defaultSpatialSpec(),
                             expandFrom = if (movingToStart) Alignment.End else Alignment.Start,
-                            clip = false,
+                            clip = true,
                         ),
                 exit =
                     fadeOut(
@@ -481,7 +489,7 @@ private fun AppBottomDockItem(
                         shrinkHorizontally(
                             animationSpec = motionScheme.defaultSpatialSpec(),
                             shrinkTowards = if (movingToStart) Alignment.Start else Alignment.End,
-                            clip = false,
+                            clip = true,
                         ),
             ) {
                 Text(
@@ -491,7 +499,7 @@ private fun AppBottomDockItem(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     softWrap = false,
-                    modifier = Modifier.padding(start = 4.dp),
+                    modifier = Modifier.padding(start = 2.dp),
                 )
             }
         }

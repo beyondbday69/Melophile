@@ -32,7 +32,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -565,17 +565,25 @@ internal fun ExpressiveBelowTheFold(
             ) {
                 Column(modifier = Modifier.padding(15.dp)) {
                     Spacer(modifier = Modifier.height(5.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = stringResource(Res.string.lyrics),
-                            style = typo().labelMedium,
-                            color = Color.White,
-                        )
-                        if (state.screenData.lyricsData?.translatedLyrics?.second == LyricsProvider.AI) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            AIBadge()
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        // Measure actions first so larger text cannot displace or cover them.
+                        Row(
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.lyrics),
+                                style = typo().labelMedium,
+                                color = Color.White,
+                                modifier = Modifier.weight(1f, fill = false),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (state.screenData.lyricsData?.translatedLyrics?.second == LyricsProvider.AI) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                AIBadge()
+                            }
                         }
-                        Spacer(modifier = Modifier.weight(1f))
                         // Vote button — only when the lyrics or the translation come from SimpMusic
                         // Lyrics. The rule itself lives on the shared contract (canVote), so a style
                         // cannot ship without it the way the Apple Music tab did.
@@ -615,10 +623,7 @@ internal fun ExpressiveBelowTheFold(
                                     actions.onShowFullscreenLyrics()
                                 },
                                 contentPadding = PaddingValues(0.dp),
-                                modifier =
-                                    Modifier
-                                        .height(20.dp)
-                                        .wrapContentWidth(),
+                                modifier = Modifier.heightIn(min = 40.dp),
                             ) {
                                 Text(text = stringResource(Res.string.show), color = Color.White)
                             }
