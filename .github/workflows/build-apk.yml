@@ -162,7 +162,7 @@ jobs:
           "$signer" sign --ks "$keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$signed" "$APK"
           "$signer" verify --verbose --print-certs "$signed" | tee "$RUNNER_TEMP/melophile-cert.txt"
           # Match the installed identity from build 79 across full and FOSS release builds.
-          fingerprint=$(awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print $NF}' "$RUNNER_TEMP/melophile-cert.txt")
+          fingerprint=$(awk '/certificate SHA-256 digest:/ {print tolower($NF)}' "$RUNNER_TEMP/melophile-cert.txt" | sort -u)
           [[ "$fingerprint" == "2736a5198d0eeba1a723213633c90b32f7ae3135e3d75ba6d46ced593311c659" ]] || {
             echo "::error::Unexpected Melophile signing certificate"
             exit 1
