@@ -39,6 +39,7 @@ import com.maxrave.media3.di.setServiceActivitySession
 import com.maxrave.simpmusic.di.viewModelModule
 import com.maxrave.simpmusic.service.rss.RssFeedNotifyWork
 import com.maxrave.simpmusic.service.test.notification.NotifyWork
+import com.maxrave.simpmusic.ui.component.island.MelophileIslandStateHolder
 import com.maxrave.simpmusic.utils.ComposeResUtils
 import com.maxrave.simpmusic.utils.VersionManager
 import com.maxrave.simpmusic.viewModel.SharedViewModel
@@ -58,6 +59,7 @@ class MainActivity : AppCompatActivity() {
     val viewModel: SharedViewModel by inject()
     val mediaPlayerHandler by inject<MediaPlayerHandler>()
     val dataStoreManager: DataStoreManager by inject()
+    val melophileIslandStateHolder: MelophileIslandStateHolder by inject()
 
     private var mBound = false
     private var shouldUnbind = false
@@ -81,11 +83,18 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        melophileIslandStateHolder.setAppForeground(true)
         startMusicService()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        (application as? SimpMusicApplication)?.melophileIslandOverlayController?.refreshPermissionState()
     }
 
     override fun onStop() {
         super.onStop()
+        melophileIslandStateHolder.setAppForeground(false)
         if (shouldUnbind) {
             unbindService(serviceConnection)
         }
@@ -332,6 +341,15 @@ class MainActivity : AppCompatActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        (application as? SimpMusicApplication)?.melophileIslandOverlayController?.onConfigurationChanged()
         viewModel.activityRecreate()
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration,
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        melophileIslandStateHolder.setInPictureInPicture(isInPictureInPictureMode)
     }
 }

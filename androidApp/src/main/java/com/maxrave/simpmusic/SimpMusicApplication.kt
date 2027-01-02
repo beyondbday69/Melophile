@@ -21,6 +21,7 @@ import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.di.viewModelModule
 import com.maxrave.simpmusic.service.backup.AutoBackupScheduler
+import com.maxrave.simpmusic.ui.component.island.MelophileIslandOverlayController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,6 +32,7 @@ import okio.FileSystem
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
 import org.koin.core.component.inject
 import org.koin.core.context.loadKoinModules
 import org.koin.core.context.startKoin
@@ -47,6 +49,8 @@ class SimpMusicApplication :
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val dataStoreManager: DataStoreManager by inject()
     private lateinit var autoBackupScheduler: AutoBackupScheduler
+    lateinit var melophileIslandOverlayController: MelophileIslandOverlayController
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -132,9 +136,24 @@ class SimpMusicApplication :
         } catch (e: Throwable) {
             Logger.e("SimpMusicApplication", "AppContext init failed: ${e.message}")
         }
+
+        try {
+            melophileIslandOverlayController =
+                MelophileIslandOverlayController(
+                    context = this,
+                    dataStoreManager = dataStoreManager,
+                    mediaPlayerHandler = get(),
+                    stateHolder = get(),
+                ).also { it.start() }
+        } catch (e: Throwable) {
+            Logger.e("SimpMusicApplication", "MelophileIslandOverlayController init failed: ${e.message}")
+        }
     }
 
     override fun onTerminate() {
+        if (::melophileIslandOverlayController.isInitialized) {
+            melophileIslandOverlayController.stop()
+        }
         super.onTerminate()
 
         Logger.w("Terminate", "Checking")

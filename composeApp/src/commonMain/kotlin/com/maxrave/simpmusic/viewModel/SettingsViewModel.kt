@@ -28,6 +28,7 @@ import com.maxrave.logger.LogLevel
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.getPlatform
+import com.maxrave.simpmusic.ui.component.island.MelophileIslandPreferences
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -250,6 +251,22 @@ class SettingsViewModel(
     private var _killServiceOnExit: MutableStateFlow<String?> = MutableStateFlow(null)
     val killServiceOnExit: StateFlow<String?> = _killServiceOnExit
 
+    // Melophile Island
+    private val _melophileIslandEnabled = MutableStateFlow(false)
+    val melophileIslandEnabled: StateFlow<Boolean> = _melophileIslandEnabled
+
+    private val _melophileIslandShowLyric = MutableStateFlow(true)
+    val melophileIslandShowLyric: StateFlow<Boolean> = _melophileIslandShowLyric
+
+    private val _melophileIslandOffsetX = MutableStateFlow(0f)
+    val melophileIslandOffsetX: StateFlow<Float> = _melophileIslandOffsetX
+
+    private val _melophileIslandOffsetY = MutableStateFlow(0f)
+    val melophileIslandOffsetY: StateFlow<Float> = _melophileIslandOffsetY
+
+    private val _melophileIslandScale = MutableStateFlow(1f)
+    val melophileIslandScale: StateFlow<Float> = _melophileIslandScale
+
     init {
         getEnableLiquidGlass()
         viewModelScope.launch {
@@ -316,6 +333,7 @@ class SettingsViewModel(
                 getAudioEffects()
                 getSavedPlaybackState()
                 getKillServiceOnExit()
+                getMelophileIsland()
             }
             Section.CROSSFADE_SETTINGS -> {
                 getCrossfadeEnabled()
@@ -1697,6 +1715,43 @@ class SettingsViewModel(
      * three others were already publishing.
      */
     private var equalizerCollectorsStarted = false
+    private var melophileIslandCollectorsStarted = false
+
+    fun getMelophileIsland() {
+        if (melophileIslandCollectorsStarted) return
+        melophileIslandCollectorsStarted = true
+        viewModelScope.launch {
+            launch { MelophileIslandPreferences.enabled(dataStoreManager).collect { _melophileIslandEnabled.value = it } }
+            launch { MelophileIslandPreferences.showLyric(dataStoreManager).collect { _melophileIslandShowLyric.value = it } }
+            launch { MelophileIslandPreferences.offsetX(dataStoreManager).collect { _melophileIslandOffsetX.value = it } }
+            launch { MelophileIslandPreferences.offsetY(dataStoreManager).collect { _melophileIslandOffsetY.value = it } }
+            launch { MelophileIslandPreferences.scale(dataStoreManager).collect { _melophileIslandScale.value = it } }
+        }
+    }
+
+    fun setMelophileIslandEnabled(enabled: Boolean) {
+        viewModelScope.launch { MelophileIslandPreferences.setEnabled(dataStoreManager, enabled) }
+    }
+
+    fun setMelophileIslandShowLyric(show: Boolean) {
+        viewModelScope.launch { MelophileIslandPreferences.setShowLyric(dataStoreManager, show) }
+    }
+
+    fun setMelophileIslandOffsetX(offsetDp: Float) {
+        viewModelScope.launch { MelophileIslandPreferences.setOffsetX(dataStoreManager, offsetDp) }
+    }
+
+    fun setMelophileIslandOffsetY(offsetDp: Float) {
+        viewModelScope.launch { MelophileIslandPreferences.setOffsetY(dataStoreManager, offsetDp) }
+    }
+
+    fun setMelophileIslandScale(scale: Float) {
+        viewModelScope.launch { MelophileIslandPreferences.setScale(dataStoreManager, scale) }
+    }
+
+    fun resetMelophileIslandSettings() {
+        viewModelScope.launch { MelophileIslandPreferences.resetPositionAndSize(dataStoreManager) }
+    }
 
     fun getEqualizer() {
         if (equalizerCollectorsStarted) return

@@ -109,7 +109,18 @@ import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
 import com.maxrave.simpmusic.extension.copy
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import com.maxrave.simpmusic.ui.component.AppBottomDock
+import com.maxrave.simpmusic.ui.component.island.IslandRenderTarget
+import com.maxrave.simpmusic.ui.component.island.IslandVisibilityInput
+import com.maxrave.simpmusic.ui.component.island.MelophileIslandActions
+import com.maxrave.simpmusic.ui.component.island.MelophileIslandOverlay
+import com.maxrave.simpmusic.ui.component.island.MelophileIslandPreferences
+import com.maxrave.simpmusic.ui.component.island.MelophileIslandStateHolder
+import com.maxrave.simpmusic.ui.component.island.MelophileIslandUiState
+import com.maxrave.simpmusic.ui.component.island.resolveIslandRenderTarget
+import com.maxrave.simpmusic.viewModel.UIEvent
 import com.maxrave.simpmusic.ui.icon.ArrowForwardIos
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.DeepLinkHandler
@@ -257,6 +268,8 @@ fun App(
     val themeColorSource by viewModel.getThemeColorSource().collectAsStateWithLifecycle(DataStoreManager.THEME_COLOR_DEFAULT)
     val customThemeColorHex by viewModel.getCustomThemeColor().collectAsStateWithLifecycle(DataStoreManager.DEFAULT_THEME_COLOR_HEX)
     val isOfficialBuild by viewModel.isOfficialBuild.collectAsStateWithLifecycle()
+    val melophileIslandStateHolder: MelophileIslandStateHolder = koinInject()
+    val dataStoreManager: DataStoreManager = koinInject()
 
     val isMaterialDynamicColorEnabled by viewModel.getMaterialDynamicColor().collectAsStateWithLifecycle(true)
     val nowPlayingScreenData by viewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
@@ -1100,6 +1113,110 @@ fun App(
                         waveStyle = waveStyle,
                         sharedTransitionScope = playerSharedTransitionScope,
                     )
+                }
+
+                if (getPlatform() == Platform.Android) {
+                    val islandHostState by melophileIslandStateHolder.hostState.collectAsStateWithLifecycle()
+                    val islandEnabled by MelophileIslandPreferences.enabled(dataStoreManager).collectAsStateWithLifecycle(false)
+                    val islandShowLyric by MelophileIslandPreferences.showLyric(dataStoreManager).collectAsStateWithLifecycle(true)
+                    val islandOffsetX by MelophileIslandPreferences.offsetX(dataStoreManager).collectAsStateWithLifecycle(0f)
+                    val islandOffsetY by MelophileIslandPreferences.offsetY(dataStoreManager).collectAsStateWithLifecycle(0f)
+                    val islandScale by MelophileIslandPreferences.scale(dataStoreManager).collectAsStateWithLifecycle(1f)
+                    val controllerSnapshot by viewModel.controllerState.collectAsStateWithLifecycle()
+                    val timelineSnapshot by viewModel.timeline.collectAsStateWithLifecycle()
+                    val activeLyric =
+                        remember(nowPlayingScreenData.lyricsData, timelineSnapshot.current) {
+                            val lines = nowPlayingScreenData.lyricsData?.lyrics?.lines
+                            val pos = timelineSnapshot.current
+                            lines?.lastOrNull { (it.startTimeMs.toLongOrNull() ?: Long.MAX_VALUE) <= pos }?.words
+                        }
+
+                    LaunchedEffect(isShowNowPlaylistScreen, isInFullscreen, isMorphActive) {
+                        melophileIslandStateHolder.setExpandedOrMorph(
+                            expandedVisible = isShowNowPlaylistScreen || isInFullscreen,
+                            morphActive = isMorphActive,
+                        )
+                    }
+                    LaunchedEffect(dynamicTrackColor) {
+                        melophileIslandStateHolder.setArtworkSeedColor(dynamicTrackColor)
+                    }
+                    LaunchedEffect(nowPlayingScreenData.isVideo) {
+                        melophileIslandStateHolder.setVideoSurfaceActive(nowPlayingScreenData.isVideo)
+                    }
+                    LaunchedEffect(activeLyric) {
+                        melophileIslandStateHolder.setCurrentSyncedLyric(activeLyric)
+                    }
+
+                    val item = nowPlayingDataState.value?.mediaItem
+                    val hasActiveTrack = item != null && item != GenericMediaItem.EMPTY && item.mediaId.isNotBlank()
+                    val visibilityInput =
+                        IslandVisibilityInput(
+                            enabled = islandEnabled,
+                            hasActiveTrack = hasActiveTrack,
+                            isPlaybackEnded = false,
+                            isScreenOff = false,
+                            isKeyguardLocked = false,
+                            isInPictureInPicture = islandHostState.isInPictureInPicture,
+                            isVideoPlaying = nowPlayingScreenData.isVideo || (item?.isVideo() == true),
+                            isExpandedPlayerVisible = isShowNowPlaylistScreen || isInFullscreen,
+                            isMorphActive = isMorphActive,
+                            isAppInForeground = true,
+                            hasOverlayPermission = islandHostState.hasOverlayPermission,
+                        )
+                    if (resolveIslandRenderTarget(visibilityInput) == IslandRenderTarget.IN_APP_FALLBACK && item != null) {
+                        var inAppExpanded by rememberSaveable { mutableStateOf(false) }
+                        val progressFraction =
+                            if (timelineSnapshot.total > 0L && timelineSnapshot.current >= 0L) {
+                                (timelineSnapshot.current.toFloat() / timelineSnapshot.total.toFloat()).coerceIn(0f, 1f)
+                            } else {
+                                0f
+                            }
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .statusBarsPadding()
+                                    .displayCutoutPadding()
+                                    .padding(top = 8.dp),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            MelophileIslandOverlay(
+                                state =
+                                    MelophileIslandUiState(
+                                        trackId = item.mediaId,
+                                        title = nowPlayingScreenData.nowPlayingTitle.ifBlank { item.metadata.title ?: "" },
+                                        artist = nowPlayingScreenData.artistName.ifBlank { item.metadata.artist ?: "" },
+                                        artworkUrl = nowPlayingScreenData.thumbnailURL ?: item.metadata.artworkUri?.toString(),
+                                        isPlaying = controllerSnapshot.isPlaying,
+                                        isLiked = controllerSnapshot.isLiked,
+                                        progressFraction = progressFraction,
+                                        syncedLyric = activeLyric,
+                                        showSyncedLyric = islandShowLyric,
+                                        artworkSeedColor = dynamicTrackColor,
+                                        isNextAvailable = controllerSnapshot.isNextAvailable,
+                                        isPreviousAvailable = controllerSnapshot.isPreviousAvailable,
+                                    ),
+                                actions =
+                                    MelophileIslandActions(
+                                        onPlayPause = { viewModel.onUIEvent(UIEvent.PlayPause) },
+                                        onNext = { viewModel.onUIEvent(UIEvent.Next) },
+                                        onPrevious = { viewModel.onUIEvent(UIEvent.Previous) },
+                                        onToggleLike = { viewModel.onUIEvent(UIEvent.ToggleLike) },
+                                        onOpenPlayer = { isShowNowPlaylistScreen = true },
+                                    ),
+                                availableWidthDp = with(LocalDensity.current) { screenWidthPx.toDp().value },
+                                scale = islandScale,
+                                isDark = isDarkTheme(themeMode),
+                                expanded = inAppExpanded,
+                                onExpandedChange = { inAppExpanded = it },
+                                modifier =
+                                    Modifier.offset(
+                                        x = islandOffsetX.dp,
+                                        y = islandOffsetY.coerceAtLeast(0f).dp,
+                                    ),
+                            )
+                        }
+                    }
                 }
                 }
             }
