@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -40,6 +41,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.RectangleShape
@@ -299,6 +307,47 @@ private fun buildSyncedTranslatedWordsByLineIndex(
     return result
 }
 
+// Only mask the card's scrolling text. Read scroll geometry during drawing so
+// dragging and automatic lyric tracking use the same fade without recomposing.
+private fun Modifier.lyricCardFade(state: LazyListState): Modifier =
+    graphicsLayer {
+        compositingStrategy = if (state.canScrollBackward || state.canScrollForward) {
+            CompositingStrategy.Offscreen
+        } else {
+            CompositingStrategy.Auto
+        }
+    }
+        .drawWithCache {
+            val depth = 24.dp.toPx().coerceAtMost(size.height / 2f)
+            val strip = Size(size.width, depth)
+            val bottomStart = size.height - depth
+            val top = Brush.verticalGradient(listOf(Color.Black, Color.Transparent), endY = depth)
+            val bottom = Brush.verticalGradient(
+                listOf(Color.Transparent, Color.Black),
+                startY = bottomStart,
+                endY = size.height,
+            )
+            onDrawWithContent {
+                drawContent()
+                if (depth <= 0f) return@onDrawWithContent
+                val layout = state.layoutInfo
+                val first = layout.visibleItemsInfo.firstOrNull() ?: return@onDrawWithContent
+                val last = layout.visibleItemsInfo.last()
+                if (state.canScrollBackward) {
+                    val alpha = if (first.index == 0) {
+                        ((layout.viewportStartOffset - first.offset) / depth).coerceIn(0f, 1f)
+                    } else 1f
+                    drawRect(top, size = strip, alpha = alpha, blendMode = BlendMode.DstOut)
+                }
+                if (state.canScrollForward) {
+                    val alpha = if (last.index == layout.totalItemsCount - 1) {
+                        ((last.offset + last.size - layout.viewportEndOffset) / depth).coerceIn(0f, 1f)
+                    } else 1f
+                    drawRect(bottom, Offset(0f, bottomStart), strip, alpha, blendMode = BlendMode.DstOut)
+                }
+            }
+        }
+
 @Composable
 fun LyricsView(
     lyricsData: NowPlayingScreenData.LyricsData,
@@ -437,7 +486,7 @@ fun LyricsView(
         val accent = lerp(backgroundColor, Color.White, 0.58f)
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(if (fullscreen) Modifier else Modifier.lyricCardFade(listState)),
             contentPadding = PaddingValues(top = headPadding, bottom = tailPadding),
         ) {
             items(
