@@ -234,6 +234,8 @@
     <string name="melophile_island_action_open_player">Open player</string>
     <string name="melophile_island_action_previous">Previous track</string>
     <string name="melophile_island_action_next">Next track</string>
+    <string name="melophile_island_action_play">Play</string>
+    <string name="melophile_island_action_pause">Pause</string>
     <string name="melophile_island_action_like">Toggle like</string>
     <string name="playback">Playback</string>
     <string name="save_playback_state">Save Playback State</string>

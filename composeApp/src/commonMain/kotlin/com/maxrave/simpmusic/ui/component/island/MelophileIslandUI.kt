@@ -86,9 +86,9 @@ import simpmusic.composeapp.generated.resources.melophile_island_action_expand
 import simpmusic.composeapp.generated.resources.melophile_island_action_like
 import simpmusic.composeapp.generated.resources.melophile_island_action_next
 import simpmusic.composeapp.generated.resources.melophile_island_action_open_player
+import simpmusic.composeapp.generated.resources.melophile_island_action_pause
+import simpmusic.composeapp.generated.resources.melophile_island_action_play
 import simpmusic.composeapp.generated.resources.melophile_island_action_previous
-import simpmusic.composeapp.generated.resources.pause
-import simpmusic.composeapp.generated.resources.play
 
 data class MelophileIslandUiState(
     val trackId: String,
@@ -216,7 +216,7 @@ fun MelophileIslandOverlay(
     val openPlayerLabel = stringResource(Res.string.melophile_island_action_open_player)
     val prevLabel = stringResource(Res.string.melophile_island_action_previous)
     val nextLabel = stringResource(Res.string.melophile_island_action_next)
-    val playPauseLabel = stringResource(if (state.isPlaying) Res.string.pause else Res.string.play)
+    val playPauseLabel = stringResource(if (state.isPlaying) Res.string.melophile_island_action_pause else Res.string.melophile_island_action_play)
     val likeLabel = stringResource(Res.string.melophile_island_action_like)
 
     Surface(

@@ -111,6 +111,7 @@ import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
 import com.maxrave.simpmusic.extension.copy
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.statusBarsPadding
+import com.maxrave.domain.extension.isVideo
 import com.maxrave.simpmusic.ui.component.AppBottomDock
 import com.maxrave.simpmusic.ui.component.island.IslandRenderTarget
 import com.maxrave.simpmusic.ui.component.island.IslandVisibilityInput
@@ -155,6 +156,7 @@ import com.maxrave.simpmusic.ui.screen.player.nowPlayingContentAlpha
 import com.maxrave.simpmusic.ui.screen.player.rememberPlayerMorphController
 import com.maxrave.domain.utils.connectArtists
 import com.maxrave.simpmusic.ui.theme.AppTheme
+import com.maxrave.simpmusic.ui.theme.isDarkTheme
 import com.maxrave.simpmusic.ui.theme.ForceDarkContent
 import com.maxrave.simpmusic.ui.theme.desktopPanelDark
 import com.maxrave.simpmusic.ui.theme.desktopWindowDark
