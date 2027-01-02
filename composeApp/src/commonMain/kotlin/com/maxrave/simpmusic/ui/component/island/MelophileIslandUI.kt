@@ -1,8 +1,8 @@
 package com.maxrave.simpmusic.ui.component.island
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -21,38 +21,46 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -62,12 +70,16 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import com.kmpalette.rememberPaletteState
+import com.materialkolor.rememberDynamicColorScheme
+import com.maxrave.simpmusic.expect.ui.toImageBitmap
+import com.maxrave.simpmusic.extension.getColorFromPalette
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.icon.Favorite
 import com.maxrave.simpmusic.ui.icon.FavoriteBorder
@@ -76,6 +88,8 @@ import com.maxrave.simpmusic.ui.icon.PlayArrow
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.SkipNext
 import com.maxrave.simpmusic.ui.icon.SkipPrevious
+import com.maxrave.simpmusic.ui.theme.artworkPaletteStyle
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -113,20 +127,23 @@ data class MelophileIslandActions(
     val onOpenPlayer: () -> Unit,
 )
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MelophileIslandOverlay(
     state: MelophileIslandUiState,
     actions: MelophileIslandActions,
     availableWidthDp: Float,
-    cameraGapDp: Float = MelophileIslandSpec.DEFAULT_CAMERA_GAP_DP,
     scale: Float = 1f,
     isDark: Boolean = isSystemInDarkTheme(),
     reducedMotion: Boolean = false,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onMorphProgress: (Float) -> Unit = {},
 ) {
-    val scope = rememberCoroutineScope()
+    val currentActions by rememberUpdatedState(actions)
+    val latest by rememberUpdatedState(state)
+    val changeExpanded by rememberUpdatedState(onExpandedChange)
     val density = LocalDensity.current
     val progressAnim = remember { Animatable(if (expanded) 1f else 0f) }
 
@@ -164,7 +181,7 @@ fun MelophileIslandOverlay(
     LaunchedEffect(expanded, isFocused, isInteracting, interactionEpoch) {
         if (expanded && !isFocused && !isInteracting) {
             delay(MelophileIslandSpec.AUTO_COLLAPSE_IDLE_MS)
-            onExpandedChange(false)
+            changeExpanded(false)
         }
     }
 
@@ -184,23 +201,43 @@ fun MelophileIslandOverlay(
         label = "islandPressScale",
     )
 
-    val rawPalette = remember(state.artworkSeedColor, isDark) {
-        resolveIslandPalette(state.artworkSeedColor, isDark)
+    // The system overlay outlives the activity. Derive its palette from the image
+    // actually displayed here, and discard late palette results on track changes.
+    val artKey = state.trackId to state.artworkUrl
+    var bitmap by remember(artKey) { mutableStateOf<ImageBitmap?>(null) }
+    val sampled = key(artKey) {
+        val palette = rememberPaletteState()
+        LaunchedEffect(bitmap) { bitmap?.let { palette.generate(it) } }
+        remember(palette.palette) { palette.palette?.getColorFromPalette() }
     }
-    val themeAnimSpec =
-        remember(reducedMotion) {
-            if (reducedMotion) snap<Color>() else tween<Color>(MelophileIslandSpec.THEME_CHANGE_MS)
-        }
-    val surfaceColor by animateColorAsState(rawPalette.surface, themeAnimSpec, label = "islandSurface")
-    val onSurfaceColor by animateColorAsState(rawPalette.onSurface, themeAnimSpec, label = "islandOnSurface")
-    val onSurfaceVariantColor by animateColorAsState(rawPalette.onSurfaceVariant, themeAnimSpec, label = "islandVariant")
-    val primaryColor by animateColorAsState(rawPalette.primary, themeAnimSpec, label = "islandPrimary")
-    val outlineColor by animateColorAsState(rawPalette.outline, themeAnimSpec, label = "islandOutline")
+    val seed = islandSeed(sampled, state.artworkSeedColor)
+    val scheme = rememberDynamicColorScheme(
+        seedColor = seed,
+        isDark = isDark,
+        isAmoled = false,
+        style = artworkPaletteStyle(seed),
+    )
+    val themeSpec = remember(reducedMotion, isDark) {
+        if (reducedMotion) snap<Color>() else tween<Color>(MelophileIslandSpec.THEME_CHANGE_MS)
+    }
+    val surfaceColor by animateColorAsState(
+        lerp(scheme.surfaceContainer, scheme.primaryContainer, 0.58f), themeSpec, label = "islandSurface",
+    )
+    val onSurfaceColor by animateColorAsState(scheme.onSurface, themeSpec, label = "islandText")
+    val onSurfaceVariantColor by animateColorAsState(scheme.onSurfaceVariant, themeSpec, label = "islandArtist")
+    val primaryColor by animateColorAsState(scheme.primary, themeSpec, label = "islandPrimary")
+    val onPrimary by animateColorAsState(scheme.onPrimary, themeSpec, label = "islandOnPrimary")
+    val tonal by animateColorAsState(scheme.secondaryContainer, themeSpec, label = "islandTonal")
+    val onTonal by animateColorAsState(scheme.onSecondaryContainer, themeSpec, label = "islandOnTonal")
+    val accent by animateColorAsState(scheme.tertiary, themeSpec, label = "islandAccent")
+    val onAccent by animateColorAsState(scheme.onTertiary, themeSpec, label = "islandOnAccent")
 
     val p = progressAnim.value.coerceIn(0f, 1f)
+    SideEffect { onMorphProgress(p) }
     val clampedScale = scale.coerceIn(MelophileIslandSpec.MIN_SCALE, MelophileIslandSpec.MAX_SCALE)
-    val maxWidthDp = (availableWidthDp - MelophileIslandSpec.SCREEN_EDGE_MARGIN_DP * 2f).coerceAtLeast(MelophileIslandSpec.COMPACT_WIDTH_DP)
-    val targetWidthDp = (MelophileIslandSpec.interpolatedWidthDp(p, availableWidthDp) * clampedScale).coerceAtMost(maxWidthDp)
+    val fullWidth = MelophileIslandSpec.widthDp(1f, availableWidthDp, scale)
+    val targetWidthDp = MelophileIslandSpec.widthDp(p, availableWidthDp, scale)
+    val compactHeight = maxOf(48f, MelophileIslandSpec.COMPACT_HEIGHT_DP * clampedScale)
     val cornerRadiusDp = MelophileIslandSpec.interpolatedCornerRadiusDp(p).dp
     val innerPaddingDp = MelophileIslandSpec.interpolatedPaddingDp(p).dp
     val artSizeDp = MelophileIslandSpec.interpolatedArtSizeDp(p).dp
@@ -223,13 +260,6 @@ fun MelophileIslandOverlay(
         modifier =
             modifier
                 .width(targetWidthDp.dp)
-                .then(
-                    if (p <= 0.01f) {
-                        Modifier.height((MelophileIslandSpec.COMPACT_HEIGHT_DP * clampedScale).dp)
-                    } else {
-                        Modifier.wrapContentHeight()
-                    },
-                )
                 .graphicsLayer {
                     scaleX = pressScale
                     scaleY = pressScale
@@ -239,28 +269,31 @@ fun MelophileIslandOverlay(
                     if (focusState.hasFocus) bumpInteraction()
                 }
                 .focusable()
-                .pointerInput(expanded, actions) {
+                .pointerInput(expanded) {
                     detectTapGestures(
                         onPress = {
                             isPressed = true
                             isInteracting = true
                             bumpInteraction()
-                            tryAwaitRelease()
-                            isPressed = false
-                            isInteracting = false
-                            bumpInteraction()
+                            try {
+                                tryAwaitRelease()
+                            } finally {
+                                isPressed = false
+                                isInteracting = false
+                                bumpInteraction()
+                            }
                         },
                         onTap = {
                             bumpInteraction()
-                            onExpandedChange(!expanded)
+                            changeExpanded(!expanded)
                         },
                         onLongPress = {
                             bumpInteraction()
-                            actions.onOpenPlayer()
+                            currentActions.onOpenPlayer()
                         },
                     )
                 }
-                .pointerInput(actions) {
+                .pointerInput(Unit) {
                     val velocityTracker = VelocityTracker()
                     var totalDragPx = 0f
                     detectHorizontalDragGestures(
@@ -276,8 +309,8 @@ fun MelophileIslandOverlay(
                             val dragDp = with(density) { totalDragPx.toDp().value }
                             val velocityDp = with(density) { velocityTracker.calculateVelocity().x.toDp().value }
                             when (MelophileIslandSpec.resolveSwipeDirection(dragDp, velocityDp)) {
-                                -1 -> if (state.isNextAvailable) actions.onNext()
-                                1 -> if (state.isPreviousAvailable) actions.onPrevious()
+                                -1 -> if (latest.isNextAvailable) currentActions.onNext()
+                                1 -> if (latest.isPreviousAvailable) currentActions.onPrevious()
                             }
                         },
                         onDragCancel = {
@@ -330,217 +363,135 @@ fun MelophileIslandOverlay(
         shape = RoundedCornerShape(cornerRadiusDp),
         color = surfaceColor,
         contentColor = onSurfaceColor,
-        border = BorderStroke(1.dp, outlineColor),
+        border = BorderStroke(1.dp, primaryColor.copy(alpha = 0.18f)),
         shadowElevation = (6f + 6f * p).dp,
     ) {
-        Crossfade(
-            targetState = state.trackId,
-            animationSpec = if (reducedMotion) snap() else tween(MelophileIslandSpec.TRACK_CROSSFADE_MS),
-            label = "islandTrackCrossfade",
-        ) { _ ->
-            if (p < 0.5f) {
-                // Compact Pill Layout
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = innerPaddingDp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+        // Measure metadata at its final width throughout the spring. Only the viewport
+        // changes size, so long titles never wrap or push the artwork mid-transition.
+        Box(Modifier.fillMaxWidth().clipToBounds()) {
+            if (p > 0f) {
+                Column(
+                    modifier = Modifier.layout { measurable, constraints ->
+                        val width = fullWidth.dp.roundToPx()
+                        val child = measurable.measure(Constraints.fixedWidth(width))
+                        val start = compactHeight.dp.roundToPx()
+                        val height = (start + (child.height - start) * p).roundToInt()
+                        layout(constraints.maxWidth, height.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+                            child.placeRelative(0, 0)
+                        }
+                    }.graphicsLayer {
+                        alpha = expandedAlpha
+                        translationY = expandedLiftPx
+                    }.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    IslandArtwork(
-                        artworkUrl = state.artworkUrl,
-                        contentDescription = state.title,
-                        size = artSizeDp,
-                        cornerRadius = artRadiusDp,
-                    )
-                    Spacer(Modifier.width(cameraGapDp.dp))
-                    Box(
-                        modifier = Modifier.alpha(compactAlpha),
-                        contentAlignment = Alignment.CenterEnd,
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 76.dp),
+                        verticalArrangement = Arrangement.Center,
                     ) {
-                        IslandWaveform(
-                            isPlaying = state.isPlaying,
-                            reducedMotion = reducedMotion,
-                            barColor = primaryColor,
+                        Text(
+                            state.title, style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
+                        Text(
+                            state.artist, style = MaterialTheme.typography.bodyMedium,
+                            color = onSurfaceVariantColor, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        if (state.showSyncedLyric && !state.syncedLyric.isNullOrBlank()) {
+                            Text(
+                                state.syncedLyric, style = MaterialTheme.typography.labelMedium,
+                                color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    LinearProgressIndicator(
+                        progress = { state.progressFraction.coerceIn(0f, 1f) },
+                        color = primaryColor,
+                        trackColor = primaryColor.copy(alpha = 0.18f),
+                        strokeCap = StrokeCap.Round,
+                        modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)),
+                    )
+                    val playRadius by animateDpAsState(
+                        if (state.isPlaying) 16.dp else 28.dp,
+                        if (reducedMotion) snap() else spring(dampingRatio = 0.85f, stiffness = 440f),
+                        label = "islandPlayShape",
+                    )
+                    val ready = expanded && p > 0.9f
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(
+                            onClick = { bumpInteraction(); actions.onPrevious() },
+                            enabled = ready && state.isPreviousAvailable,
+                            modifier = Modifier.weight(1f).height(52.dp),
+                            shape = RoundedCornerShape(26.dp, 10.dp, 10.dp, 26.dp),
+                            colors = IconButtonDefaults.iconButtonColors(containerColor = tonal, contentColor = onTonal),
+                        ) { Icon(SimpIcons.SkipPrevious, prevLabel) }
+                        IconButton(
+                            onClick = { bumpInteraction(); actions.onPlayPause() },
+                            enabled = ready,
+                            modifier = Modifier.weight(if (fullWidth >= 260f) 1.4f else 1f).height(56.dp),
+                            shape = RoundedCornerShape(playRadius),
+                            colors = IconButtonDefaults.iconButtonColors(
+                                containerColor = primaryColor, contentColor = onPrimary,
+                                disabledContainerColor = primaryColor, disabledContentColor = onPrimary,
+                            ),
+                        ) {
+                            Icon(
+                                if (state.isPlaying) SimpIcons.Pause else SimpIcons.PlayArrow,
+                                playPauseLabel, Modifier.size(32.dp),
+                            )
+                        }
+                        IconButton(
+                            onClick = { bumpInteraction(); actions.onNext() },
+                            enabled = ready && state.isNextAvailable,
+                            modifier = Modifier.weight(1f).height(52.dp),
+                            shape = RoundedCornerShape(10.dp, 26.dp, 26.dp, 10.dp),
+                            colors = IconButtonDefaults.iconButtonColors(containerColor = tonal, contentColor = onTonal),
+                        ) { Icon(SimpIcons.SkipNext, nextLabel) }
+                        IconButton(
+                            onClick = { bumpInteraction(); actions.onToggleLike() },
+                            enabled = ready,
+                            modifier = Modifier.padding(start = 5.dp).size(48.dp),
+                            shape = RoundedCornerShape(if (state.isLiked) 16.dp else 24.dp),
+                            colors = IconButtonDefaults.iconButtonColors(
+                                containerColor = if (state.isLiked) accent else tonal,
+                                contentColor = if (state.isLiked) onAccent else onTonal,
+                            ),
+                        ) { Icon(if (state.isLiked) SimpIcons.Favorite else SimpIcons.FavoriteBorder, likeLabel) }
                     }
                 }
             } else {
-                // Expanded M3 Expressive Card Layout
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(innerPaddingDp)
-                            .graphicsLayer {
-                                alpha = expandedAlpha
-                                translationY = expandedLiftPx
-                            },
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        IslandArtwork(
-                            artworkUrl = state.artworkUrl,
-                            contentDescription = state.title,
-                            size = artSizeDp,
-                            cornerRadius = artRadiusDp,
-                        )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                text = state.title.ifBlank { islandTitle },
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = onSurfaceColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = state.artist,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = onSurfaceVariantColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (state.showSyncedLyric && !state.syncedLyric.isNullOrBlank()) {
-                                Text(
-                                    text = state.syncedLyric,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = primaryColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
+                Spacer(Modifier.height(compactHeight.dp))
+            }
+            val y = innerPaddingDp + ((compactHeight - 48f) * (1f - p) / 2f).dp
+            Box(Modifier.padding(start = innerPaddingDp, top = y).size(artSizeDp).clip(RoundedCornerShape(artRadiusDp))) {
+                key(artKey) {
+                    val context = LocalPlatformContext.current
+                    val request = remember(context, reducedMotion, artKey) {
+                        ImageRequest.Builder(context).data(state.artworkUrl).size(224, 224)
+                            .crossfade(if (reducedMotion) 0 else MelophileIslandSpec.TRACK_CROSSFADE_MS).build()
                     }
-
-                    LinearProgressIndicator(
-                        progress = { state.progressFraction.coerceIn(0f, 1f) },
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(2.dp)),
-                        color = primaryColor,
-                        trackColor = onSurfaceVariantColor.copy(alpha = 0.22f),
-                        strokeCap = StrokeCap.Round,
+                    val holder = rememberHolderPainter()
+                    AsyncImage(
+                        model = request, contentDescription = null, contentScale = ContentScale.Crop,
+                        placeholder = holder, error = holder, fallback = holder,
+                        onSuccess = { result -> bitmap = result.result.image.toImageBitmap() },
+                        modifier = Modifier.fillMaxSize(),
                     )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(
-                            onClick = {
-                                bumpInteraction()
-                                actions.onPrevious()
-                            },
-                            enabled = state.isPreviousAvailable,
-                            modifier = Modifier.size(MelophileIslandSpec.MIN_TOUCH_TARGET_DP.dp),
-                        ) {
-                            Icon(
-                                imageVector = SimpIcons.SkipPrevious,
-                                contentDescription = prevLabel,
-                                tint = onSurfaceColor,
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                bumpInteraction()
-                                actions.onPlayPause()
-                            },
-                            modifier = Modifier.size(MelophileIslandSpec.MIN_TOUCH_TARGET_DP.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (state.isPlaying) SimpIcons.Pause else SimpIcons.PlayArrow,
-                                contentDescription = playPauseLabel,
-                                tint = primaryColor,
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                bumpInteraction()
-                                actions.onNext()
-                            },
-                            enabled = state.isNextAvailable,
-                            modifier = Modifier.size(MelophileIslandSpec.MIN_TOUCH_TARGET_DP.dp),
-                        ) {
-                            Icon(
-                                imageVector = SimpIcons.SkipNext,
-                                contentDescription = nextLabel,
-                                tint = onSurfaceColor,
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                bumpInteraction()
-                                actions.onToggleLike()
-                            },
-                            modifier = Modifier.size(MelophileIslandSpec.MIN_TOUCH_TARGET_DP.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (state.isLiked) SimpIcons.Favorite else SimpIcons.FavoriteBorder,
-                                contentDescription = likeLabel,
-                                tint = if (state.isLiked) primaryColor else onSurfaceVariantColor,
-                            )
-                        }
-                    }
+                }
+            }
+            if (compactAlpha > 0f) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(end = 14.dp).height(compactHeight.dp).alpha(compactAlpha),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    IslandWaveform(state.isPlaying, reducedMotion, primaryColor)
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun IslandArtwork(
-    artworkUrl: String?,
-    contentDescription: String,
-    size: Dp,
-    cornerRadius: Dp,
-) {
-    val holder = rememberHolderPainter(isVideo = false)
-    val shape = RoundedCornerShape(cornerRadius)
-    if (artworkUrl.isNullOrBlank()) {
-        Box(
-            modifier =
-                Modifier
-                    .size(size)
-                    .clip(shape)
-                    .background(MelophileIslandSpec.FALLBACK_PURPLE.copy(alpha = 0.25f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = "M",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = MelophileIslandSpec.FALLBACK_PURPLE,
-            )
-        }
-    } else {
-        AsyncImage(
-            model =
-                ImageRequest
-                    .Builder(LocalPlatformContext.current)
-                    .data(artworkUrl)
-                    .crossfade(true)
-                    .build(),
-            contentDescription = contentDescription,
-            placeholder = holder,
-            error = holder,
-            contentScale = ContentScale.Crop,
-            modifier =
-                Modifier
-                    .size(size)
-                    .clip(shape),
-        )
     }
 }
 

@@ -1,8 +1,6 @@
 package com.maxrave.simpmusic.ui.component.island
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import com.maxrave.simpmusic.ui.theme.appPrimary
 import kotlin.math.abs
 import kotlin.math.max
@@ -83,6 +81,16 @@ object MelophileIslandSpec {
         val p = progress.coerceIn(0f, 1f)
         val expanded = expandedWidthDp(availableWidthDp)
         return COMPACT_WIDTH_DP + (expanded - COMPACT_WIDTH_DP) * p
+    }
+
+    // Both the window and its content must use identical endpoints at every scale.
+    fun widthDp(progress: Float, availableWidthDp: Float, scale: Float): Float {
+        val limit = (availableWidthDp - 2f * SCREEN_EDGE_MARGIN_DP).coerceAtLeast(1f)
+        val factor = scale.coerceIn(MIN_SCALE, MAX_SCALE)
+        val start = (COMPACT_WIDTH_DP * factor).coerceAtMost(limit)
+        // Four 48dp targets, spacing and outer padding.
+        val end = (expandedWidthDp(availableWidthDp) * factor).coerceIn(232f, EXPANDED_MAX_WIDTH_DP).coerceAtMost(limit)
+        return start + (end - start) * progress.coerceIn(0f, 1f)
     }
 
     fun interpolatedCornerRadiusDp(progress: Float): Float {
@@ -190,11 +198,7 @@ fun computeIslandPlacement(
     scale: Float,
     progress: Float,
 ): IslandPlacement {
-    val clampedScale = scale.coerceIn(MelophileIslandSpec.MIN_SCALE, MelophileIslandSpec.MAX_SCALE)
-    val baseWidth = MelophileIslandSpec.interpolatedWidthDp(progress, availableWidthDp)
-    val maxUsableWidth = (availableWidthDp - MelophileIslandSpec.SCREEN_EDGE_MARGIN_DP * 2f).coerceAtLeast(MelophileIslandSpec.COMPACT_WIDTH_DP)
-    val scaledWidth = (baseWidth * clampedScale).coerceAtMost(maxUsableWidth)
-
+    val scaledWidth = MelophileIslandSpec.widthDp(progress, availableWidthDp, scale)
     val centeredX = (availableWidthDp - scaledWidth) / 2f
     val clampedOffsetX = userOffsetXDp.coerceIn(MelophileIslandSpec.MIN_OFFSET_X_DP, MelophileIslandSpec.MAX_OFFSET_X_DP)
     var x = (centeredX + clampedOffsetX).coerceIn(
@@ -211,7 +215,7 @@ fun computeIslandPlacement(
     val safeTopBase = max(topInsetDp, maxCutoutBottom) + 8f
 
     val clampedOffsetY = userOffsetYDp.coerceIn(MelophileIslandSpec.MIN_OFFSET_Y_DP, MelophileIslandSpec.MAX_OFFSET_Y_DP)
-    val maxTop = (availableHeightDp - 140f).coerceAtLeast(safeTopBase)
+    val maxTop = (availableHeightDp - 200f).coerceAtLeast(safeTopBase)
     val y = (safeTopBase + clampedOffsetY).coerceIn(8f, maxTop)
 
     // If a top cutout overlaps the horizontal span of the island and we are near the top bar,
@@ -293,55 +297,8 @@ fun resolveIslandRenderTarget(input: IslandVisibilityInput): IslandRenderTarget 
     }
 }
 
-data class IslandPalette(
-    val surface: Color,
-    val onSurface: Color,
-    val onSurfaceVariant: Color,
-    val primary: Color,
-    val onPrimary: Color,
-    val outline: Color,
-)
-
-/**
- * Resolves readable M3 Expressive colors for the island from the artwork seed color,
- * retaining the purple M fallback ([MelophileIslandSpec.FALLBACK_PURPLE]).
- */
-fun resolveIslandPalette(
-    artworkSeedColor: Color?,
-    isDark: Boolean,
-): IslandPalette {
-    val seed = artworkSeedColor ?: MelophileIslandSpec.FALLBACK_PURPLE
-    return if (isDark) {
-        val surface = lerp(Color(0xFF141218), seed, 0.14f)
-        val onSurface = Color(0xFFF4EFF7)
-        val onSurfaceVariant = Color(0xFFCAC4D0)
-        val rawPrimary = lerp(seed, Color.White, 0.25f)
-        val primary = if (rawPrimary.luminance() < 0.22f) MelophileIslandSpec.FALLBACK_PURPLE else rawPrimary
-        val onPrimary = if (primary.luminance() > 0.45f) Color(0xFF1C1624) else Color(0xFFFFFFFF)
-        val outline = lerp(onSurface.copy(alpha = 0.16f), primary, 0.25f)
-        IslandPalette(
-            surface = surface,
-            onSurface = onSurface,
-            onSurfaceVariant = onSurfaceVariant,
-            primary = primary,
-            onPrimary = onPrimary,
-            outline = outline,
-        )
-    } else {
-        val surface = lerp(Color(0xFFFEF7FF), seed, 0.10f)
-        val onSurface = Color(0xFF1D1B20)
-        val onSurfaceVariant = Color(0xFF49454F)
-        val rawPrimary = lerp(seed, Color(0xFF2B1B3D), 0.22f)
-        val primary = if (rawPrimary.luminance() > 0.55f) Color(0xFF6750A4) else rawPrimary
-        val onPrimary = if (primary.luminance() > 0.45f) Color(0xFF1D1B20) else Color(0xFFFFFFFF)
-        val outline = lerp(onSurface.copy(alpha = 0.12f), primary, 0.20f)
-        IslandPalette(
-            surface = surface,
-            onSurface = onSurface,
-            onSurfaceVariant = onSurfaceVariant,
-            primary = primary,
-            onPrimary = onPrimary,
-            outline = outline,
-        )
-    }
-}
+// The system overlay may receive the new cover before the host activity resumes.
+internal fun islandSeed(sample: Color?, host: Color?): Color =
+    sample?.takeUnless { it == Color.Black || it == Color.Unspecified }
+        ?: host?.takeUnless { it == Color.Black || it == Color.Unspecified }
+        ?: MelophileIslandSpec.FALLBACK_PURPLE

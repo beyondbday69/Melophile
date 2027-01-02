@@ -125,12 +125,23 @@ class MelophileIslandSpecTest {
     }
 
     @Test
-    fun paletteUsesPurpleFallbackAndReadableContrast() {
-        val darkFallback = resolveIslandPalette(artworkSeedColor = null, isDark = true)
-        assertEquals(MelophileIslandSpec.FALLBACK_PURPLE, darkFallback.primary)
+    fun overlayPrefersFreshArtworkAndRejectsEmptySamples() {
+        assertEquals(Color.Red, islandSeed(Color.Red, Color.Blue))
+        assertEquals(Color.Blue, islandSeed(Color.Black, Color.Blue))
+        assertEquals(MelophileIslandSpec.FALLBACK_PURPLE, islandSeed(Color.Unspecified, null))
+    }
 
-        val lightSeeded = resolveIslandPalette(artworkSeedColor = Color(0xFF1E88E5), isDark = false)
-        assertTrue(lightSeeded.surface.red > 0.7f)
-        assertTrue(lightSeeded.onSurface.red < 0.25f)
+    @Test
+    fun windowTracksContentDuringReversedMorph() {
+        for (width in listOf(280f, 360f, 800f)) {
+            for (scale in listOf(0.8f, 1f, 1.25f)) {
+                for (step in 100 downTo 0) {
+                    val p = step / 100f
+                    val placement = computeIslandPlacement(width, 820f, 28f, emptyList(), 90f, 0f, scale, p)
+                    assertEquals(MelophileIslandSpec.widthDp(p, width, scale), placement.widthDp)
+                    assertTrue(placement.xDp + placement.widthDp <= width - 11.99f)
+                }
+            }
+        }
     }
 }

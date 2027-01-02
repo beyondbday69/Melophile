@@ -22,8 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -39,6 +41,7 @@ import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.mediaservice.handler.PlayerEvent
 import com.maxrave.domain.mediaservice.handler.SimpleMediaState
 import com.maxrave.logger.Logger
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -46,7 +49,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 private const val TAG = "MelophileIslandOverlay"
@@ -72,7 +75,8 @@ class MelophileIslandOverlayController(
 
     private val screenLockedFlow = MutableStateFlow(isScreenOffOrLocked())
     private val expandedState = mutableStateOf(false)
-    private var lastPlacement: IslandPlacement? = null
+    private var morphProgress = 0f
+    private var geometry: DisplayGeometry? = null
     private var latestSettings: SettingsSnapshot? = null
     private var overlayView: ComposeView? = null
     private var overlayLifecycleOwner: OverlayLifecycleOwner? = null
@@ -151,7 +155,7 @@ class MelophileIslandOverlayController(
                         IslandVisibilityInput(
                             enabled = settings.enabled,
                             hasActiveTrack = hasActiveTrack,
-                            isPlaybackEnded = mediaState is SimpleMediaState.Ended && !controlState.isPlaying && !hasActiveTrack,
+                            isPlaybackEnded = mediaState is SimpleMediaState.Ended && !controlState.isPlaying,
                             isScreenOff = screenOffOrLocked,
                             isKeyguardLocked = isKeyguardLockedSafe(),
                             isInPictureInPicture = hostState.isInPictureInPicture,
@@ -161,9 +165,8 @@ class MelophileIslandOverlayController(
                             isAppInForeground = hostState.isAppInForeground,
                             hasOverlayPermission = canDraw,
                         )
-                    Triple(settings, visibilityInput, Unit)
-                }.collect { (settings, visibilityInput, _) ->
-                    val target = resolveIslandRenderTarget(visibilityInput)
+                    settings to resolveIslandRenderTarget(visibilityInput)
+                }.distinctUntilChanged().collect { (settings, target) ->
                     if (target == IslandRenderTarget.SYSTEM_OVERLAY) {
                         attachOrUpdateOverlay(settings)
                     } else {
@@ -183,6 +186,7 @@ class MelophileIslandOverlayController(
 
     fun onConfigurationChanged() {
         if (overlayView != null) {
+            geometry = readDisplayGeometry()
             updateWindowPosition()
         }
     }
@@ -210,13 +214,12 @@ class MelophileIslandOverlayController(
     @SuppressLint("ClickableViewAccessibility")
     private fun attachOrUpdateOverlay(settings: SettingsSnapshot) {
         val wm = windowManager ?: return
-        if (!canDrawOverlays(context)) {
+        if (overlayView == null && !canDrawOverlays(context)) {
             detachOverlay()
             return
         }
 
-        val (availableWidthDp, availableHeightDp, topInsetDp, cutouts) = readDisplayGeometry()
-        val progressTarget = if (expandedState.value) 1f else 0f
+        val (availableWidthDp, availableHeightDp, topInsetDp, cutouts) = geometry ?: readDisplayGeometry().also { geometry = it }
         val placement =
             computeIslandPlacement(
                 availableWidthDp = availableWidthDp,
@@ -226,13 +229,12 @@ class MelophileIslandOverlayController(
                 userOffsetXDp = settings.offsetX,
                 userOffsetYDp = settings.offsetY,
                 scale = settings.scale,
-                progress = progressTarget,
+                progress = morphProgress,
             )
-        lastPlacement = placement
         latestSettings = settings
 
         val density = context.resources.displayMetrics.density
-        val xPx = (placement.xDp * density).toInt()
+        val xPx = ((placement.xDp + (placement.widthDp - availableWidthDp) / 2f) * density).roundToInt()
         val yPx = (placement.yDp * density).toInt()
         val flags = windowFlagsFor(expandedState.value)
 
@@ -246,7 +248,7 @@ class MelophileIslandOverlayController(
                     flags,
                     PixelFormat.TRANSLUCENT,
                 ).apply {
-                    gravity = Gravity.TOP or Gravity.START
+                    gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
                     x = xPx
                     y = yPx
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -305,8 +307,8 @@ class MelophileIslandOverlayController(
         val controlState by mediaPlayerHandler.controlState.collectAsState()
         val mediaState by mediaPlayerHandler.simpleMediaState.collectAsState()
         val hostState by stateHolder.hostState.collectAsState()
-        val showLyric by MelophileIslandPreferences.showLyric(dataStoreManager).collectAsState(initial = true)
-        val scale by MelophileIslandPreferences.scale(dataStoreManager).collectAsState(initial = 1f)
+        val showLyric by remember { MelophileIslandPreferences.showLyric(dataStoreManager) }.collectAsState(initial = true)
+        val scale by remember { MelophileIslandPreferences.scale(dataStoreManager) }.collectAsState(initial = 1f)
         val themeMode by dataStoreManager.themeMode.collectAsState(initial = DataStoreManager.THEME_MODE_DARK)
 
         val isDark =
@@ -324,14 +326,15 @@ class MelophileIslandOverlayController(
                 else -> mediaPlayerHandler.getProgress()
             }
         val progressFraction = (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-        val (availableWidthDp, _, _, _) = readDisplayGeometry()
+        val availableWidthDp = remember(LocalConfiguration.current) { readDisplayGeometry().widthDp }
 
+        val artworkUrl = trackState.songEntity?.thumbnails ?: trackState.mediaItem.metadata.artworkUri?.toString()
         val uiState =
             MelophileIslandUiState(
                 trackId = trackState.mediaItem.mediaId,
                 title = trackState.mediaItem.metadata.title ?: "",
                 artist = trackState.mediaItem.metadata.artist ?: "",
-                artworkUrl = trackState.mediaItem.metadata.artworkUri?.toString(),
+                artworkUrl = artworkUrl,
                 isPlaying = controlState.isPlaying,
                 isLiked = controlState.isLiked,
                 progressFraction = progressFraction,
@@ -356,7 +359,12 @@ class MelophileIslandOverlayController(
                 state = uiState,
                 actions = actions,
                 availableWidthDp = availableWidthDp,
-                cameraGapDp = lastPlacement?.cameraGapDp ?: MelophileIslandSpec.DEFAULT_CAMERA_GAP_DP,
+                onMorphProgress = { progress ->
+                    if (progress != morphProgress) {
+                        morphProgress = progress
+                        updateWindowPosition()
+                    }
+                },
                 scale = scale,
                 isDark = isDark,
                 reducedMotion = isReducedMotionEnabled(context),
@@ -370,38 +378,13 @@ class MelophileIslandOverlayController(
     }
 
     private fun updateWindowPosition() {
-        val view = overlayView ?: return
-        val wm = windowManager ?: return
-        val lp = layoutParams ?: return
-        val settings = latestSettings ?: SettingsSnapshot(true, true, 0f, 0f, 1f, DataStoreManager.THEME_MODE_DARK)
-        scope.launch {
-            val (availableWidthDp, availableHeightDp, topInsetDp, cutouts) = readDisplayGeometry()
-            val placement =
-                computeIslandPlacement(
-                    availableWidthDp = availableWidthDp,
-                    availableHeightDp = availableHeightDp,
-                    topInsetDp = topInsetDp,
-                    cutoutRects = cutouts,
-                    userOffsetXDp = settings.offsetX,
-                    userOffsetYDp = settings.offsetY,
-                    scale = settings.scale,
-                    progress = if (expandedState.value) 1f else 0f,
-                )
-            lastPlacement = placement
-            val density = context.resources.displayMetrics.density
-            lp.flags = windowFlagsFor(expandedState.value)
-            lp.x = (placement.xDp * density).toInt()
-            lp.y = (placement.yDp * density).toInt()
-            try {
-                wm.updateViewLayout(view, lp)
-            } catch (_: Throwable) {
-                detachOverlay()
-            }
-        }
+        if (overlayView != null) latestSettings?.let { attachOrUpdateOverlay(it) }
     }
 
     private fun detachOverlay() {
         expandedState.value = false
+        morphProgress = 0f
+        geometry = null
         val view = overlayView ?: return
         overlayView = null
         layoutParams = null
@@ -429,11 +412,11 @@ class MelophileIslandOverlayController(
     }
 
     private fun windowFlagsFor(expanded: Boolean): Int {
-        val base = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        val base = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         return if (expanded) {
             base or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
         } else {
-            base or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            base
         }
     }
 

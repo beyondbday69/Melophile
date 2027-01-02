@@ -44,6 +44,8 @@ import com.maxrave.simpmusic.ui.component.island.MelophileIslandUiState
 import com.maxrave.simpmusic.ui.theme.LocalArtworkSeed
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
 import com.maxrave.simpmusic.viewModel.SettingsViewModel
+import com.maxrave.simpmusic.viewModel.SharedViewModel
+import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import simpmusic.composeapp.generated.resources.Res
@@ -62,7 +64,6 @@ import simpmusic.composeapp.generated.resources.melophile_island_show_lyric_summ
 import simpmusic.composeapp.generated.resources.melophile_island_size
 import simpmusic.composeapp.generated.resources.melophile_island_summary
 import simpmusic.composeapp.generated.resources.melophile_island_use_in_app
-import kotlin.math.roundToInt
 
 @Composable
 internal actual fun MelophileIslandSetting(viewModel: SettingsViewModel) {
@@ -166,6 +167,8 @@ internal actual fun MelophileIslandSetting(viewModel: SettingsViewModel) {
         var previewLiked by rememberSaveable { mutableStateOf(false) }
         val hostState by stateHolder.hostState.collectAsStateWithLifecycle()
         val isDark = LocalIsDarkTheme.current
+        val player = koinInject<SharedViewModel>()
+        val track by player.nowPlayingScreenData.collectAsStateWithLifecycle()
         val artworkSeed = hostState.artworkSeedColor ?: LocalArtworkSeed.current
 
         Column(
@@ -213,14 +216,14 @@ internal actual fun MelophileIslandSetting(viewModel: SettingsViewModel) {
                     MelophileIslandOverlay(
                         state =
                             MelophileIslandUiState(
-                                trackId = "preview",
-                                title = "Midnight City",
-                                artist = "M83",
-                                artworkUrl = null,
+                                trackId = track.thumbnailURL ?: "preview",
+                                title = track.nowPlayingTitle.ifBlank { "Melophile" },
+                                artist = track.artistName.ifBlank { stringResource(Res.string.melophile_island_preview) },
+                                artworkUrl = track.thumbnailURL,
                                 isPlaying = previewPlaying,
                                 isLiked = previewLiked,
                                 progressFraction = 0.42f,
-                                syncedLyric = hostState.currentSyncedLyric ?: "Waiting in a car, waiting for a ride in the dark",
+                                syncedLyric = hostState.currentSyncedLyric,
                                 showSyncedLyric = showLyric,
                                 artworkSeedColor = artworkSeed,
                             ),
